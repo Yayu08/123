@@ -706,8 +706,11 @@ export function buildChoiceEventSignature(
   eventTag: string | undefined,
   sceneText: string
 ): string {
-  const snippet = (sceneText || '').replace(/\s+/g, ' ').trim().slice(0, 48);
-  return `${day}|${timePhase}|${speaker.trim()}|${(eventTag || '').trim()}|${snippet}`;
+  const stripRealTime = (str: string) =>
+    str.replace(/\b\d{1,2}[:.]\d{2}\b/g, '').replace(/\s+/g, ' ').trim();
+  const cleanTag = stripRealTime(eventTag || '');
+  const snippet = stripRealTime(sceneText || '').slice(0, 48);
+  return `${day}|${timePhase}|${speaker.trim()}|${cleanTag}|${snippet}`;
 }
 
 export function markSaveJustLoaded(): void {

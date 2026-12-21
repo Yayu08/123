@@ -68,6 +68,14 @@ export function recordDailyFourthWallTrigger(day: number): void {
   writeHistoryStore(store);
 }
 
+export function resetFourthWallDailyCounts(): void {
+  const store = readHistoryStore();
+  writeHistoryStore({
+    ...store,
+    dailyCounts: {},
+  });
+}
+
 export function resetFourthWallHistory(): void {
   try {
     localStorage.removeItem(FOURTH_WALL_HISTORY_KEY);

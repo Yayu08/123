@@ -20,6 +20,7 @@ import {
   markSaveJustLoaded,
   clearSaveLoadedFlag,
 } from './utils/saveSystem';
+import { resetFourthWallDailyCounts } from './utils/fourthWallEngine';
 
 export default function App() {
   const [gameState, setGameState] = useState<'title' | 'playing'>('title');
@@ -65,6 +66,7 @@ export default function App() {
   const handleStartNewGame = () => {
     // Cycle count now increments strictly upon reaching an Ending, not on New Game
     clearSaveLoadedFlag();
+    resetFourthWallDailyCounts();
     setLoadedStats(null);
     setLoadedLocation(null);
     setLoadedCompanion(null);
