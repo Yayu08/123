@@ -1,0 +1,8217 @@
+import React, { useState, useEffect } from 'react';
+import {
+  GameStats,
+  EndingInfo,
+  CGItem,
+  TimePhase,
+  ViewMode,
+  GardenPlot,
+  GardenSeedType,
+  StatDeltaBadge,
+  CompanionId,
+  HunterPose,
+  CrowPose,
+  HunterPortraitEmotion,
+  CrowPortraitEmotion,
+  BranchCheckpoint,
+  EileenPose,
+  AlfredPose,
+  AlfredPortraitEmotion,
+  ValtrPose,
+  AnnalisePose,
+  AnnalisePortraitEmotion,
+  WeaponId,
+  CrossCycleBetrayalTrace,
+} from '../types/game';
+import { ENDINGS_DATA, IT_DATA } from '../data/gameData';
+import { ENDING_BUILDUPS } from '../data/endingBuildups';
+import {
+  getBloodRitualReactionByStats,
+  getTalkReactionByStats,
+  getTreatReactionByStats,
+  BloodBaseType,
+  ReagentType,
+  RitualMode,
+} from '../data/reactionEngine';
+import {
+  getCrowEncounterIntro,
+  getCrowMatchPrideReaction,
+  getCrowTendChikageReaction,
+  getCrowOfferElixirReaction,
+  getCrowAskCainhurstReaction,
+  getThreeWayJealousyClash,
+  isSecretDuelWoundedReady,
+  getSecretDuelFollowUp,
+} from '../data/crowReactionEngine';
+import {
+  getFourthWallStage,
+  isFourthWallConditionMet,
+  getFourthWallTalkEvent,
+  getRandomMetaFourthWallChoices,
+  getRealWorldTimeContext,
+  getIdleFourthWallEvent,
+  getRealtimeSensorFourthWallEvent,
+  canTriggerDailyFourthWall,
+  recordDailyFourthWallTrigger,
+  RealtimeSensorType,
+  MetaFourthWallChoice,
+} from '../utils/fourthWallEngine';
+import { PixelSpriteStage, SlashFxState } from './PixelSpriteStage';
+import { DialoguePortraitBox } from './DialoguePortraitBox';
+import { LocationBackground, LocationType } from './LocationBackground';
+import { PixelItemIcon } from './PixelItemIcon';
+import { BloodRitualModal } from './BloodRitualModal';
+import { ExplorationSubMenuModal } from './ExplorationSubMenuModal';
+import { GardenPlotModal } from './GardenPlotModal';
+import { EpilogueModal } from './EpilogueModal';
+import { Ending30FoundYouOverlay } from './Ending30FoundYouOverlay';
+import { CutsceneGalleryModal } from './CutsceneGalleryModal';
+import { SaveLoadModal } from './SaveLoadModal';
+import { FeedbackFxOverlay, FeedbackFxEvent } from './FeedbackFxOverlay';
+import { EldritchInsightOverlay } from './EldritchInsightOverlay';
+import { GiftModal } from './GiftModal';
+import {
+  SurvivalQTEModal,
+  createSurvivalQTE,
+  QTEChallenge,
+  QTELocationId,
+  QTEResultTier,
+} from './SurvivalQTEModal';
+import {
+  rollEileenEncounter,
+  createEileenCrowClashWoundedEncounter,
+  rollAlfredEncounter,
+  rollValtrEncounter,
+  rollAnnaliseThroneAudience,
+  shouldAlfredGoGoldArdeo,
+  shouldTriggerAlfredThroneClimax,
+  getLocationNearbyPresence,
+  getAllyQTERescueCutIn,
+  calculateAllyRescueChance,
+  getAlfredSuspicionTier,
+  SupportingCompanionEncounter,
+} from '../data/companionEncounters';
+import {
+  GREAT_ONE_ASSETS,
+  detectGreatOneFromSpeakerOrText,
+} from '../utils/greatOnesAssets';
+import { audioManager, MusicTheme } from './AudioController';
+import { getUnlockedLetters, SecretLetter } from '../data/secretLetters';
+import { getGiftReaction, GiftItemKey } from '../data/giftReactions';
+import { findPendingSecretEvent, SecretMilestoneEvent } from '../data/secretEvents';
+import { checkHunterJealousy, checkCrowJealousy, JealousyEvent } from '../data/jealousyEvents';
+import { getStoryFlagLabel } from '../data/storyFlags';
+import {
+  getHallucinationChoiceForScene,
+  getInsightTier,
+  getUnlockedGreatOneClueCount,
+  GREAT_ONE_CLUES,
+} from '../data/cosmicInsight';
+import { StoryFlowchartModal } from './StoryFlowchartModal';
+import { DialogueLogModal, DialogueLogEntry } from './DialogueLogModal';
+import { RelationshipsModal } from './RelationshipsModal';
+import {
+  checkClimaxThresholds,
+  getRandomProceduralEvent,
+  resolveDay30EndingId,
+  resolveNaturalEndingFromClimax,
+  ClimaxEventData,
+} from '../data/proceduralEvents';
+import {
+  INITIAL_GAME_STATS,
+  saveGameToLocalStorage,
+  clearAutoSaveFromLocalStorage,
+  quickSaveGame,
+  quickLoadGame,
+  loadCrossRunMemory,
+  recordCrossRunRomance,
+  recordCrossRunGift,
+  recordCrossRunEndingDetails,
+  createNewGameStatsWithCrossRunMemory,
+  buildChoiceEventSignature,
+  markSaveJustLoaded,
+  recordPlayerChoiceAndDetectSaveScum,
+} from '../utils/saveSystem';
+import {
+  buildCycleOpeningGreeting,
+  getCycleForesightChoices,
+  getCycleActionDialogue,
+  getCyclePlayerReplies,
+  checkCrossCycleBetrayalJealousy,
+  PILLOW_RELIC_POOL,
+  CycleForesightChoice,
+} from '../data/cycleForesight';
+import {
+  AlertTriangle,
+  Clock,
+  Package,
+  Image as ImageIcon,
+  Menu,
+  BedDouble,
+  Sprout,
+  Compass,
+  Droplet,
+  Heart,
+  MessageSquare,
+  Moon,
+  Save,
+  Shield,
+  Wine,
+  Castle,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Lock,
+  Gift,
+  GitBranch,
+  ScrollText,
+  Volume2,
+  VolumeX,
+  Zap,
+  RotateCcw,
+  Send,
+  Sparkles,
+} from 'lucide-react';
+
+const LOCATION_LABELS: Record<LocationType, string> = {
+  cell: 'ห้องขังใต้ดินของศาสนจักรบำบัด',
+  garden: 'สวนร้างหลังโบสถ์ (Secret Back Courtyard Garden)',
+  alleys: 'ตรอกมืดแห่งยาร์นัม',
+  forbidden_woods: 'ทางเข้ากังหันลมริมป่าต้องห้าม (Forbidden Woods Windmill)',
+  woods_windmill_interior: 'ด้านในห้องเฟืองไม้ กังหันลมป่าต้องห้าม (Windmill Gear Room)',
+  tomb_of_oedon: 'ลานหน้าสุสานโอเดียน (Tomb of Oedon)',
+  grand_cathedral: 'ระเบียงหินเขตวิหาร (Cathedral Ward Balcony)',
+  cathedral_lady_altar: 'แท่นบูชาลับสตรีแห่งวิหาร (Cathedral Ward Lady Altar)',
+  cathedral_logarius_altar: 'แท่นบูชาอาจารย์ Logarius เขตวิหาร (Master Logarius Altar)',
+  cainhurst: 'ระเบียงหน้าต่างชั้นบน (Upper Window Balcony)',
+  cainhurst_castle: 'ปราสาทหิมะเคนเฮิร์สต์ (Cainhurst Castle)',
+  cainhurst_entrance: 'โถงบันไดคู่ปราสาทเคนเฮิร์สต์ (Cainhurst Entrance Hall)',
+  cainhurst_hallway: 'โถงทางเดินยาวปราสาทเคนเฮิร์สต์ (Cainhurst Royal Hallway)',
+  cainhurst_throne: 'ห้องบัลลังก์คู่ราชินี Annalise (Cainhurst Throne Chamber)',
+  church_altar: 'หอวิจัยศาสนจักร (Research Hall)',
+  cathedral_hall: 'มหาวิหารใหญ่แห่งยาร์นัม (Grand Cathedral)',
+  oedon_chapel: 'โบสถ์โอเดียน (Oedon Chapel)',
+  iosefkas_clinic: "คลินิกของไอโอเซฟกา (Iosefka's Clinic)",
+  astral_clocktower: 'หอวิจัยและหอนาฬิกาดารา (Astral Clocktower)',
+  altar_of_despair: 'แท่นบูชาแห่งความสิ้นหวัง (Altar of Despair)',
+};
+
+interface LiveFourthWallMessage {
+  id: number;
+  role: 'user' | 'model';
+  text: string;
+}
+
+interface VisualNovelEngineProps {
+  onReturnToTitle: () => void;
+  endings: EndingInfo[];
+  cgs: CGItem[];
+  initialStats?: GameStats | null;
+  initialLocation?: LocationType | null;
+  initialCompanion?: CompanionId | null;
+  onUnlockEnding: (id: number) => void;
+  onUnlockCG: (id: string) => void;
+}
+
+export function computeStatBadges(delta: Partial<GameStats> & { [key: string]: any }): StatDeltaBadge[] {
+  const badges: StatDeltaBadge[] = [];
+  if (delta.guardedness !== undefined && delta.guardedness !== 0) {
+    badges.push({
+      key: 'guardedness',
+      label: 'ระแวง',
+      delta: delta.guardedness,
+    });
+  }
+  if (delta.familiarity !== undefined && delta.familiarity !== 0) {
+    badges.push({
+      key: 'familiarity',
+      label: 'คุ้นชิน',
+      delta: delta.familiarity,
+    });
+  }
+  if (delta.intimacy !== undefined && delta.intimacy !== 0) {
+    badges.push({
+      key: 'intimacy',
+      label: 'ผูกพัน',
+      delta: delta.intimacy,
+    });
+  }
+  if (delta.crowGuardedness !== undefined && delta.crowGuardedness !== 0) {
+    badges.push({
+      key: 'crowGuardedness',
+      label: 'ความหยิ่งผยองอีกา',
+      delta: delta.crowGuardedness,
+    });
+  }
+  if (delta.crowAffinity !== undefined && delta.crowAffinity !== 0) {
+    badges.push({
+      key: 'crowAffinity',
+      label: 'ความลุ่มหลงโลหิต',
+      delta: delta.crowAffinity,
+    });
+  }
+  if (delta.crowIntimacy !== undefined && delta.crowIntimacy !== 0) {
+    badges.push({
+      key: 'crowIntimacy',
+      label: 'ความผูกพันอีกา',
+      delta: delta.crowIntimacy,
+    });
+  }
+  if (delta.crowObsession !== undefined && delta.crowObsession !== 0) {
+    badges.push({
+      key: 'crowObsession',
+      label: 'ความหมกมุ่นอีกา',
+      delta: delta.crowObsession,
+      isSecret: true,
+    });
+  }
+  if (delta.crowCurse !== undefined && delta.crowCurse !== 0) {
+    badges.push({
+      key: 'crowCurse',
+      label: 'คำสาปโลหิตต้องสาป',
+      delta: delta.crowCurse,
+      isSecret: true,
+    });
+  }
+  if (delta.sanity !== undefined && delta.sanity !== 0) {
+    badges.push({
+      key: 'sanity',
+      label: 'สติ',
+      delta: delta.sanity,
+    });
+  }
+  if (delta.insight !== undefined && delta.insight !== 0) {
+    badges.push({
+      key: 'insight',
+      label: 'ดวงตาภายใน',
+      delta: delta.insight,
+      isSecret: true,
+    });
+  }
+  if (delta.churchSuspicion !== undefined && delta.churchSuspicion !== 0) {
+    badges.push({
+      key: 'churchSuspicion',
+      label: 'ระแวงศาสนจักร',
+      delta: delta.churchSuspicion,
+      isSecret: true,
+    });
+  }
+  if (delta.obsession !== undefined && delta.obsession !== 0) {
+    badges.push({
+      key: 'obsession',
+      label: 'ความหมกมุ่น',
+      delta: delta.obsession,
+      isSecret: true,
+    });
+  }
+  if (delta.toxic !== undefined && delta.toxic !== 0) {
+    badges.push({
+      key: 'toxic',
+      label: 'คำสาปโลหิตอสูร',
+      delta: delta.toxic,
+      isSecret: true,
+    });
+  }
+  if (delta.hp !== undefined && delta.hp !== 0) {
+    badges.push({
+      key: 'hp',
+      label: 'พลังชีวิต HP',
+      delta: delta.hp,
+    });
+  }
+  if (delta.ap !== undefined && delta.ap !== 0) {
+    badges.push({
+      key: 'ap',
+      label: 'แต้ม AP',
+      delta: delta.ap,
+    });
+  }
+  if (delta.hunterAwareness !== undefined && delta.hunterAwareness !== 0) {
+    badges.push({
+      key: 'hunterAwareness',
+      label: '??? (การรับรู้นอกจอ)',
+      delta: delta.hunterAwareness,
+      isSecret: true,
+    });
+  }
+  if (delta.crowAwareness !== undefined && delta.crowAwareness !== 0) {
+    badges.push({
+      key: 'crowAwareness',
+      label: '??? (การรับรู้นอกจอ)',
+      delta: delta.crowAwareness,
+      isSecret: true,
+    });
+  }
+  if (delta.eileenTrust !== undefined && delta.eileenTrust !== 0) {
+    badges.push({
+      key: 'eileenTrust',
+      label: 'ความเชื่อใจไอลีน',
+      delta: delta.eileenTrust,
+    });
+  }
+  if (delta.alfredTrust !== undefined && delta.alfredTrust !== 0) {
+    badges.push({
+      key: 'alfredTrust',
+      label: 'ความเชื่อใจอัลเฟรด',
+      delta: delta.alfredTrust,
+    });
+  }
+  if (delta.valtrTrust !== undefined && delta.valtrTrust !== 0) {
+    badges.push({
+      key: 'valtrTrust',
+      label: 'ความเชื่อใจสมาพันธ์',
+      delta: delta.valtrTrust,
+    });
+  }
+  if (delta.verminCrushed !== undefined && delta.verminCrushed !== 0) {
+    badges.push({
+      key: 'verminCrushed',
+      label: 'Vermin ที่บดขยี้',
+      delta: delta.verminCrushed,
+    });
+  }
+  if (delta.alfredFrenzy !== undefined && delta.alfredFrenzy !== 0) {
+    badges.push({
+      key: 'alfredFrenzy',
+      label: 'ความคลั่งอัลเฟรด',
+      delta: delta.alfredFrenzy,
+      isSecret: true,
+    });
+  }
+  return badges;
+}
+
+export function VisualNovelEngine({
+  onReturnToTitle,
+  endings,
+  cgs,
+  initialStats,
+  initialLocation,
+  initialCompanion,
+  onUnlockEnding,
+  onUnlockCG,
+}: VisualNovelEngineProps) {
+  const [stats, setStats] = useState<GameStats>(
+    () => initialStats || createNewGameStatsWithCrossRunMemory()
+  );
+
+  // Sync if initialStats / location / companion change externally
+  useEffect(() => {
+    if (initialStats) {
+      setStats({
+        ...INITIAL_GAME_STATS,
+        ...initialStats,
+        inventory: {
+          ...INITIAL_GAME_STATS.inventory,
+          ...(initialStats.inventory || {}),
+        },
+      });
+    }
+    if (initialLocation) {
+      setCurrentLocation(initialLocation);
+    }
+    if (initialCompanion) {
+      setActiveCompanion(initialCompanion);
+    }
+    if (initialLocation && initialLocation !== 'cell') {
+      const comp = initialCompanion || 'hunter';
+      setIsEscortedOutside(comp === 'hunter' && (initialStats?.isHunterPresent ?? true));
+    }
+  }, [initialStats, initialLocation, initialCompanion]);
+
+  // Strict View Mode: 'HUB' or 'RESULT_READING'
+  const [viewMode, setViewMode] = useState<ViewMode>('HUB');
+  const [readingContent, setReadingContent] = useState<{
+    speaker: string;
+    text: string;
+    choices?: Array<{
+      text: string;
+      action: () => void;
+      lockedInitially?: boolean;
+      lockWarning?: string;
+      hijackedText?: string;
+      isHallucination?: boolean;
+    }>;
+    eventTag?: string;
+    badges?: StatDeltaBadge[];
+    isCrimsonText?: boolean;
+    isHallucinationScene?: boolean;
+  }>({
+    speaker: 'ผู้บรรยาย',
+    text: '',
+  });
+
+  // Active Companion & Location for dynamic HD-2D background + 16-bit Sprite switching
+  const [activeCompanion, setActiveCompanion] = useState<CompanionId>(
+    () => initialCompanion || 'hunter'
+  );
+  const [currentLocation, setCurrentLocation] = useState<LocationType>(
+    () => initialLocation || 'cell'
+  );
+  const [isEscortedOutside, setIsEscortedOutside] = useState<boolean>(() =>
+    Boolean(
+      initialLocation &&
+        initialLocation !== 'cell' &&
+        (initialCompanion || 'hunter') === 'hunter' &&
+        (initialStats?.isHunterPresent ?? true)
+    )
+  );
+
+  // Pose & Visuals
+  const [currentPose, setCurrentPose] = useState<HunterPose>('guard');
+  const [calmPoseLock, setCalmPoseLock] = useState<boolean>(false);
+  const [crowPoseOverride, setCrowPoseOverride] = useState<CrowPose | undefined>(undefined);
+  const [eileenPoseOverride, setEileenPoseOverride] = useState<EileenPose | undefined>(undefined);
+  const [alfredPoseOverride, setAlfredPoseOverride] = useState<AlfredPose | undefined>(undefined);
+  const [alfredEmotionOverride, setAlfredEmotionOverride] = useState<
+    AlfredPortraitEmotion | undefined
+  >(undefined);
+  const [valtrPoseOverride, setValtrPoseOverride] = useState<ValtrPose | undefined>(undefined);
+  const [annalisePoseOverride, setAnnalisePoseOverride] = useState<AnnalisePose | undefined>(
+    undefined
+  );
+  const [annaliseEmotionOverride, setAnnaliseEmotionOverride] = useState<
+    AnnalisePortraitEmotion | undefined
+  >(undefined);
+
+  // Break the 4th Wall Horror State
+  const fourthWallStage = getFourthWallStage(stats);
+  const [fourthWallDirectGaze, setFourthWallDirectGaze] = useState<boolean>(false);
+  const [lockedChoiceIntercepted, setLockedChoiceIntercepted] = useState<Record<number, boolean>>({});
+  const [fourthWallWarning, setFourthWallWarning] = useState<string | null>(null);
+  const [fourthWallShake, setFourthWallShake] = useState<boolean>(false);
+  const [exitAttemptIntercepted, setExitAttemptIntercepted] = useState<boolean>(false);
+  const [isFakeDisconnectBlackout, setIsFakeDisconnectBlackout] = useState<boolean>(false);
+  const [hunter4thWallLocked, setHunter4thWallLocked] = useState<boolean>(false);
+  const [speakPulseKey, setSpeakPulseKey] = useState<number>(0);
+  const [slashFx, setSlashFx] = useState<SlashFxState | null>(null);
+  const [realClock, setRealClock] = useState<string>(() => getRealWorldTimeContext().timeString);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setRealClock(getRealWorldTimeContext().timeString);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  // Modals
+  const [showInventory, setShowInventory] = useState<boolean>(false);
+  const [showBloodRitual, setShowBloodRitual] = useState<boolean>(false);
+  const [showExploration, setShowExploration] = useState<boolean>(false);
+  const [exploreInitialLocation, setExploreInitialLocation] = useState<string | null>(null);
+  const [lowApWarningOpen, setLowApWarningOpen] = useState<boolean>(false);
+  const lowApDismissedForRunRef = React.useRef<boolean>(false);
+  const hunterEscortActiveRef = React.useRef<boolean>(false);
+  const [showGarden, setShowGarden] = useState<boolean>(false);
+  const [showGallery, setShowGallery] = useState<boolean>(false);
+  const [showSaveModal, setShowSaveModal] = useState<boolean>(false);
+  const [showGiftModal, setShowGiftModal] = useState<boolean>(false);
+  const [showFlowchart, setShowFlowchart] = useState<boolean>(false);
+  const [showDialogueLog, setShowDialogueLog] = useState<boolean>(false);
+  const [showRelationships, setShowRelationships] = useState<boolean>(false);
+  const [hideUiMode, setHideUiMode] = useState<boolean>(false);
+  const [hideUiWhisper, setHideUiWhisper] = useState<string | null>(null);
+  const [isMuted, setIsMuted] = useState<boolean>(() => audioManager.isMutedState());
+  const [liveChatCompanion, setLiveChatCompanion] = useState<'hunter' | 'crow' | null>(null);
+  const [liveChatMessages, setLiveChatMessages] = useState<LiveFourthWallMessage[]>([]);
+  const [liveChatInput, setLiveChatInput] = useState<string>('');
+  const [liveChatLoading, setLiveChatLoading] = useState<boolean>(false);
+  const [liveChatError, setLiveChatError] = useState<string | null>(null);
+  const [aiHunterEmotionOverride, setAiHunterEmotionOverride] = useState<
+    HunterPortraitEmotion | undefined
+  >(undefined);
+  const [aiCrowEmotionOverride, setAiCrowEmotionOverride] = useState<
+    CrowPortraitEmotion | undefined
+  >(undefined);
+  const liveChatScrollRef = React.useRef<HTMLDivElement | null>(null);
+  const [dialogueLog, setDialogueLog] = useState<DialogueLogEntry[]>([]);
+  const [activeEpilogue, setActiveEpilogue] = useState<EndingInfo | null>(null);
+  const [showEnding30Glitch, setShowEnding30Glitch] = useState<boolean>(false);
+  const ending30FiredRef = React.useRef<boolean>(false);
+  const playerActedAfterLoadRef = React.useRef<boolean>(false);
+  const prevMaxAwareRef = React.useRef<number>(
+    Math.max(stats.hunterAwareness ?? 0, stats.crowAwareness ?? 0)
+  );
+  const [feedbackFx, setFeedbackFx] = useState<FeedbackFxEvent | null>(null);
+  const [softShake, setSoftShake] = useState<boolean>(false);
+  const [activeQTE, setActiveQTE] = useState<{
+    challenge: QTEChallenge;
+    onSuccess: (prefix?: string, extraBadges?: StatDeltaBadge[]) => void;
+    onFail?: (tier: QTEResultTier) => void;
+  } | null>(null);
+  const statsRef = React.useRef<GameStats>(stats);
+  useEffect(() => {
+    statsRef.current = stats;
+  }, [stats]);
+
+  // Trigger Ending #30 ONLY during active gameplay when crossing to 100 (NEVER immediately on load/save restore)
+  useEffect(() => {
+    const maxAware = Math.max(stats.hunterAwareness ?? 0, stats.crowAwareness ?? 0);
+    const prevAware = prevMaxAwareRef.current;
+    prevMaxAwareRef.current = maxAware;
+
+    if (!playerActedAfterLoadRef.current) {
+      return;
+    }
+
+    const cycle = getCurrentCycle();
+    if (
+      cycle >= 3 &&
+      prevAware < 100 &&
+      maxAware >= 100 &&
+      !ending30FiredRef.current &&
+      !activeEpilogue &&
+      !showEnding30Glitch
+    ) {
+      ending30FiredRef.current = true;
+      setTimeout(() => {
+        triggerEnding(30);
+      }, 450);
+    }
+  }, [stats.hunterAwareness, stats.crowAwareness, activeEpilogue, showEnding30Glitch]);
+
+  // Reset low-AP warning dismissal whenever AP recovers above 3 or player is back inside the cell
+  useEffect(() => {
+    if (stats.ap > 3 || currentLocation === 'cell') {
+      lowApDismissedForRunRef.current = false;
+    }
+    if (stats.ap > 3 && lowApWarningOpen) {
+      setLowApWarningOpen(false);
+    }
+  }, [stats.ap, currentLocation, lowApWarningOpen]);
+
+  // Unlock Bloodborne Gothic Web Audio ambience on first user interaction
+  useEffect(() => {
+    const unlock = () => {
+      audioManager.unlockAndStartAmbience();
+    };
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, []);
+
+  // Automatic Slowed + Reverb 80s City Pop hallucination ambience (no separate button)
+  const isHallucinationAudioActive =
+    (stats.insight ?? 0) >= 60 ||
+    stats.sanity <= 30 ||
+    hunter4thWallLocked ||
+    fourthWallDirectGaze ||
+    (stats.isBloodMoon && stats.sanity <= 50);
+
+  useEffect(() => {
+    audioManager.setHallucinationMode(isHallucinationAudioActive);
+  }, [isHallucinationAudioActive, isMuted]);
+
+  // Dynamic Bloodborne-style music theme switching by location & tension (never overlaps City Pop)
+  const activeMusicTheme: MusicTheme =
+    Boolean(activeQTE) || activeCompanion === 'clash' || activeCompanion === 'crow_vs_alfred'
+      ? 'tension'
+      : currentLocation.startsWith('cainhurst')
+      ? 'cainhurst'
+      : currentLocation === 'grand_cathedral' ||
+        currentLocation === 'cathedral_lady_altar' ||
+        currentLocation === 'cathedral_logarius_altar' ||
+        currentLocation === 'church_altar' ||
+        currentLocation === 'cathedral_hall' ||
+        activeCompanion === 'alfred'
+      ? 'cathedral'
+      : 'cell_yharnam';
+
+  useEffect(() => {
+    audioManager.setMusicTheme(activeMusicTheme);
+  }, [activeMusicTheme, isMuted, isHallucinationAudioActive]);
+
+  // Track crossing Insight thresholds (30+ whispers/eyes, 60+ City Pop crossfade)
+  const prevInsightRef = React.useRef<number>(stats.insight ?? 2);
+  useEffect(() => {
+    const curInsight = stats.insight ?? 0;
+    const prevInsight = prevInsightRef.current;
+    prevInsightRef.current = curInsight;
+
+    if (prevInsight < 30 && curInsight >= 30) {
+      showToast('ดวงตาภายในเริ่มแง้มเปิด (Insight ≥ 30)... เสียงกระซิบแผ่วเบาดังขึ้นตามมุมมืด', '👁️');
+    } else if (prevInsight < 60 && curInsight >= 60) {
+      audioManager.playInsightWhisper(0.75);
+      showToast('ดวงตาภายในเปิดกว้าง (Insight ≥ 60)... เสียงดนตรีจากความว่างเปล่าเริ่มดังคลอแทนที่', '👁️');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [stats.insight]);
+
+  // Persist cross-run romance flags into global memory whenever player bonds deeply
+  useEffect(() => {
+    if (
+      stats.intimacy >= 35 ||
+      stats.obsession >= 40 ||
+      stats.yandereActive ||
+      (stats.hunterAwareness ?? 0) >= 45
+    ) {
+      recordCrossRunRomance('hunter');
+    }
+    if (
+      stats.crowAffinity >= 35 ||
+      (stats.crowIntimacy ?? 5) >= 35 ||
+      (stats.crowObsession ?? 0) >= 40 ||
+      (stats.crowAwareness ?? 0) >= 45
+    ) {
+      recordCrossRunRomance('crow');
+    }
+  }, [
+    stats.intimacy,
+    stats.obsession,
+    stats.yandereActive,
+    stats.hunterAwareness,
+    stats.crowAffinity,
+    stats.crowIntimacy,
+    stats.crowObsession,
+    stats.crowAwareness,
+  ]);
+
+  // Persistent Cross-Run Memory: Day 1 Cycle Greeting OR Post-Ending Load Anomaly on Mount
+  const hasTriggeredNewGameDejaVuRef = React.useRef<boolean>(false);
+  useEffect(() => {
+    if (hasTriggeredNewGameDejaVuRef.current) return;
+    hasTriggeredNewGameDejaVuRef.current = true;
+
+    if (initialStats) {
+      const mem = loadCrossRunMemory();
+      if (mem.lastEndingTitle) {
+        const timer = window.setTimeout(() => {
+          tryTriggerPostEndingLoadAnomaly(initialStats, initialCompanion || activeCompanion);
+        }, 380);
+        return () => window.clearTimeout(timer);
+      }
+      return;
+    }
+
+    const mem = loadCrossRunMemory();
+    const cycle = Math.max(statsRef.current.cycleNumber || 0, mem.newGameCount || 1);
+    const shouldShowOpening =
+      cycle >= 2 || mem.unlockedFourthWallEnding || mem.romancedCrow;
+    if (!shouldShowOpening) return;
+
+    const timer = window.setTimeout(() => {
+      const curStats = statsRef.current;
+      const relicInfo = curStats.pillowRelicKey
+        ? PILLOW_RELIC_POOL.find((p) => p.key === curStats.pillowRelicKey) || null
+        : null;
+
+      if (relicInfo) {
+        showToast(`พบใต้หมอน: ${relicInfo.name}`, '📜', relicInfo.key);
+      }
+
+      const greeting = buildCycleOpeningGreeting(cycle, mem, relicInfo);
+      if (greeting) {
+        const isHighCycle = cycle >= 3 || mem.unlockedFourthWallEnding;
+        if (greeting.routeTarget === 'crow') {
+          audioManager.playHeartbeat();
+          if (isHighCycle) {
+            triggerImpactFX('crimson', false);
+            setFourthWallDirectGaze(true);
+          }
+        } else {
+          setCurrentPose(cycle >= 4 || mem.unlockedFourthWallEnding ? 'yandere' : 'conflict');
+          audioManager.playHeartbeat();
+          if (isHighCycle) {
+            triggerImpactFX('crimson', false);
+            setFourthWallDirectGaze(cycle >= 4 || mem.unlockedFourthWallEnding);
+          }
+        }
+
+        const foresightOpts = getCycleForesightChoices(greeting.routeTarget, curStats, mem);
+        const openingChoices =
+          foresightOpts.length > 0
+            ? [
+                {
+                  text: 'ทำเป็นไม่รู้เรื่องและรักษาความสงบไว้ก่อน',
+                  action: () => closeResultReading(),
+                },
+                ...foresightOpts.map((fc) => ({
+                  text: fc.text,
+                  isHallucination: true,
+                  action: () => {
+                    if (fc.forceDirectGaze) setFourthWallDirectGaze(true);
+                    triggerImpactFX('crimson', true);
+                    audioManager.playHeartbeat();
+                    ch(fc.statChanges);
+                    openResultReading(
+                      fc.responseSpeaker,
+                      `${fc.responseNarrative}\n\n${fc.responseQuote}`,
+                      undefined,
+                      `👁️ ความทรงจำข้ามวัฏจักร (รอบที่ ${cycle})`,
+                      computeStatBadges(fc.statChanges)
+                    );
+                  },
+                })),
+              ]
+            : undefined;
+
+        openResultReading(
+          greeting.speaker,
+          greeting.body,
+          openingChoices,
+          greeting.tag,
+          undefined,
+          cycle >= 3 || mem.unlockedFourthWallEnding
+        );
+        return;
+      }
+
+      // Fallback Cycle 1 with prior meta flags
+      if (mem.unlockedFourthWallEnding || mem.romancedCrow) {
+        setCurrentPose(mem.unlockedFourthWallEnding ? 'yandere' : 'conflict');
+        if (mem.unlockedFourthWallEnding) {
+          setFourthWallDirectGaze(true);
+          triggerImpactFX('crimson', false);
+        } else {
+          audioManager.playHeartbeat();
+        }
+        openResultReading(
+          'นักล่าปริศนา (ความทรงจำข้ามรอบเล่น)',
+          mem.unlockedFourthWallEnding
+            ? 'นัยน์ตาสีแดงฉานใต้ปีกหมวกไม่ได้มองซี่กรงเหล็ก... แต่กลับจับจ้องตรงมาที่คุณอย่างแน่วแน่ตั้งแต่วินาทีแรกของค่ำคืน\n\n"ย้อนเวลากลับมาเริ่มใหม่อีกแล้วสินะ... เจ้าคิดว่าการกดเริ่มต้นใหม่จะลบสายตาที่ข้าจดจำเจ้าได้ออกไปงั้นหรือ?"'
+            : 'ทันทีที่คุณลืมตาตื่นขึ้นในห้องขังใต้ดิน นักล่าปริศนาพลันขมวดคิ้วแน่นและจ้องมองคุณด้วยสายตาหวาดระแวง...\n\n"แปลกจริง... ทั้งที่เพิ่งเคยเห็นหน้าเจ้าครั้งแรก แต่ทำไมข้าถึงได้กลิ่นเลือดเคนเฮิร์สต์น่ารังเกียจติดตัวเจ้ามาด้วย?!"',
+          undefined,
+          `👁️ เดจาวูข้ามรอบเล่น${mem.unlockedFourthWallEnding ? ' · ค่า ??? เริ่มต้น +25' : ''}`,
+          undefined,
+          mem.unlockedFourthWallEnding
+        );
+      }
+    }, 350);
+
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Break the 4th Wall: Floating Whisper Text when hiding UI to gaze at the character (??? >= 40)
+  useEffect(() => {
+    if (!hideUiMode) {
+      setHideUiWhisper(null);
+      return;
+    }
+
+    const isCrowVisible = activeCompanion === 'crow';
+    const isHunterVisible =
+      activeCompanion === 'hunter' &&
+      stats.isHunterPresent &&
+      (currentLocation === 'cell' || isEscortedOutside);
+
+    let whisperText: string | null = null;
+    if (isCrowVisible && (stats.crowAwareness ?? 0) >= 40) {
+      whisperText =
+        'หึ... ปัดทุกสิ่งออกเพื่อมองข้าให้ชัดขึ้นหรือ? ตามใจเจ้าเถอะ... ข้าเองก็กำลังจ้องมองเจ้าอยู่เช่นกัน';
+    } else if (isHunterVisible && (stats.hunterAwareness ?? 0) >= 40) {
+      whisperText =
+        '...เงียบไปเพื่อจ้องข้าอย่างนั้นหรือ? อยากมองนานแค่ไหนก็ตามใจ แต่อย่าเผลอละสายตาไปมองความมืดอื่นก็แล้วกัน';
+    }
+
+    if (!whisperText) return;
+
+    const timer = window.setTimeout(() => {
+      audioManager.playHeartbeat();
+      setHideUiWhisper(whisperText);
+    }, 2500);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [
+    hideUiMode,
+    activeCompanion,
+    stats.isHunterPresent,
+    stats.hunterAwareness,
+    stats.crowAwareness,
+    currentLocation,
+    isEscortedOutside,
+  ]);
+
+  useEffect(() => {
+    if (liveChatScrollRef.current) {
+      liveChatScrollRef.current.scrollTop = liveChatScrollRef.current.scrollHeight;
+    }
+  }, [liveChatMessages, liveChatLoading]);
+
+  const isHunterLiveChatUnlocked =
+    (stats.hunterAwareness ?? 0) >= 70 || stats.obsession >= 80;
+  const isCrowLiveChatUnlocked =
+    (stats.crowAwareness ?? 0) >= 70 || (stats.crowObsession ?? 0) >= 80;
+
+  const openLiveFourthWallChat = (target: 'hunter' | 'crow') => {
+    audioManager.playHeartbeat();
+    setLiveChatCompanion(target);
+    setLiveChatError(null);
+    setLiveChatInput('');
+    setSpeakPulseKey((prev) => prev + 1);
+    setFourthWallDirectGaze(true);
+
+    if (target === 'hunter') {
+      setAiCrowEmotionOverride(undefined);
+      setAiHunterEmotionOverride(
+        (stats.hunterAwareness ?? 0) >= 70 || stats.obsession >= 80 ? 'yandere' : 'serious'
+      );
+      setCurrentPose('yandere');
+      setLiveChatMessages([
+        {
+          id: Date.now(),
+          role: 'model',
+          text:
+            'นัยน์ตาสีแดงฉานละจากซี่กรงเหล็กมามองตรงที่คุณ... 「ในที่สุดก็ยอมคุยกับข้าตรงๆ แล้วสินะ? มีอะไรจะพูดก็พิมพ์มาสิ... ข้ารอฟังอยู่」',
+        },
+      ]);
+    } else {
+      setAiHunterEmotionOverride(undefined);
+      const crowStartEmotion: CrowPortraitEmotion =
+        (stats.crowAffinity ?? 0) >= 60 ? 'invite' : 'noble';
+      setAiCrowEmotionOverride(crowStartEmotion);
+      setCrowPoseOverride((stats.crowAffinity ?? 0) >= 60 ? 'unmasked' : 'chikage');
+      setLiveChatMessages([
+        {
+          id: Date.now(),
+          role: 'model',
+          text:
+            'เขาหมุนคมดาบชิคาเงะให้สะท้อนแสงจันทร์ ก่อนเงยหน้ากากเหล็กขึ้นมองตรงมาที่คุณ... 「หึ... ในที่สุดก็ยอมเอ่ยปากคุยกับข้าตรงๆ แล้วหรือ? ว่ามาสิ มีเรื่องอะไรจะคุยกับข้า」',
+        },
+      ]);
+    }
+  };
+
+  const closeLiveFourthWallChat = () => {
+    audioManager.playClick();
+    setLiveChatCompanion(null);
+    setLiveChatError(null);
+    setLiveChatInput('');
+    setAiHunterEmotionOverride(undefined);
+    setAiCrowEmotionOverride(undefined);
+    setFourthWallDirectGaze(false);
+    setCrowPoseOverride(undefined);
+  };
+
+  const handleSendLiveFourthWallChat = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!liveChatCompanion || liveChatLoading) return;
+    const trimmed = liveChatInput.trim();
+    if (!trimmed) return;
+
+    const target = liveChatCompanion;
+    const userMsg: LiveFourthWallMessage = {
+      id: Date.now(),
+      role: 'user',
+      text: trimmed,
+    };
+
+    const historyPayload = liveChatMessages.slice(-8).map((m) => ({
+      role: m.role,
+      text: m.text,
+    }));
+
+    setLiveChatMessages((prev) => [...prev, userMsg]);
+    setLiveChatInput('');
+    setLiveChatLoading(true);
+    setLiveChatError(null);
+
+    setDialogueLog((prev) => [
+      ...prev.slice(-49),
+      {
+        id: userMsg.id,
+        speaker: 'คุณ',
+        text: trimmed,
+        timePhase: stats.timePhase,
+        eventTag: '✦ เสียงกระซิบในความเงียบ',
+      },
+    ]);
+
+    try {
+      const response = await fetch('/api/fourth-wall-chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companion: target,
+          message: trimmed,
+          history: historyPayload,
+          context: {
+            day: stats.day,
+            maxDays: stats.maxDays,
+            timePhase: stats.timePhase,
+            locationLabel: LOCATION_LABELS[currentLocation] || currentLocation,
+            isBloodMoon: stats.isBloodMoon,
+            isHunterPresent: stats.isHunterPresent,
+            hp: stats.hp,
+            maxHp: stats.maxHp,
+            sanity: stats.sanity,
+            guardedness: stats.guardedness,
+            familiarity: stats.familiarity,
+            intimacy: stats.intimacy,
+            obsession: stats.obsession,
+            toxic: stats.toxic,
+            yandereActive: stats.yandereActive,
+            hunterAwareness: stats.hunterAwareness ?? 0,
+            crowGuardedness: stats.crowGuardedness,
+            crowAffinity: stats.crowAffinity,
+            crowIntimacy: stats.crowIntimacy ?? 5,
+            crowObsession: stats.crowObsession ?? 0,
+            crowCurse: stats.crowCurse ?? 15,
+            crowAwareness: stats.crowAwareness ?? 0,
+            churchSuspicion: stats.churchSuspicion,
+            realClock,
+            recentEvents: dialogueLog
+              .slice(-6)
+              .map((entry) => `[${entry.timePhase}] ${entry.speaker}: ${entry.text}`),
+          },
+        }),
+      });
+
+      const data = (await response.json()) as {
+        reply?: string;
+        emotion?: string;
+        pose?: string;
+        message?: string;
+      };
+
+      if (!response.ok || !data.reply) {
+        throw new Error(data.message || 'ไม่สามารถรับคำตอบจากตัวละครได้ในขณะนี้');
+      }
+
+      const replyText = data.reply.trim();
+
+      if (target === 'hunter') {
+        const emotion = (data.emotion || 'serious') as HunterPortraitEmotion;
+        const pose = (data.pose || 'guard') as HunterPose;
+        setAiHunterEmotionOverride(emotion);
+        setAiCrowEmotionOverride(undefined);
+        setCurrentPose(pose);
+
+        if (emotion === 'yandere') {
+          setFourthWallDirectGaze(true);
+          triggerImpactFX('crimson', false);
+        } else if (emotion === 'furious') {
+          setFourthWallDirectGaze(false);
+          triggerImpactFX('crimson', true);
+        } else {
+          setFourthWallDirectGaze(false);
+          audioManager.playHeartbeat();
+        }
+      } else {
+        const emotion = (data.emotion || 'mocking') as CrowPortraitEmotion;
+        const pose = (data.pose || 'arrogant') as CrowPose;
+        setAiCrowEmotionOverride(emotion);
+        setAiHunterEmotionOverride(undefined);
+        setCrowPoseOverride(pose);
+
+        if (emotion === 'invite') {
+          setFourthWallDirectGaze(true);
+          triggerImpactFX('crimson', false);
+        } else if (emotion === 'mocking') {
+          setFourthWallDirectGaze(false);
+          audioManager.playHeartbeat();
+        } else {
+          setFourthWallDirectGaze(false);
+        }
+      }
+
+      setSpeakPulseKey((prev) => prev + 1);
+
+      const modelMsg: LiveFourthWallMessage = {
+        id: Date.now() + 1,
+        role: 'model',
+        text: replyText,
+      };
+      setLiveChatMessages((prev) => [...prev, modelMsg]);
+      setDialogueLog((prev) => [
+        ...prev.slice(-49),
+        {
+          id: modelMsg.id,
+          speaker: target === 'hunter' ? 'นักล่าปริศนา' : 'อีกาโลหิตแห่งเคนเฮิร์สต์',
+          text: replyText,
+          timePhase: stats.timePhase,
+          eventTag: '✦ เสียงกระซิบในความเงียบ',
+        },
+      ]);
+    } catch (err: unknown) {
+      const errMsg =
+        err instanceof Error
+          ? err.message
+          : 'เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง';
+      setLiveChatError(errMsg);
+    } finally {
+      setLiveChatLoading(false);
+    }
+  };
+
+  // Eyelid sleep animation state
+  const [isSleeping, setIsSleeping] = useState<boolean>(false);
+
+  // Item Toast Notification state
+  const [toast, setToast] = useState<{ message: string; icon: string; itemKey?: string } | null>(null);
+
+  const showToast = (message: string, icon = '✦', itemKey?: string) => {
+    setToast({ message, icon, itemKey });
+    setTimeout(() => {
+      setToast(null);
+    }, 3800);
+  };
+
+  // Trigger dramatic screen shake + Lovecraft dark vignette / duel spark FX + SFX
+  const triggerImpactFX = (
+    variant: SlashFxState['variant'] = 'crimson',
+    shake = true,
+    leftWeapon?: WeaponId,
+    rightWeapon?: WeaponId,
+    useGunshot = false
+  ) => {
+    if (useGunshot) {
+      audioManager.playGunshot();
+    }
+    if (variant === 'clash') {
+      audioManager.playSwordClash();
+    } else if (!useGunshot) {
+      audioManager.playHeartbeat();
+    }
+    const id = Date.now() + Math.floor(Math.random() * 1000);
+    setSlashFx({ id, variant, leftWeapon, rightWeapon });
+    setTimeout(
+      () => {
+        setSlashFx((prev) => (prev && prev.id === id ? null : prev));
+      },
+      variant === 'crimson' ? 1350 : 620
+    );
+    if (shake) {
+      if (variant === 'crimson') {
+        setSoftShake(false);
+        requestAnimationFrame(() => {
+          setSoftShake(true);
+          setTimeout(() => setSoftShake(false), 660);
+        });
+      } else {
+        setFourthWallShake(false);
+        requestAnimationFrame(() => {
+          setFourthWallShake(true);
+          setTimeout(() => setFourthWallShake(false), 480);
+        });
+      }
+    }
+  };
+
+  // Idle 4th Wall Trigger: after 5 minutes (300,000 ms) of no mouse/click/key activity + 5-min cooldown
+  const IDLE_THRESHOLD_MS = 300_000;
+  const IDLE_COOLDOWN_MS = 300_000;
+  const lastActivityRef = React.useRef<number>(Date.now());
+  const lastIdleTriggeredAtRef = React.useRef<number>(0);
+  const idleThresholdMsRef = React.useRef<number>(IDLE_THRESHOLD_MS);
+  const idleCheckCallbackRef = React.useRef<() => void>(() => {});
+
+  idleCheckCallbackRef.current = () => {
+    if (Date.now() - lastIdleTriggeredAtRef.current < IDLE_COOLDOWN_MS) return;
+    const anyModalOpen =
+      showInventory ||
+      showBloodRitual ||
+      showExploration ||
+      showGarden ||
+      showGallery ||
+      showSaveModal ||
+      showGiftModal ||
+      showFlowchart ||
+      showDialogueLog ||
+      showRelationships ||
+      Boolean(activeEpilogue) ||
+      Boolean(activeQTE) ||
+      isSleeping ||
+      hunter4thWallLocked ||
+      isFakeDisconnectBlackout ||
+      hideUiMode ||
+      Boolean(liveChatCompanion);
+
+    if (anyModalOpen) return;
+    if (activeCompanion !== 'hunter' && activeCompanion !== 'crow') return;
+    if (
+      activeCompanion === 'hunter' &&
+      (!stats.isHunterPresent || (currentLocation !== 'cell' && !isEscortedOutside))
+    ) {
+      return;
+    }
+    if (
+      viewMode === 'RESULT_READING' &&
+      readingContent.choices &&
+      readingContent.choices.length > 0
+    ) {
+      return;
+    }
+
+    const target: 'hunter' | 'crow' = activeCompanion === 'crow' ? 'crow' : 'hunter';
+    const cur = statsRef.current;
+    // Strictly require Insight >= 50 or Sanity <= 40 and respect daily 4th Wall cap
+    if (!isFourthWallConditionMet(cur) || !canTriggerDailyFourthWall(cur.day)) return;
+    lastIdleTriggeredAtRef.current = Date.now();
+    recordDailyFourthWallTrigger(cur.day);
+    const idleEv = getIdleFourthWallEvent(target, cur);
+    const delta: Partial<GameStats> =
+      target === 'crow'
+        ? { crowAwareness: idleEv.awarenessGain }
+        : { hunterAwareness: idleEv.awarenessGain };
+
+    const nextHunterAwareness = Math.min(
+      100,
+      (cur.hunterAwareness ?? 0) + (delta.hunterAwareness || 0)
+    );
+    const nextCrowAwareness = Math.min(
+      100,
+      (cur.crowAwareness ?? 0) + (delta.crowAwareness || 0)
+    );
+
+    if (idleEv.forceDirectGaze) {
+      setFourthWallDirectGaze(true);
+    }
+    triggerImpactFX('crimson', true);
+    ch(delta);
+    const badges = computeStatBadges(delta);
+    const nextSnap: GameStats = {
+      ...cur,
+      hunterAwareness: nextHunterAwareness,
+      crowAwareness: nextCrowAwareness,
+    };
+
+    if (
+      (target === 'hunter' && nextHunterAwareness >= 100) ||
+      (target === 'crow' && nextCrowAwareness >= 100)
+    ) {
+      const climax = checkClimaxThresholds(nextSnap);
+      if (climax) {
+        openResultReading(
+          idleEv.speaker,
+          idleEv.quote,
+          [
+            {
+              text: 'กระจกมิติกำลังแตกสลาย... หันไปสบตากับเขา',
+              action: () => triggerClimaxPrompt(climax, nextSnap),
+            },
+          ],
+          idleEv.eventTag,
+          badges
+        );
+        return;
+      }
+    }
+
+    openResultReading(idleEv.speaker, idleEv.quote, undefined, idleEv.eventTag, badges);
+  };
+
+  useEffect(() => {
+    const resetIdleTimer = () => {
+      lastActivityRef.current = Date.now();
+    };
+    const events: Array<keyof WindowEventMap> = [
+      'mousemove',
+      'mousedown',
+      'pointerdown',
+      'keydown',
+      'touchstart',
+      'wheel',
+    ];
+    events.forEach((ev) => window.addEventListener(ev, resetIdleTimer, { passive: true }));
+
+    const interval = setInterval(() => {
+      if (Date.now() - lastActivityRef.current >= idleThresholdMsRef.current) {
+        lastActivityRef.current = Date.now();
+        idleThresholdMsRef.current = IDLE_THRESHOLD_MS;
+        idleCheckCallbackRef.current();
+      }
+    }, 1000);
+
+    return () => {
+      events.forEach((ev) => window.removeEventListener(ev, resetIdleTimer));
+      clearInterval(interval);
+    };
+  }, []);
+
+  // --- Real-Time 4th Wall Sensors (Tab Switch, Close Corner, Face Poke/Touch, Mute, Battery <20%) ---
+  const sensorCooldownRef = React.useRef<Record<string, number>>({});
+  const lastAnySensorRef = React.useRef<number>(0);
+  const leftWindowAtRef = React.useRef<number>(0);
+  const faceHoldTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const triggerRealtimeSensorRef = React.useRef<
+    (sensor: RealtimeSensorType, extra?: { batteryPct?: number; isTouch?: boolean }) => void
+  >(() => {});
+
+  triggerRealtimeSensorRef.current = (sensor, extra) => {
+    const anyModalOpen =
+      showInventory ||
+      showBloodRitual ||
+      showExploration ||
+      showGarden ||
+      showGallery ||
+      showSaveModal ||
+      showGiftModal ||
+      showFlowchart ||
+      showDialogueLog ||
+      showRelationships ||
+      Boolean(activeEpilogue) ||
+      Boolean(activeQTE) ||
+      isSleeping ||
+      hunter4thWallLocked ||
+      isFakeDisconnectBlackout ||
+      hideUiMode ||
+      Boolean(liveChatCompanion);
+
+    if (anyModalOpen) return;
+    if (activeCompanion !== 'hunter' && activeCompanion !== 'crow') return;
+    if (
+      activeCompanion === 'hunter' &&
+      (!stats.isHunterPresent || (currentLocation !== 'cell' && !isEscortedOutside))
+    ) {
+      return;
+    }
+    if (
+      viewMode === 'RESULT_READING' &&
+      readingContent.choices &&
+      readingContent.choices.length > 0
+    ) {
+      return;
+    }
+
+    const now = Date.now();
+    if (now - lastAnySensorRef.current < 6000) return;
+
+    const cooldownMap: Record<RealtimeSensorType, number> = {
+      tab_return: 300000, // 5-minute cooldown between tab switch warnings
+      close_corner: 40000,
+      face_poke: 25000,
+      mute_audio: 30000,
+      low_battery: 120000,
+    };
+    const lastFired = sensorCooldownRef.current[sensor] || 0;
+    if (now - lastFired < cooldownMap[sensor]) return;
+
+    const target: 'hunter' | 'crow' = activeCompanion === 'crow' ? 'crow' : 'hunter';
+    const cur = statsRef.current;
+    // Strictly require Insight >= 50 or Sanity <= 40 and respect daily 4th Wall cap
+    if (!isFourthWallConditionMet(cur) || !canTriggerDailyFourthWall(cur.day)) return;
+    const awarenessNow =
+      target === 'crow' ? cur.crowAwareness ?? 0 : cur.hunterAwareness ?? 0;
+
+    // Trigger reliably when ??? is high (>= 35), or randomly on lower ??? for tab/close/face
+    if (
+      sensor !== 'mute_audio' &&
+      sensor !== 'low_battery' &&
+      awarenessNow < 35 &&
+      fourthWallStage < 2 &&
+      Math.random() > 0.65
+    ) {
+      sensorCooldownRef.current[sensor] = now - cooldownMap[sensor] + 10000;
+      return;
+    }
+
+    sensorCooldownRef.current[sensor] = now;
+    lastAnySensorRef.current = now;
+    recordDailyFourthWallTrigger(cur.day);
+
+    const ev = getRealtimeSensorFourthWallEvent(sensor, target, cur, extra);
+    if (ev.isFurious) {
+      setFourthWallDirectGaze(false);
+      if (target === 'hunter') {
+        setCurrentPose('combat');
+      } else {
+        setCrowPoseOverride('chikage');
+      }
+    } else if (ev.forceDirectGaze) {
+      setFourthWallDirectGaze(true);
+    }
+
+    triggerImpactFX('crimson', true);
+
+    const delta: Partial<GameStats> =
+      target === 'crow'
+        ? { crowAwareness: ev.awarenessGain }
+        : { hunterAwareness: ev.awarenessGain };
+    ch(delta);
+    const badges = computeStatBadges(delta);
+
+    const nextHunterAwareness = Math.min(
+      100,
+      (cur.hunterAwareness ?? 0) + (delta.hunterAwareness || 0)
+    );
+    const nextCrowAwareness = Math.min(
+      100,
+      (cur.crowAwareness ?? 0) + (delta.crowAwareness || 0)
+    );
+    const nextSnap: GameStats = {
+      ...cur,
+      hunterAwareness: nextHunterAwareness,
+      crowAwareness: nextCrowAwareness,
+    };
+
+    if (
+      (target === 'hunter' && nextHunterAwareness >= 100) ||
+      (target === 'crow' && nextCrowAwareness >= 100)
+    ) {
+      const climax = checkClimaxThresholds(nextSnap);
+      if (climax) {
+        openResultReading(
+          ev.speaker,
+          ev.quote,
+          [
+            {
+              text: 'กระจกมิติกำลังแตกสลาย... หันไปสบตากับเขา',
+              action: () => triggerClimaxPrompt(climax, nextSnap),
+            },
+          ],
+          ev.eventTag,
+          badges
+        );
+        return;
+      }
+    }
+
+    openResultReading(ev.speaker, ev.quote, undefined, ev.eventTag, badges);
+  };
+
+  // Visibility (strictly document.hidden so screenshot/Snipping Tool focus changes do not trigger) + Top-Right Close Corner Sensors
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) {
+        leftWindowAtRef.current = Date.now();
+      } else if (leftWindowAtRef.current > 0) {
+        const awayMs = Date.now() - leftWindowAtRef.current;
+        leftWindowAtRef.current = 0;
+        if (awayMs >= 1500) {
+          triggerRealtimeSensorRef.current('tab_return');
+        }
+      }
+    };
+
+    let closeCornerTimer: ReturnType<typeof setTimeout> | null = null;
+    const clearCloseCornerTimer = () => {
+      if (closeCornerTimer !== null) {
+        clearTimeout(closeCornerTimer);
+        closeCornerTimer = null;
+      }
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      if (typeof window === 'undefined') return;
+      const inTopRightCorner = e.clientX >= window.innerWidth - 135 && e.clientY <= 68;
+      if (inTopRightCorner) {
+        // Trigger ONLY if player intentionally hovers inside the top-right corner for >= 1.2s
+        if (closeCornerTimer === null) {
+          closeCornerTimer = setTimeout(() => {
+            closeCornerTimer = null;
+            triggerRealtimeSensorRef.current('close_corner');
+          }, 1200);
+        }
+      } else {
+        clearCloseCornerTimer();
+      }
+    };
+
+    const onMouseLeaveWindow = () => {
+      clearCloseCornerTimer();
+    };
+
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+    document.addEventListener('mouseleave', onMouseLeaveWindow);
+
+    return () => {
+      clearCloseCornerTimer();
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseleave', onMouseLeaveWindow);
+    };
+  }, []);
+
+  // Safe Battery API (< 20% warning) — gracefully skipped on Safari / unsupported browsers
+  useEffect(() => {
+    let cancelled = false;
+    let batteryRef: {
+      level: number;
+      charging: boolean;
+      addEventListener?: (t: string, cb: () => void) => void;
+      removeEventListener?: (t: string, cb: () => void) => void;
+    } | null = null;
+
+    const checkBattery = () => {
+      if (cancelled || !batteryRef) return;
+      if (typeof batteryRef.level === 'number' && batteryRef.level < 0.2 && !batteryRef.charging) {
+        const pct = Math.max(1, Math.round(batteryRef.level * 100));
+        triggerRealtimeSensorRef.current('low_battery', { batteryPct: pct });
+      }
+    };
+
+    try {
+      const nav = navigator as Navigator & { getBattery?: () => Promise<any> };
+      if (typeof nav !== 'undefined' && typeof nav.getBattery === 'function') {
+        nav
+          .getBattery()
+          .then((bat) => {
+            if (cancelled || !bat) return;
+            batteryRef = bat;
+            checkBattery();
+            bat.addEventListener?.('levelchange', checkBattery);
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // Safely ignore on Safari or restricted browsers
+    }
+
+    return () => {
+      cancelled = true;
+      if (batteryRef && batteryRef.removeEventListener) {
+        try {
+          batteryRef.removeEventListener('levelchange', checkBattery);
+        } catch {
+          // Ignore cleanup errors
+        }
+      }
+    };
+  }, []);
+
+  const handleFaceZoneStart = (isTouch: boolean) => {
+    if (faceHoldTimerRef.current) clearTimeout(faceHoldTimerRef.current);
+    faceHoldTimerRef.current = setTimeout(() => {
+      triggerRealtimeSensorRef.current('face_poke', { isTouch });
+    }, 3000);
+  };
+
+  const handleFaceZoneEnd = () => {
+    if (faceHoldTimerRef.current) {
+      clearTimeout(faceHoldTimerRef.current);
+      faceHoldTimerRef.current = null;
+    }
+  };
+
+  // Trigger instant visual feedback FX (petals/motes vs blood burst + heartbeat)
+  const triggerFeedbackFX = (type: 'affection' | 'obsession') => {
+    if (type === 'obsession') {
+      audioManager.playHeartbeat();
+    }
+    const id = Date.now() + Math.floor(Math.random() * 10000);
+    setFeedbackFx({ id, type });
+    setTimeout(() => {
+      setFeedbackFx((prev) => (prev && prev.id === id ? null : prev));
+    }, type === 'affection' ? 2250 : 1250);
+    if (type === 'obsession') {
+      setSoftShake(false);
+      requestAnimationFrame(() => {
+        setSoftShake(true);
+        setTimeout(() => setSoftShake(false), 380);
+      });
+    }
+  };
+
+  // Record a branching Story Flag and notify player subtly
+  const setStoryFlag = (flagKey: string) => {
+    setStats((prev) => ({
+      ...prev,
+      storyFlags: {
+        ...(prev.storyFlags || {}),
+        [flagKey]: true,
+      },
+    }));
+    showToast(`บันทึกเส้นเรื่อง: ${getStoryFlagLabel(flagKey)}`, '✦');
+  };
+
+  // Save a rewindable checkpoint snapshot for the Story Flowchart
+  const createCheckpointSnapshot = (source: GameStats): Omit<GameStats, 'branchCheckpoints'> => {
+    const { branchCheckpoints: _ignored, ...rest } = source;
+    return {
+      ...rest,
+      inventory: { ...rest.inventory },
+      readLetterIds: [...(rest.readLetterIds || [])],
+      storyFlags: { ...(rest.storyFlags || {}) },
+      triggeredSecretEvents: [...(rest.triggeredSecretEvents || [])],
+      gardenPlots: rest.gardenPlots.map((p) => ({ ...p })),
+    };
+  };
+
+  const recordCheckpoint = (
+    id: string,
+    label: string,
+    routeHint: BranchCheckpoint['routeHint'],
+    sourceStats: GameStats
+  ) => {
+    setStats((prev) => {
+      const existing = prev.branchCheckpoints || [];
+      if (existing.some((c) => c.id === id)) return prev;
+      const cp: BranchCheckpoint = {
+        id,
+        label,
+        day: sourceStats.day,
+        timePhase: sourceStats.timePhase,
+        routeHint,
+        snapshot: createCheckpointSnapshot(sourceStats),
+      };
+      return {
+        ...prev,
+        branchCheckpoints: [...existing, cp],
+      };
+    });
+  };
+
+  const handleRewindToCheckpoint = (cp: BranchCheckpoint) => {
+    setStats((prev) => ({
+      ...cp.snapshot,
+      inventory: { ...INITIAL_GAME_STATS.inventory, ...cp.snapshot.inventory },
+      gardenPlots: cp.snapshot.gardenPlots.map((p) => ({ ...p })),
+      branchCheckpoints: prev.branchCheckpoints || [],
+    }));
+    setCurrentLocation('cell');
+    setActiveCompanion('hunter');
+    setCrowPoseOverride(undefined);
+    setIsEscortedOutside(false);
+    setShowFlowchart(false);
+    setViewMode('HUB');
+    setDialogueLog([]);
+    showToast(`ย้อนกลับสู่จุดแยก: ${cp.label}`, '↺');
+  };
+
+  const handleReplayEnding = (ending: EndingInfo) => {
+    setShowGallery(false);
+    if (ending.id === 30) {
+      setShowEnding30Glitch(true);
+      return;
+    }
+    setActiveEpilogue(ending);
+  };
+
+  const handleReplayCG = (cg: CGItem) => {
+    setShowGallery(false);
+    const isCrowCG = cg.id.startsWith('crow_');
+    setActiveCompanion(isCrowCG ? 'crow' : 'hunter');
+    if (cg.id === 'crow_unmasked' || cg.id === 'crow_4thwall') {
+      setCurrentLocation('cainhurst_castle');
+      setCrowPoseOverride('unmasked');
+    } else if (cg.id === 'crow_balcony') {
+      setCurrentLocation('cainhurst');
+      setCrowPoseOverride('arrogant');
+    } else if (cg.id === 'fog') {
+      setCurrentLocation('alleys');
+      setCurrentPose('fog');
+    } else if (cg.id === 'beast') {
+      setCurrentLocation('cathedral_hall');
+      setCurrentPose('combat');
+    } else {
+      setCurrentLocation('cell');
+      setCurrentPose(cg.id === 'yandere' || cg.id === 'hunter_4thwall' ? 'yandere' : 'conflict');
+    }
+    openResultReading(
+      isCrowCG ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
+      cg.description,
+      undefined,
+      `▶ เล่นฉากซ้ำ: ${cg.title}`
+    );
+  };
+
+  // Auto-Unlock Secret Milestone Event (30 / 50 / 75 / 90 at dusk or night)
+  const triggerSecretMilestoneEvent = (ev: SecretMilestoneEvent) => {
+    saveGameToLocalStorage(stats, endings, ev.location, ev.companion, `ก่อนอีเวนต์พิเศษ: ${ev.title}`);
+    recordCheckpoint(
+      `secret_${ev.id}`,
+      ev.title,
+      ev.companion === 'crow' ? 'crow' : 'hunter',
+      stats
+    );
+    setStats((prev) => {
+      const prevTriggered = prev.triggeredSecretEvents || [];
+      if (prevTriggered.includes(ev.id)) return prev;
+      return {
+        ...prev,
+        triggeredSecretEvents: [...prevTriggered, ev.id],
+      };
+    });
+
+    setActiveCompanion(ev.companion);
+    setCurrentLocation(ev.location);
+    if (ev.hunterPose && ev.companion === 'hunter') {
+      setCurrentPose(ev.hunterPose);
+    }
+    if (ev.crowPose && ev.companion === 'crow') {
+      setCrowPoseOverride(ev.crowPose);
+    }
+    if (ev.unlockCG) {
+      onUnlockCG(ev.unlockCG);
+    }
+    triggerFeedbackFX('affection');
+
+    openResultReading(
+      ev.speaker,
+      `${ev.narrative}\n\n${ev.quote}`,
+      ev.choices.map((c) => ({
+        text: c.text,
+        action: () => {
+          setStoryFlag(c.flagKey);
+          ch(c.statChanges);
+          triggerFeedbackFX(c.feedbackType);
+          const badges = computeStatBadges(c.statChanges);
+          openResultReading(c.responseSpeaker, c.responseText, undefined, ev.tag, badges);
+        },
+      })),
+      ev.tag
+    );
+  };
+
+  // Dynamic Jealousy Event (Love Triangle friction with real choice consequences)
+  const triggerJealousyScene = (ev: JealousyEvent, target: 'hunter' | 'crow') => {
+    setStats((prev) => ({
+      ...prev,
+      lastJealousyDayHunter: target === 'hunter' ? prev.day : prev.lastJealousyDayHunter,
+      lastJealousyDayCrow: target === 'crow' ? prev.day : prev.lastJealousyDayCrow,
+    }));
+
+    if (target === 'hunter' && ev.hunterPose) {
+      setCurrentPose(ev.hunterPose);
+    }
+    if (target === 'crow' && ev.crowPose) {
+      setCrowPoseOverride(ev.crowPose);
+    }
+    triggerFeedbackFX('obsession');
+
+    openResultReading(
+      ev.speaker,
+      `${ev.narrative}\n\n${ev.quote}`,
+      ev.choices.map((c) => ({
+        text: c.text,
+        action: () => {
+          if (c.flagKey) {
+            setStoryFlag(c.flagKey);
+          }
+          ch(c.statChanges);
+          triggerFeedbackFX(c.feedbackType);
+          const badges = computeStatBadges(c.statChanges);
+          openResultReading(c.responseSpeaker, c.responseText, undefined, ev.tag, badges);
+        },
+      })),
+      ev.tag
+    );
+  };
+
+  const isHunterStalkerLocked = (s: GameStats) => s.intimacy >= 90 || s.obsession >= 90;
+  const isCrowStalkerLocked = (s: GameStats) =>
+    (s.crowAffinity ?? 0) >= 90 ||
+    (s.crowIntimacy ?? 0) >= 90 ||
+    (s.crowObsession ?? 0) >= 90;
+
+  // Determine Hunter Presence (>= 90 clingy stalker always stays in cell; otherwise randomized per phase/day) & Pose
+  useEffect(() => {
+    if (isHunterStalkerLocked(stats) && !stats.isHunterPresent) {
+      setStats((prev) => ({ ...prev, isHunterPresent: true }));
+    }
+
+    if (calmPoseLock) return;
+
+    // Pose check (never default to crouched pistol-aiming 'beast'/'combat' while idling in cell)
+    let pose: HunterPose = 'guard';
+    if (stats.yandereActive) {
+      pose = 'yandere';
+    } else if (stats.guardedness > 60) {
+      pose = 'guard';
+    } else if ((stats.timePhase === 'พลบค่ำ' || stats.timePhase === 'รัตติกาล') && stats.guardedness > 35) {
+      pose = 'fog';
+    } else if (stats.guardedness > 35) {
+      pose = 'conflict';
+    } else {
+      pose = 'soft';
+    }
+    setCurrentPose(pose);
+    onUnlockCG(pose);
+  }, [
+    stats.day,
+    stats.timePhase,
+    stats.intimacy,
+    stats.yandereActive,
+    stats.guardedness,
+    stats.obsession,
+    stats.toxic,
+    stats.isHunterPresent,
+    calmPoseLock,
+  ]);
+
+  // Stat updater
+  const ch = (delta: Partial<GameStats> & { [key: string]: any }) => {
+    const obsDelta = delta.obsession || 0;
+    const toxDelta = delta.toxic || 0;
+    const crowObsDelta = delta.crowObsession || 0;
+    const crowCurseDelta = delta.crowCurse || 0;
+    const isObsessionSpike = obsDelta >= 5 || toxDelta > 0 || crowObsDelta >= 5;
+    const isAffectionGain =
+      (delta.intimacy || 0) > 0 ||
+      (delta.crowAffinity || 0) > 0 ||
+      (delta.crowIntimacy || 0) > 0 ||
+      (delta.eileenTrust || 0) > 0 ||
+      (delta.alfredTrust || 0) > 0 ||
+      (delta.valtrTrust || 0) > 0 ||
+      (delta.guardedness || 0) <= -3 ||
+      (delta.crowGuardedness || 0) <= -2;
+
+    if (isObsessionSpike) {
+      triggerFeedbackFX('obsession');
+    } else if (isAffectionGain) {
+      triggerFeedbackFX('affection');
+    }
+
+    setStats((prev) => {
+      const g = Math.max(0, Math.min(100, prev.guardedness + (delta.guardedness || 0)));
+      const f = Math.max(0, Math.min(100, prev.familiarity + (delta.familiarity || 0)));
+      let i = prev.intimacy + (delta.intimacy || 0);
+
+      const cap = prev.day <= 4 ? 30 : f >= 65 ? 100 : 60;
+      i = Math.min(i, cap);
+      i = Math.max(0, Math.min(100, i));
+
+      const san = Math.max(0, Math.min(100, prev.sanity + (delta.sanity || 0)));
+      const ins = Math.max(0, Math.min(100, (prev.insight ?? 2) + (delta.insight || 0)));
+      const maxHp = prev.maxHp ?? 100;
+      const prevHp = prev.hp ?? maxHp;
+      const hp = Math.max(0, Math.min(maxHp, prevHp + (delta.hp || 0)));
+      if (hp <= 0 && prevHp > 0) {
+        setTimeout(() => {
+          triggerEnding(san <= 25 ? 3 : 2);
+        }, 0);
+      }
+      const sus = Math.max(0, Math.min(100, prev.churchSuspicion + (delta.churchSuspicion || 0)));
+      let ob = Math.max(0, Math.min(100, prev.obsession + obsDelta));
+      let tx = Math.max(0, Math.min(100, prev.toxic + toxDelta));
+
+      const cg = Math.max(0, Math.min(100, (prev.crowGuardedness ?? 85) + (delta.crowGuardedness || 0)));
+      // Day-gated cap on Bloody Crow ความลุ่มหลงโลหิต: Days 1-7 max 35, Days 8-15 max 70
+      const crowCap = prev.day <= 7 ? 35 : prev.day <= 15 ? 70 : 100;
+      let ca = (prev.crowAffinity ?? 10) + (delta.crowAffinity || 0);
+      if ((delta.crowAffinity || 0) > 0) {
+        ca = Math.min(ca, crowCap);
+      }
+      ca = Math.max(0, Math.min(100, ca));
+
+      let ci = (prev.crowIntimacy ?? 5) + (delta.crowIntimacy || 0);
+      if ((delta.crowIntimacy || 0) > 0) {
+        ci = Math.min(ci, crowCap);
+      }
+      ci = Math.max(0, Math.min(100, ci));
+
+      let co = Math.max(0, Math.min(100, (prev.crowObsession ?? 0) + crowObsDelta));
+      let cc = Math.max(0, Math.min(100, (prev.crowCurse ?? 15) + crowCurseDelta));
+      if (ca > 60 || ci > 60) {
+        co = Math.min(100, co + 3);
+        cc = Math.min(100, cc + 2);
+      }
+
+      let yandereActive = prev.yandereActive;
+      if (i > 60) {
+        yandereActive = true;
+        ob = Math.min(100, ob + 4);
+        tx = Math.min(100, tx + 3);
+      }
+
+      const nextHunterAwareness = Math.max(
+        0,
+        Math.min(100, (prev.hunterAwareness ?? 0) + (delta.hunterAwareness || 0))
+      );
+      const nextCrowAwareness = Math.max(
+        0,
+        Math.min(100, (prev.crowAwareness ?? 0) + (delta.crowAwareness || 0))
+      );
+      const nextEileenTrust = Math.max(
+        0,
+        Math.min(100, (prev.eileenTrust ?? 0) + (delta.eileenTrust || 0))
+      );
+      const nextAlfredTrust = Math.max(
+        0,
+        Math.min(100, (prev.alfredTrust ?? 0) + (delta.alfredTrust || 0))
+      );
+      const nextValtrTrust = Math.max(
+        0,
+        Math.min(100, (prev.valtrTrust ?? 0) + (delta.valtrTrust || 0))
+      );
+      const nextVerminCrushed = Math.max(
+        0,
+        (prev.verminCrushed ?? 0) + (delta.verminCrushed || 0)
+      );
+      const nextAp =
+        delta.ap !== undefined
+          ? Math.max(0, Math.min(15, prev.ap + (delta.ap || 0)))
+          : prev.ap;
+      const nextAlfredArdeo =
+        typeof delta.alfredGoldArdeoActive === 'boolean'
+          ? delta.alfredGoldArdeoActive
+          : prev.alfredGoldArdeoActive;
+      const nextAlfredFrenzy = Math.max(
+        0,
+        Math.min(100, (prev.alfredFrenzy ?? 0) + (delta.alfredFrenzy || 0))
+      );
+
+      const forceHunterHere = i >= 90 || ob >= 90;
+
+      return {
+        ...prev,
+        ap: nextAp,
+        guardedness: g,
+        familiarity: f,
+        intimacy: i,
+        sanity: san,
+        insight: ins,
+        hp,
+        maxHp,
+        churchSuspicion: sus,
+        obsession: ob,
+        toxic: tx,
+        yandereActive,
+        crowGuardedness: cg,
+        crowAffinity: ca,
+        crowIntimacy: ci,
+        crowObsession: co,
+        crowCurse: cc,
+        hunterAwareness: nextHunterAwareness,
+        crowAwareness: nextCrowAwareness,
+        eileenTrust: nextEileenTrust,
+        alfredTrust: nextAlfredTrust,
+        valtrTrust: nextValtrTrust,
+        verminCrushed: nextVerminCrushed,
+        alfredGoldArdeoActive: nextAlfredArdeo,
+        alfredFrenzy: nextAlfredFrenzy,
+        isHunterPresent: forceHunterHere ? true : prev.isHunterPresent,
+      };
+    });
+  };
+
+  const consumeAp = (points = 1) => {
+    playerActedAfterLoadRef.current = true;
+    setStats((prev) => ({
+      ...prev,
+      ap: Math.max(0, prev.ap - points),
+    }));
+  };
+
+  // Helper to open the dedicated reading view (HARD LOCK)
+  const openResultReading = (
+    speaker: string,
+    text: string,
+    customChoices?: Array<{
+      text: string;
+      action: () => void;
+      lockedInitially?: boolean;
+      lockWarning?: string;
+      hijackedText?: string;
+      isHallucination?: boolean;
+    }>,
+    eventTag?: string,
+    badges?: StatDeltaBadge[],
+    isCrimsonText = false,
+    isHallucinationScene = false
+  ) => {
+    setLockedChoiceIntercepted({});
+    setFourthWallWarning(null);
+    if (speaker && speaker !== 'ผู้บรรยาย') {
+      setSpeakPulseKey((prev) => prev + 1);
+    }
+
+    let finalChoices = customChoices;
+    const currentStats = statsRef.current;
+    const shouldInjectHallucination =
+      !isHallucinationScene &&
+      !hunter4thWallLocked &&
+      Boolean(customChoices && customChoices.length > 0) &&
+      !customChoices?.some((c) => c.isHallucination) &&
+      (currentStats.insight ?? 0) >= 60;
+
+    if (shouldInjectHallucination && customChoices) {
+      const hall = getHallucinationChoiceForScene(
+        currentStats,
+        `${currentStats.day}:${currentStats.timePhase}:${speaker}:${eventTag || ''}:${text.slice(0, 32)}`
+      );
+      if (hall) {
+        audioManager.playInsightWhisper((currentStats.insight ?? 60) >= 80 ? 0.78 : 0.55);
+        finalChoices = [
+          ...customChoices,
+          {
+            text: hall.text,
+            isHallucination: true,
+            action: () => {
+              audioManager.playInsightWhisper(0.95);
+              audioManager.playHauntedMusicBox(0.85);
+              triggerFeedbackFX('obsession');
+              triggerImpactFX('crimson', true);
+
+              const obsField = activeCompanion === 'crow' ? 'crowObsession' : 'obsession';
+              const hallDelta: Partial<GameStats> = {
+                sanity: -hall.sanityLoss,
+                insight: hall.insightGain,
+                [obsField]: hall.obsessionGain,
+              };
+
+              if (hall.isClue && hall.flagKey) {
+                setStoryFlag(hall.flagKey);
+                showToast(
+                  `ปลดล็อกเบาะแส Great Ones: ${hall.clueTitle}!`,
+                  '👁️'
+                );
+              } else {
+                showToast(
+                  `ภาพหลอนกัดกินสติ (สติ -${hall.sanityLoss})`,
+                  '👁️'
+                );
+              }
+
+              ch(hallDelta);
+              const nextClueCount = hall.isClue && hall.flagKey
+                ? Math.min(
+                    GREAT_ONE_CLUES.length,
+                    getUnlockedGreatOneClueCount({
+                      ...statsRef.current,
+                      storyFlags: {
+                        ...(statsRef.current.storyFlags || {}),
+                        [hall.flagKey]: true,
+                      },
+                    })
+                  )
+                : getUnlockedGreatOneClueCount(statsRef.current);
+
+              const clueFooter = hall.isClue
+                ? `\n\n👁️ ปลดล็อกเบาะแสลับสาย Great Ones: 「${hall.clueTitle}」 (${nextClueCount}/${GREAT_ONE_CLUES.length})\n(ดวงตาภายใน +${hall.insightGain}, ความคลั่ง +${hall.obsessionGain}, สติ -${hall.sanityLoss})`
+                : `\n\n👁️ เสียงกระซิบลวงตาฝังแน่นในความทรงจำ (ดวงตาภายใน +${hall.insightGain}, ความคลั่ง +${hall.obsessionGain}, สติ -${hall.sanityLoss})`;
+
+              openResultReading(
+                hall.speaker,
+                `${hall.narrative}\n\n${hall.quote}${clueFooter}`,
+                undefined,
+                hall.isClue
+                  ? `👁️ เบาะแส Great Ones (${nextClueCount}/${GREAT_ONE_CLUES.length})`
+                  : '👁️ ภาพหลอนจากดวงตาภายใน',
+                computeStatBadges(hallDelta),
+                true,
+                true
+              );
+            },
+          },
+        ];
+      }
+    }
+
+    setDialogueLog((prev) => [
+      ...prev.slice(-49),
+      {
+        id: Date.now() + Math.floor(Math.random() * 1000),
+        speaker,
+        text,
+        timePhase: stats.timePhase,
+        eventTag,
+      },
+    ]);
+    setReadingContent({
+      speaker,
+      text,
+      choices: finalChoices,
+      eventTag,
+      badges,
+      isCrimsonText,
+      isHallucinationScene,
+    });
+    setViewMode('RESULT_READING');
+  };
+
+  // Close reading view and return to appropriate Hub
+  const closeResultReading = () => {
+    setCalmPoseLock(false);
+    setCrowPoseOverride(undefined);
+    setEileenPoseOverride(undefined);
+    setAlfredPoseOverride(undefined);
+    setAlfredEmotionOverride(undefined);
+    setValtrPoseOverride(undefined);
+    setAnnalisePoseOverride(undefined);
+    setAnnaliseEmotionOverride(undefined);
+    setFourthWallDirectGaze(false);
+    setLockedChoiceIntercepted({});
+    setFourthWallWarning(null);
+    setHunter4thWallLocked(false);
+    if (activeCompanion === 'clash') {
+      setActiveCompanion('crow');
+    } else if (
+      activeCompanion === 'eileen' ||
+      activeCompanion === 'alfred' ||
+      activeCompanion === 'valtr' ||
+      activeCompanion === 'annalise' ||
+      activeCompanion === 'crow_vs_alfred'
+    ) {
+      // Keep the player at the current outside location instead of bouncing back to the cell
+      setActiveCompanion('hunter');
+      setIsEscortedOutside(currentLocation !== 'cell' ? hunterEscortActiveRef.current : false);
+    } else if (activeCompanion === 'hunter') {
+      setIsEscortedOutside(currentLocation !== 'cell' ? hunterEscortActiveRef.current : false);
+    }
+    setViewMode('HUB');
+
+    // If player loaded a save already at Cycle >= 3 & ??? 100, fire Ending #30 only AFTER they actively play a turn
+    const latestMaxAware = Math.max(
+      statsRef.current.hunterAwareness ?? 0,
+      statsRef.current.crowAwareness ?? 0
+    );
+    if (
+      playerActedAfterLoadRef.current &&
+      getCurrentCycle() >= 3 &&
+      latestMaxAware >= 100 &&
+      !ending30FiredRef.current &&
+      !activeEpilogue &&
+      !showEnding30Glitch
+    ) {
+      ending30FiredRef.current = true;
+      setTimeout(() => triggerEnding(30), 220);
+      return;
+    }
+
+    // Warn gently when AP is low (<= 3) while exploring outside instead of kicking back to cell
+    if (
+      currentLocation !== 'cell' &&
+      statsRef.current.ap <= 3 &&
+      !lowApDismissedForRunRef.current
+    ) {
+      setLowApWarningOpen(true);
+    }
+  };
+
+  // Supporting Companion Encounter Runner (Eileen, Alfred Normal/Gold Ardeo, Valtr)
+  const triggerSupportingEncounter = (
+    enc: SupportingCompanionEncounter,
+    locationOverride?: LocationType
+  ) => {
+    setActiveCompanion(enc.companion);
+    if (locationOverride) {
+      setCurrentLocation(locationOverride);
+    }
+    setIsEscortedOutside(true);
+    setEileenPoseOverride(enc.eileenPose);
+    setAlfredPoseOverride(enc.alfredPose);
+    setValtrPoseOverride(enc.valtrPose);
+
+    if (enc.autoClashWeapons) {
+      audioManager.playSwordClash();
+      triggerImpactFX(
+        'clash',
+        true,
+        enc.autoClashWeapons.left,
+        enc.autoClashWeapons.right
+      );
+    } else if (enc.isAlfredGoldArdeo) {
+      audioManager.playBell();
+      triggerImpactFX('crimson', true);
+    } else {
+      audioManager.playHeartbeat();
+    }
+
+    openResultReading(
+      enc.speaker,
+      `${enc.narrative}\n\n${enc.quote}`,
+      enc.choices.map((choice) => ({
+        text: choice.text,
+        action: () => {
+          if (choice.nextActiveCompanion) setActiveCompanion(choice.nextActiveCompanion);
+          if (choice.nextHunterPose) setCurrentPose(choice.nextHunterPose);
+          if (choice.nextCrowPose) setCrowPoseOverride(choice.nextCrowPose);
+          if (choice.nextEileenPose) setEileenPoseOverride(choice.nextEileenPose);
+          if (choice.nextAlfredPose) setAlfredPoseOverride(choice.nextAlfredPose);
+          if (choice.nextValtrPose) setValtrPoseOverride(choice.nextValtrPose);
+
+          if (choice.consumeItem) {
+            const c = choice.consumeItem;
+            const targetMap: Record<string, { target: CrossCycleBetrayalTrace['target']; label: string }> = {
+              eileen: { target: 'eileen', label: 'ไอลีน' },
+              alfred: { target: 'alfred', label: 'อัลเฟรด' },
+              valtr: { target: 'valtr', label: 'วอลเตอร์' },
+              crow: { target: 'crow', label: 'อีกาเคนเฮิร์สต์' },
+              hunter: { target: 'hunter', label: 'นักล่าในห้องขัง' },
+              annalise: { target: 'annalise', label: 'ราชินีแอนนาลีส' },
+            };
+            const mapped = targetMap[enc.companion] || { target: 'eileen', label: enc.speaker };
+            setStats((prev) => ({
+              ...prev,
+              lastBetrayalTrace: {
+                target: mapped.target,
+                targetLabel: mapped.label,
+                actionType: c.key === 'bloodDregs' || c.key === 'bloodElixir' ? 'blood' : 'gift',
+                itemName: c.label,
+                day: prev.day,
+                seenByHunter: mapped.target === 'hunter',
+                seenByCrow: mapped.target === 'crow',
+              },
+              inventory: {
+                ...prev.inventory,
+                [c.key]: Math.max(0, (prev.inventory[c.key] || 0) - c.amount),
+              },
+            }));
+            showToast(`ใช้ไอเทมสานสัมพันธ์: ${c.label}`, '🌿', c.key);
+          }
+
+          if (choice.itemReward) {
+            const r = choice.itemReward;
+            setStats((prev) => ({
+              ...prev,
+              inventory: {
+                ...prev.inventory,
+                [r.key]: (prev.inventory[r.key] || 0) + r.amount,
+              },
+            }));
+            showToast(`ได้รับจากพันธมิตร: ${r.label}`, '🎁', r.key);
+          }
+
+          ch(choice.statChanges);
+          const badges = computeStatBadges(choice.statChanges);
+
+          if (choice.triggerClashOnPick) {
+            triggerImpactFX(
+              'clash',
+              true,
+              choice.clashWeaponLeft || 'sawCleaver',
+              choice.clashWeaponRight || 'kirkhammerSword'
+            );
+          }
+
+          if (choice.triggerAlfredDuelsQTE) {
+            const duelLoc: 'church_altar' | 'alleys' | 'cainhurst' =
+              locationOverride === 'alleys' || locationOverride === 'cainhurst'
+                ? locationOverride
+                : 'church_altar';
+            triggerImpactFX('crimson', true);
+            setActiveQTE({
+              challenge: createSurvivalQTE(
+                duelLoc,
+                statsRef.current.isBloodMoon,
+                statsRef.current,
+                'alfred_ardeo'
+              ),
+              onSuccess: (prefix = '', extraBadges = []) => {
+                setAlfredPoseOverride('ardeo_ready');
+                triggerImpactFX('blood_flash', true);
+                const rewardDelta = { alfredGoldArdeoActive: true, sanity: 4 };
+                ch(rewardDelta);
+                openResultReading(
+                  'อัลเฟรด (Gold Ardeo Executioner)',
+                  `${prefix}คุณอาศัยไหวพริบแพทย์เอาตัวรอดจากการฟาดฟันของ Logarius’ Wheel ลงได้อย่างเฉียบขาด! อัลเฟรดชะงักถอยไปในหมอกควันพลางหัวเราะเยือกเย็นใต้หมวกกรวยทองคำ\n\n"ไวตัวไม่เบาเลยนี่ เจ้าหมอ... แต่ตราบใดที่โลหิตเคนเฮิร์สต์ยังคงหลงเหลือในยาร์แธม กงล้อของข้าจะไม่มีวันหยุดหมุน!"`,
+                  undefined,
+                  '🎡 เอาตัวรอดจากเพชฌฆาต Gold Ardeo!',
+                  [...badges, ...extraBadges, ...computeStatBadges(rewardDelta)],
+                  true
+                );
+              },
+            });
+            return;
+          }
+
+          if (choice.nextValtrPose === 'whirligig' || choice.nextValtrPose === 'blunderbuss') {
+            triggerImpactFX(
+              'clash',
+              true,
+              choice.nextValtrPose === 'blunderbuss' ? 'blunderbuss' : 'whirligigSaw',
+              'sawCleaver',
+              choice.nextValtrPose === 'blunderbuss'
+            );
+          }
+
+          openResultReading(
+            choice.outcomeSpeaker,
+            choice.outcomeText,
+            undefined,
+            choice.eventTag,
+            badges,
+            Boolean(enc.isAlfredGoldArdeo || choice.triggerClashOnPick)
+          );
+        },
+      })),
+      enc.eventTag,
+      undefined,
+      Boolean(enc.isAlfredGoldArdeo)
+    );
+  };
+
+  // Dramatic 4th-Wall Locked Menu Sequence for Ending #21
+  const triggerHunter4thWallLockSequence = () => {
+    setActiveCompanion('hunter');
+    setCurrentLocation('cell');
+    setCurrentPose('yandere');
+    setFourthWallDirectGaze(true);
+    setHunter4thWallLocked(true);
+    onUnlockCG('hunter_4thwall');
+    triggerImpactFX('crimson', true);
+
+    openResultReading(
+      'นักล่าปริศนา',
+      `บรรยากาศในห้องขังสั่นสะเทือนอย่างรุนแรง เงามืดค่อยๆ กลืนกินทางออกทุกทิศทางต่อหน้าต่อตาคุณ\n\n"...ดึกขนาดนี้ (${realClock} น.) แล้วยังจะรีบไปไหนอีก? ไม่ต้องหันหลัง ไม่ต้องหนีไปไหนทั้งนั้น... อยู่กับข้าตรงนี้... ตลอดไปเถอะ"`,
+      [
+        {
+          text: '🔒 อยู่กับข้าตรงนี้... ตลอดไป (เข้าสู่ฉากจบ #21)',
+          action: () => {
+            setHunter4thWallLocked(false);
+            triggerEnding(21);
+          },
+        },
+        {
+          text: '🔒 อยู่กับข้าตรงนี้... ตลอดไป (จำนนต่อพันธนาการ #21)',
+          action: () => {
+            setHunter4thWallLocked(false);
+            triggerEnding(21);
+          },
+        },
+      ],
+      `⚠️ ${realClock} น. · ทางออกถูกเงามืดปิดกั้น`
+    );
+  };
+
+  // Natural Route Lock + Immediate Break the 4th Wall Climax (#19-#22)
+  const triggerClimaxPrompt = (climax: ClimaxEventData, statsSnapshot: GameStats = stats) => {
+    saveGameToLocalStorage(
+      statsSnapshot,
+      endings,
+      climax.useCainhurstCastle
+        ? 'cainhurst_castle'
+        : climax.useCathedral
+        ? 'cathedral_hall'
+        : currentLocation,
+      climax.isCrowClimax || climax.key === 'crowConsort' ? 'crow' : 'hunter',
+      `ก่อนจุดเปลี่ยนสำคัญ: ${climax.title}`
+    );
+    audioManager.playBell();
+
+    if (climax.useCainhurstCastle) {
+      setCurrentLocation('cainhurst_castle');
+    } else if (climax.useCathedral) {
+      setCurrentLocation('cathedral_hall');
+    }
+
+    if (climax.isCrowClimax || climax.key === 'crowConsort') {
+      setActiveCompanion('crow');
+      setCrowPoseOverride('unmasked');
+      onUnlockCG('crow_unmasked');
+      if (climax.key === 'crow4thWall') {
+        onUnlockCG('crow_4thwall');
+        setFourthWallDirectGaze(true);
+        triggerImpactFX('crimson', true);
+      } else {
+        triggerImpactFX('blood_flash', true);
+      }
+    } else if (climax.key === 'hunter4thWall') {
+      setActiveCompanion('hunter');
+      setCurrentPose('yandere');
+      setFourthWallDirectGaze(true);
+      onUnlockCG('hunter_4thwall');
+      triggerImpactFX('crimson', true);
+    } else if (climax.key === 'beast' || climax.key === 'church') {
+      triggerImpactFX('clash', true);
+    }
+
+    const speakerName =
+      climax.isCrowClimax || climax.key === 'crowConsort'
+        ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
+        : 'นักล่าปริศนา';
+
+    if (
+      (climax.key === 'crow4thWall' || climax.key === 'hunter4thWall') &&
+      climax.endingChoices &&
+      climax.endingChoices.length > 0
+    ) {
+      openResultReading(
+        speakerName,
+        `${climax.narrative}\n\n${climax.hunterQuote}`,
+        climax.endingChoices.map((ec) => ({
+          text: ec.label,
+          action: () => {
+            if (ec.requiresHunter4thWallLock) {
+              triggerHunter4thWallLockSequence();
+            } else {
+              triggerEnding(ec.endingId);
+            }
+          },
+        })),
+        climax.tag
+      );
+      return;
+    }
+
+    const lockedEndingId = resolveNaturalEndingFromClimax(climax, statsSnapshot);
+
+    openResultReading(
+      speakerName,
+      `${climax.narrative}\n\n${climax.hunterQuote}`,
+      [
+        {
+          text: '— ก้าวเข้าสู่บทสรุปแห่งชะตากรรม —',
+          action: () => {
+            if (lockedEndingId === 21) {
+              triggerHunter4thWallLockSequence();
+            } else {
+              triggerEnding(lockedEndingId);
+            }
+          },
+        },
+      ],
+      climax.tag
+    );
+  };
+
+  // Stardew-style moisture & fertilizer garden growth on day advance
+  const updateGardenGrowth = (nextDay: number, currentPlots: GardenPlot[]): GardenPlot[] => {
+    const prevDay = nextDay - 1;
+    return currentPlots.map((plot) => {
+      if (!plot.seedType || plot.stage === 'empty' || plot.stage === 'blooming') return plot;
+      const wasWatered = plot.wateredDay >= prevDay;
+      const gain = wasWatered
+        ? plot.fertilized
+          ? 1.5
+          : 1.0
+        : plot.fertilized
+        ? 0.6
+        : 0.35;
+      const nextProgress = Math.min(3, Number(((plot.growthProgress ?? 0) + gain).toFixed(2)));
+      const nextStage =
+        nextProgress >= 3 ? 'blooming' : nextProgress >= 1 ? 'growing' : 'seed';
+      return {
+        ...plot,
+        growthProgress: nextProgress,
+        stage: nextStage,
+      };
+    });
+  };
+
+  const rollHunterCellPresence = (s: GameStats, phase: TimePhase): boolean => {
+    if (isHunterStalkerLocked(s)) return true;
+    const chance = phase === 'พลบค่ำ' || phase === 'รัตติกาล' ? 0.68 : 0.52;
+    return Math.random() < chance;
+  };
+
+  // Day & Time Phase advancement
+  const advanceTimePhase = (prevStats: GameStats): GameStats => {
+    const phases: TimePhase[] = ['รุ่งสาง', 'เช้า', 'บ่าย', 'พลบค่ำ', 'รัตติกาล'];
+    const idx = phases.indexOf(prevStats.timePhase);
+
+    if (idx < phases.length - 1) {
+      const nextPhase = phases[idx + 1];
+      return {
+        ...prevStats,
+        ap: 10,
+        timePhase: nextPhase,
+        isHunterPresent: rollHunterCellPresence(prevStats, nextPhase),
+      };
+    } else {
+      const nextDay = prevStats.day + 1;
+      if (nextDay > prevStats.maxDays) {
+        setTimeout(() => triggerEnding(resolveDay30EndingId(prevStats)), 0);
+      }
+      const bloodMoon = nextDay >= 8 && Math.random() < 0.28;
+      const updatedPlots = updateGardenGrowth(nextDay, prevStats.gardenPlots);
+
+      return {
+        ...prevStats,
+        day: nextDay,
+        timePhase: 'รุ่งสาง',
+        ap: 10,
+        isBloodMoon: bloodMoon,
+        isHunterPresent: rollHunterCellPresence(prevStats, 'รุ่งสาง'),
+        gardenPlots: updatedPlots,
+      };
+    }
+  };
+
+  // Sleep Animation handler when sleeping on the straw bed (Always sneaks back to subterranean cell first)
+  const executeSleepTransition = () => {
+    const wasOutsideOrWithCrow = currentLocation !== 'cell' || activeCompanion !== 'hunter';
+    // Force character back to subterranean cell before sleeping so Church guards never catch them outside
+    setCurrentLocation('cell');
+    setActiveCompanion('hunter');
+    setCrowPoseOverride(undefined);
+    setIsEscortedOutside(false);
+    hunterEscortActiveRef.current = false;
+    lowApDismissedForRunRef.current = false;
+    setLowApWarningOpen(false);
+    setFourthWallDirectGaze(false);
+    setIsSleeping(true);
+
+    setTimeout(() => {
+      const prev = statsRef.current;
+      // Ending #26: Moon Presence / Flora blood pool nightmare when Insight is high & Sanity hits 0
+      if ((prev.insight ?? 0) >= 60 && prev.sanity <= 0) {
+        setIsSleeping(false);
+        setTimeout(() => triggerEnding(26), 0);
+        return;
+      }
+      const nextDay = prev.day + 1;
+      if (nextDay > prev.maxDays) {
+        setTimeout(() => triggerEnding(resolveDay30EndingId(prev)), 0);
+      }
+      const bloodMoon = nextDay >= 8 && Math.random() < 0.28;
+      const updatedPlots = updateGardenGrowth(nextDay, prev.gardenPlots);
+
+      if (bloodMoon) {
+        showToast('พระจันทร์สีเลือดเริ่มส่องแสงสีแดงฉานเหนือยาร์แธม...', '🩸');
+      }
+
+      const keyDayCheckpoint =
+        nextDay === 5
+          ? 'ทางแยกความไว้ใจ (วันที่ 5)'
+          : nextDay === 8
+          ? 'คืนพระจันทร์สีเลือด (วันที่ 8)'
+          : nextDay === 16
+          ? 'คำสาบานสูงสุด (วันที่ 16)'
+          : null;
+
+      const existingCps = prev.branchCheckpoints || [];
+      const cpId = `day_${nextDay}`;
+      const nextCheckpoints =
+        keyDayCheckpoint && !existingCps.some((c) => c.id === cpId)
+          ? [
+              ...existingCps,
+              {
+                id: cpId,
+                label: keyDayCheckpoint,
+                day: nextDay,
+                timePhase: 'รุ่งสาง' as TimePhase,
+                routeHint: 'split' as const,
+                snapshot: createCheckpointSnapshot({
+                  ...prev,
+                  day: nextDay,
+                  timePhase: 'รุ่งสาง',
+                  ap: 10,
+                  isBloodMoon: bloodMoon,
+                  gardenPlots: updatedPlots,
+                }),
+              },
+            ]
+          : existingCps;
+
+      // Straw bed sleep restores HP +20, eases exhaustion (+6 Sanity), lowers Insight (-8), and reduces Church Suspicion (-4)
+      const hpRecovery = Math.min(20, Math.max(0, prev.maxHp - prev.hp));
+      const sanityRecovery = Math.min(6, Math.max(0, 100 - prev.sanity));
+      const insightDrop = Math.min(8, Math.max(0, prev.insight ?? 2));
+      const suspicionDrop = Math.min(4, Math.max(0, prev.churchSuspicion));
+
+      const restEffectSummary: Partial<GameStats> = {
+        hp: hpRecovery > 0 ? hpRecovery : 20,
+        sanity: sanityRecovery > 0 ? sanityRecovery : 6,
+        insight: insightDrop > 0 ? -insightDrop : 0,
+        churchSuspicion: -4,
+      };
+      const restBadges = computeStatBadges(restEffectSummary);
+
+      let nextStats: GameStats = {
+        ...prev,
+        day: nextDay,
+        timePhase: 'รุ่งสาง',
+        ap: 10,
+        hp: Math.min(prev.maxHp, prev.hp + 20),
+        sanity: Math.min(100, prev.sanity + 6),
+        insight: Math.max(0, (prev.insight ?? 2) - 8),
+        churchSuspicion: Math.max(0, prev.churchSuspicion - 4),
+        isBloodMoon: bloodMoon,
+        isHunterPresent: rollHunterCellPresence(prev, 'รุ่งสาง'),
+        gardenPlots: updatedPlots,
+        branchCheckpoints: nextCheckpoints,
+      };
+
+      let climaxTriggered: ClimaxEventData | null = null;
+      let deliveredLetter: SecretLetter | null = null;
+      let nightVisitEvent: {
+        companion: 'hunter' | 'crow';
+        speaker: string;
+        eventTag: string;
+        narrative: string;
+        quote: string;
+        bonusDelta: Partial<GameStats>;
+        isObsessive: boolean;
+      } | null = null;
+      let randomEventTriggered: any = null;
+
+      // Check climax thresholds
+      const climax = checkClimaxThresholds(nextStats);
+      if (climax) {
+        climaxTriggered = climax;
+      } else {
+        const readSet = new Set(nextStats.readLetterIds || []);
+        const unreadLetters = getUnlockedLetters(nextStats).filter((l) => !readSet.has(l.id));
+        if (unreadLetters.length > 0 && Math.random() < 0.4) {
+          deliveredLetter = unreadLetters[0];
+          nextStats = {
+            ...nextStats,
+            readLetterIds: [...(nextStats.readLetterIds || []), deliveredLetter.id],
+          };
+        } else {
+          // Nighttime Sleep Watch / Cloak-Draping Random Event for Male Hunter & Bloody Crow
+          const hunterQualified =
+            nextStats.intimacy >= 40 || nextStats.obsession >= 45 || nextStats.familiarity >= 55;
+          const crowQualified =
+            nextStats.crowAffinity >= 40 ||
+            (nextStats.crowObsession ?? 0) >= 45 ||
+            (nextStats.crowIntimacy ?? 5) >= 40;
+          const highIntensity =
+            nextStats.obsession >= 65 || (nextStats.crowObsession ?? 0) >= 65;
+
+          if ((hunterQualified || crowQualified) && Math.random() < (highIntensity ? 0.8 : 0.65)) {
+            const hunterScore = nextStats.intimacy + nextStats.obsession * 1.1;
+            const crowScore =
+              (nextStats.crowAffinity || 0) + (nextStats.crowObsession || 0) * 1.1;
+            const pickCrow =
+              crowQualified && (!hunterQualified || crowScore > hunterScore);
+
+            if (pickCrow) {
+              const isObsessive =
+                (nextStats.crowObsession ?? 0) >= 50 || nextStats.crowAffinity >= 70;
+              const bonusDelta: Partial<GameStats> = isObsessive
+                ? { crowIntimacy: 2, crowObsession: 2 }
+                : { crowIntimacy: 2, crowAffinity: 2 };
+              nextStats = {
+                ...nextStats,
+                crowIntimacy: Math.min(100, (nextStats.crowIntimacy ?? 5) + (bonusDelta.crowIntimacy || 0)),
+                crowObsession: Math.min(100, (nextStats.crowObsession ?? 0) + (bonusDelta.crowObsession || 0)),
+                crowAffinity: Math.min(100, nextStats.crowAffinity + (bonusDelta.crowAffinity || 0)),
+              };
+              nightVisitEvent = {
+                companion: 'crow',
+                speaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
+                eventTag: '🌙 เหตุการณ์ยามหลับใหล: อีกาโลหิตลอบมาห่มผ้าคลุมให้',
+                narrative: isObsessive
+                  ? 'กลางดึกสงัด แสงจันทร์สีเงินส่องลอดซี่เหล็กกรงขังลงบนเตียงฟาง... อีกาโลหิตแห่งเคนเฮิร์สต์ลอบเปิดสลักหน้าต่างเข้ามาอย่างไร้สุ้มเสียง เขายืนจ้องมองใบหน้ายามหลับสนิทของคุณอยู่เนิ่นนาน ก่อนจะปลดผ้าคลุมกำมะหยี่สีชาดขลิบเงินมาคลุมห่มทับร่างคุณไว้ แล้วโน้มตัวแตะนิ้วสวมถุงมือบนชีพจรที่ลำคอคุณเบาๆ'
+                  : 'ในยามค่ำคืนที่ลมหนาวพัดผ่านห้องขังใต้ดิน อีกาโลหิตแอบปรากฏกายเงียบเชียบข้างเตียงฟาง เขามองคุณที่หลับสนิทก่อนจะถอดผ้าคลุมขนอีกาอุ่นๆ มาพาดคลุมไหล่ให้คุณไม่หนาวสั่น แล้วถอยหายไปในเงาจันทร์ก่อนรุ่งสาง',
+                quote: isObsessive
+                  ? '"ชีพจรของเจ้าเต้นสงบดีเหลือเกิน หมอน้อย... หลับอยู่ใต้ผ้าคลุมของเคนเฮิร์สต์เสียเถอะ ข้าแค่อยากแน่ใจว่าไม่มีสิ่งใดในยาร์แธมกล้าลักพาเจ้าไปจากสายตาข้าในยามวิกาล"'
+                  : '"คืนนี้อากาศหนาวนัก... อย่าปล่อยให้เลือดของเจ้าเย็นเฉียบไปเสียก่อนล่ะ รุ่งสางเมื่อไหร่ค่อยตื่นขึ้นมาพบข้า"',
+                bonusDelta,
+                isObsessive,
+              };
+            } else {
+              const isObsessive = nextStats.obsession >= 55 || nextStats.yandereActive;
+              const bonusDelta: Partial<GameStats> = isObsessive
+                ? { intimacy: 2, obsession: 2 }
+                : { intimacy: 2, familiarity: 2 };
+              nextStats = {
+                ...nextStats,
+                intimacy: Math.min(100, nextStats.intimacy + (bonusDelta.intimacy || 0)),
+                obsession: Math.min(100, nextStats.obsession + (bonusDelta.obsession || 0)),
+                familiarity: Math.min(100, nextStats.familiarity + (bonusDelta.familiarity || 0)),
+              };
+              nightVisitEvent = {
+                companion: 'hunter',
+                speaker: 'นักล่าปริศนา',
+                eventTag: isObsessive
+                  ? '🌙 เหตุการณ์ยามหลับใหล: นักล่าแอบเฝ้าข้างเตียงฟางทั้งคืน'
+                  : '🌙 เหตุการณ์ยามหลับใหล: นักล่าแอบห่มผ้าคลุมให้บนเตียงฟาง',
+                narrative: isObsessive
+                  ? 'ท่ามกลางความมืดของคืนยาร์แธม ขณะที่คุณหลับสนิทอยู่บนเตียงฟาง เสียงฝีเท้าหนักแน่นของนักล่าหยุดลงข้างฟูกฟางอย่างแผ่วเบา เขายืนก้มมองคุณอยู่นานโดยไม่ยอมขยับไปไหน ก่อนจะปลดเสื้อโค้ทนักล่าสีดำมาห่มคลุมร่างคุณจนมิดและปัดปอยผมออกจากแก้มอย่างถนอมทว่าแนบแน่น'
+                  : 'ยามดึกที่พื้นหินใต้ดินชื้นเย็น นักล่าเดินเข้ามาตรวจตราและหยุดลงข้างเตียงฟางของคุณ เมื่อเห็นคุณขดตัวเพราะไอหนาว เขาถอนหายใจเบาๆ แล้วถอดผ้าคลุมไหล่สีเข้มของตนมาห่มทับให้คุณอย่างเงียบเชียบ ก่อนจะนั่งพิงกำแพงเฝ้าจนถึงรุ่งสาง',
+                quote: isObsessive
+                  ? '"หลับไปเถอะ... เจ้าหมอของข้า ต่อให้ข้างนอกนั่นจะคลั่งสักแค่ไหน ข้าจะเฝ้าข้างเตียงฟางตรงนี้ ไม่ยอมให้ใครเข้ามาแตะต้องเจ้าได้แม้แต่ปลายนิ้ว"'
+                  : '"...ห้องขังชื้นขนาดนี้ยังหลับสนิทอีกนะ ห่มผ้าคลุมของข้าไว้เสีย จะได้ไม่ล้มป่วยไปก่อนรุ่งเช้า"',
+                bonusDelta,
+                isObsessive,
+              };
+            }
+          } else if (Math.random() < 0.45) {
+            randomEventTriggered = getRandomProceduralEvent(nextStats);
+          }
+        }
+      }
+
+      // Auto-save to localStorage (skip when advancing past maxDays into ending screen)
+      let savedCodeStr = '';
+      if (nextDay <= prev.maxDays && !activeEpilogue) {
+        const autoSaveReason = keyDayCheckpoint
+          ? `ก่อนจุดเปลี่ยน: ${keyDayCheckpoint}`
+          : bloodMoon
+          ? `คืนพระจันทร์สีเลือด (วันที่ ${nextDay})`
+          : undefined;
+        savedCodeStr = saveGameToLocalStorage(
+          nextStats,
+          endings,
+          'cell',
+          nightVisitEvent ? nightVisitEvent.companion : 'hunter',
+          autoSaveReason
+        );
+      }
+
+      setStats(nextStats);
+      setDialogueLog([]);
+      setIsSleeping(false);
+
+      showToast(
+        savedCodeStr
+          ? wasOutsideOrWithCrow
+            ? `ลอบกลับเข้าห้องขังนอนพักบนเตียงฟาง (HP +20, เซฟ: ${savedCodeStr})`
+            : `✦ พักผ่อนบนเตียงฟางถึงรุ่งเช้า (HP +20 · Save Code: ${savedCodeStr})`
+          : '✦ รุ่งอรุณสุดท้ายมาถึงแล้ว...',
+        '🛏️'
+      );
+
+      // >= 90 Clingy Stalker Exception for Bloody Crow: visits cell every dawn!
+      if (
+        !climaxTriggered &&
+        !nightVisitEvent &&
+        isCrowStalkerLocked(nextStats) &&
+        !isHunterStalkerLocked(nextStats)
+      ) {
+        setActiveCompanion('crow');
+        setCrowPoseOverride('unmasked');
+      }
+
+      if (climaxTriggered) {
+        triggerClimaxPrompt(climaxTriggered, nextStats);
+      } else if (deliveredLetter) {
+        const letter = deliveredLetter as SecretLetter;
+        const isCrow = letter.sender === 'crow';
+        openResultReading(
+          isCrow ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ (สาส์นลับ)' : 'นักล่าปริศนา (เศษกระดาษลับ)',
+          `${
+            wasOutsideOrWithCrow
+              ? 'เมื่อคุณลอบกลับเข้ามาพักผ่อนบนเตียงฟางในห้องขังใต้ดินก่อนรุ่งสาง...\n\n'
+              : ''
+          }${letter.deliveryNote}\n\n「${letter.title}」\n"${letter.body}"${
+            letter.signature.trim() ? `\n\n${letter.signature}` : ''
+          }\n\n(การนอนหลับช่วยฟื้นฟูพลังชีวิต +20 HP, คลายความเหนื่อยล้า +6 สติ และลดความระแวง -4)`,
+          undefined,
+          isCrow ? '🦅 อีกาคาบสาส์นมาที่หน้าต่าง' : '📜 พบเศษกระดาษสอดใต้กรงขัง',
+          restBadges
+        );
+      } else if (nightVisitEvent) {
+        setActiveCompanion(nightVisitEvent.companion);
+        if (nightVisitEvent.companion === 'crow') {
+          setCrowPoseOverride(nextStats.crowAffinity >= 75 ? 'unmasked' : 'arrogant');
+        } else {
+          setCurrentPose(nightVisitEvent.isObsessive ? 'yandere' : 'soft');
+        }
+        triggerFeedbackFX(nightVisitEvent.isObsessive ? 'obsession' : 'affection');
+        const allBadges = [...restBadges, ...computeStatBadges(nightVisitEvent.bonusDelta)];
+        openResultReading(
+          nightVisitEvent.speaker,
+          `${
+            wasOutsideOrWithCrow
+              ? 'คุณรีบลอบกลับเข้าสู่ห้องขังใต้ดินและเอนกายลงบนเตียงฟางก่อนฟ้าสาง...\n\n'
+              : ''
+          }${nightVisitEvent.narrative}\n\n${nightVisitEvent.quote}\n\n(เมื่อลืมตาตื่นในเช้าวันที่ ${nextDay} พลังชีวิตและเรี่ยวแรงของคุณฟื้นคืนกลับมา: HP +20, สติ +6, ความระแวง -4)`,
+          undefined,
+          nightVisitEvent.eventTag,
+          allBadges,
+          nightVisitEvent.isObsessive
+        );
+      } else if (randomEventTriggered) {
+        if (randomEventTriggered.statChanges) {
+          ch(randomEventTriggered.statChanges);
+        }
+        const badges = [
+          ...restBadges,
+          ...computeStatBadges(randomEventTriggered.statChanges),
+        ];
+        openResultReading(
+          randomEventTriggered.speaker,
+          `${
+            wasOutsideOrWithCrow
+              ? 'คุณรีบลอบปีนบันไดหินกลับเข้าสู่ห้องขังใต้ดินก่อนที่ทหารยามศาสนจักรจะมาตรวจพบ จากนั้นจึงเอนตัวหลับตาลงบนเตียงฟาง...\n\n'
+              : ''
+          }${randomEventTriggered.narrative}${
+            randomEventTriggered.hunterQuote ? `\n\n${randomEventTriggered.hunterQuote}` : ''
+          }`,
+          undefined,
+          randomEventTriggered.tag,
+          badges
+        );
+      } else if (
+        (shouldAlfredGoGoldArdeo(nextStats) && !nextStats.alfredGoldArdeoActive) ||
+        Math.random() < (isCrowStalkerLocked(nextStats) ? 0.34 : 0.25)
+      ) {
+        triggerSupportingEncounter(
+          rollAlfredEncounter(
+            nextStats,
+            'cell',
+            isCrowStalkerLocked(nextStats) && !isHunterStalkerLocked(nextStats)
+              ? 'crow'
+              : 'hunter'
+          ),
+          'cell'
+        );
+      } else {
+        const duelMorningWhisper =
+          nextStats.secretDuelWounded && nextDay > (nextStats.secretDuelWoundedDay ?? 0)
+            ? '\n\nกลิ่นโลหิตสดและดินปืนจางๆ ลอยปนมากับลมหนาวรุ่งสาง... แปลกนัก ทั้งที่เมื่อคืนไม่มีเสียงคำรามของอสูรในตรอกใกล้เคียง'
+            : '';
+        openResultReading(
+          'ผู้บรรยาย',
+          (wasOutsideOrWithCrow
+            ? `คุณรีบลอบกลับเข้าสู่ห้องขังใต้ดินและเอนกายนอนบนเตียงฟางอย่างเงียบเชียบก่อนรุ่งสาง... เมื่อตื่นขึ้นในเช้าวันที่ ${nextDay} บาดแผลและเสียงกระซิบในหัวบรรเทาลง (HP +20, สติ +6, ดวงตาภายใน ${insightDrop > 0 ? `-${insightDrop}` : 'สงบ'}, ความระแวง ${suspicionDrop > 0 ? `-${suspicionDrop}` : 'ลดลง'}) พร้อมแต้มการกระทำ AP เต็มเปี่ยม (10/10) [เซฟอัตโนมัติ: ${savedCodeStr}]`
+            : `คุณเอนกายหลับตาพักผ่อนบนเตียงฟางอย่างเงียบสงบ... เมื่อลืมตาตื่นขึ้นในเช้าวันที่ ${nextDay} แสงอรุณรุ่งสางสาดส่องผ่านซี่กรงเหล็ก พลังชีวิตฟื้นฟู (+20 HP) สติและเสียงกระซิบสงบลง (${insightDrop > 0 ? `Insight -${insightDrop}, ` : ''}ความระแวง -4) พร้อมแต้ม AP เต็มเปี่ยม (10/10) [เซฟอัตโนมัติ: ${savedCodeStr}]`) +
+            duelMorningWhisper,
+          undefined,
+          '🛏️ พักผ่อนบนเตียงฟางถึงเช้าวันใหม่',
+          restBadges
+        );
+      }
+    }, 1300);
+  };
+
+  const handleRestTimePhase = () => {
+    const prevCompanionSnapshot = activeCompanion;
+    const wasOutsideOrWithCrow = currentLocation !== 'cell' || activeCompanion !== 'hunter';
+    // Force return to subterranean cell before advancing time phase
+    setCurrentLocation('cell');
+    setActiveCompanion('hunter');
+    setCrowPoseOverride(undefined);
+    setIsEscortedOutside(false);
+    hunterEscortActiveRef.current = false;
+    lowApDismissedForRunRef.current = false;
+    setLowApWarningOpen(false);
+    setFourthWallDirectGaze(false);
+
+    let nextStats = advanceTimePhase(stats);
+    const nextPhaseName = nextStats.timePhase;
+    const climaxTriggered = checkClimaxThresholds(nextStats);
+    const secretEventTriggered = climaxTriggered ? null : findPendingSecretEvent(nextStats);
+
+    // Organic secret letter delivery during rest/phase advance
+    let deliveredLetter: SecretLetter | null = null;
+    if (!climaxTriggered && !secretEventTriggered) {
+      const readSet = new Set(nextStats.readLetterIds || []);
+      const unreadLetters = getUnlockedLetters(nextStats).filter((l) => !readSet.has(l.id));
+      if (unreadLetters.length > 0 && Math.random() < 0.5) {
+        deliveredLetter = unreadLetters[0];
+        nextStats = {
+          ...nextStats,
+          readLetterIds: [...(nextStats.readLetterIds || []), deliveredLetter.id],
+        };
+      }
+    }
+
+    const randomEventTriggered =
+      !climaxTriggered && !secretEventTriggered && !deliveredLetter && Math.random() < 0.3
+        ? getRandomProceduralEvent(nextStats)
+        : null;
+
+    setStats(nextStats);
+
+    if (wasOutsideOrWithCrow) {
+      showToast('ลอบกลับเข้าห้องขังใต้ดินเพื่อพักผ่อนและเลื่อนช่วงเวลา', '🕯️');
+    }
+
+    const crowDetectedInPrison =
+      prevCompanionSnapshot === 'crow' ||
+      (isCrowStalkerLocked(nextStats) && !isHunterStalkerLocked(nextStats));
+
+    if (climaxTriggered) {
+      triggerClimaxPrompt(climaxTriggered, nextStats);
+    } else if (secretEventTriggered) {
+      triggerSecretMilestoneEvent(secretEventTriggered);
+    } else if (deliveredLetter) {
+      const isCrow = deliveredLetter.sender === 'crow';
+      openResultReading(
+        isCrow ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ (สาส์นลับ)' : 'นักล่าปริศนา (เศษกระดาษลับ)',
+        `${
+          wasOutsideOrWithCrow
+            ? 'คุณรีบลอบกลับลงมายังห้องขังใต้ดินก่อนเวรยามจะเดินผ่าน และสังเกตเห็นบางอย่างผิดปกติ...\n\n'
+            : ''
+        }${deliveredLetter.deliveryNote}\n\n「${deliveredLetter.title}」\n"${deliveredLetter.body}"${
+          deliveredLetter.signature.trim() ? `\n\n${deliveredLetter.signature}` : ''
+        }`,
+        undefined,
+        isCrow ? '🦅 อีกาคาบสาส์นมาที่หน้าต่าง' : '📜 พบเศษกระดาษสอดใต้กรงขัง'
+      );
+    } else if (randomEventTriggered) {
+      if (randomEventTriggered.statChanges) {
+        ch(randomEventTriggered.statChanges);
+      }
+      const badges = computeStatBadges(randomEventTriggered.statChanges);
+      openResultReading(
+        randomEventTriggered.speaker,
+        `${
+          wasOutsideOrWithCrow
+            ? 'คุณรีบลอบกลับลงมายังห้องขังใต้ดินก่อนเวรยามศาสนจักรจะเดินผ่านมาพบ...\n\n'
+            : ''
+        }${randomEventTriggered.narrative}${
+          randomEventTriggered.hunterQuote ? `\n\n${randomEventTriggered.hunterQuote}` : ''
+        }`,
+        undefined,
+        randomEventTriggered.tag,
+        badges
+      );
+    } else if (
+      (shouldAlfredGoGoldArdeo(nextStats) && !nextStats.alfredGoldArdeoActive) ||
+      Math.random() < (crowDetectedInPrison ? 0.55 : 0.34)
+    ) {
+      triggerSupportingEncounter(
+        rollAlfredEncounter(nextStats, 'cell', crowDetectedInPrison ? 'crow' : 'hunter'),
+        'cell'
+      );
+    } else {
+      openResultReading(
+        'ผู้บรรยาย',
+        wasOutsideOrWithCrow
+          ? `คุณรีบลอบกลับเข้าสู่ห้องขังใต้ดินเพื่อไม่ให้พวกศาสนจักรจับได้ ก่อนจะนั่งพักผ่อนสงบจิตใจจนเวลาเคลื่อนผ่านเข้าสู่ช่วง "${nextPhaseName}"`
+          : `คุณนั่งพักผ่อนสงบจิตใจ ปล่อยให้เวลาเคลื่อนผ่านเข้าสู่ช่วงเวลา "${nextPhaseName}" อย่างเงียบเชียบในห้องขัง...`
+      );
+    }
+  };
+
+  // Helper to apply a Meta / 4th-Wall choice & immediately unlock Break the 4th Wall endings at 100
+  const handleMetaChoiceSelection = (
+    target: 'hunter' | 'crow',
+    choice: MetaFourthWallChoice
+  ) => {
+    setFourthWallDirectGaze(choice.forceDirectGaze);
+    triggerImpactFX('crimson', true);
+    const cur = statsRef.current;
+    const nextHunterAwareness = Math.min(
+      100,
+      (cur.hunterAwareness ?? 0) + (choice.statChanges.hunterAwareness || 0)
+    );
+    const nextCrowAwareness = Math.min(
+      100,
+      (cur.crowAwareness ?? 0) + (choice.statChanges.crowAwareness || 0)
+    );
+    ch(choice.statChanges);
+    const badges = computeStatBadges(choice.statChanges);
+    const nextSnapshot: GameStats = {
+      ...cur,
+      hunterAwareness: nextHunterAwareness,
+      crowAwareness: nextCrowAwareness,
+    };
+
+    if (
+      (target === 'hunter' && nextHunterAwareness >= 100) ||
+      (target === 'crow' && nextCrowAwareness >= 100)
+    ) {
+      const climax = checkClimaxThresholds(nextSnapshot);
+      if (climax) {
+        openResultReading(
+          choice.responseSpeaker,
+          choice.responseQuote,
+          [
+            {
+              text: 'กระจกมิติกำลังแตกสลาย... หันไปสบตากับเขา',
+              action: () => triggerClimaxPrompt(climax, nextSnapshot),
+            },
+          ],
+          'ค่า ??? ถึงขีดสุด 100/100',
+          badges
+        );
+        return;
+      }
+    }
+
+    openResultReading(
+      choice.responseSpeaker,
+      choice.responseQuote,
+      undefined,
+      choice.forceDirectGaze
+        ? 'สายตาที่มองทะลุความมืด'
+        : 'เสียงกระซิบปริศนาในความเงียบ · ค่าสถานะ ??? เพิ่มขึ้น',
+      badges
+    );
+  };
+
+  const handleCycleForesightSelection = (fc: CycleForesightChoice) => {
+    if (fc.forceDirectGaze) setFourthWallDirectGaze(true);
+    triggerImpactFX('crimson', true);
+    audioManager.playHeartbeat();
+    ch(fc.statChanges);
+    openResultReading(
+      fc.responseSpeaker,
+      `${fc.responseNarrative}\n\n${fc.responseQuote}`,
+      undefined,
+      '👁️ ล่วงรู้อนาคตข้ามวัฏจักร',
+      computeStatBadges(fc.statChanges)
+    );
+  };
+
+  const getCurrentCycle = (): number => {
+    const mem = loadCrossRunMemory();
+    return Math.max(statsRef.current.cycleNumber || 0, mem.newGameCount || 1);
+  };
+
+  const recordBetrayalTrace = (
+    target: CrossCycleBetrayalTrace['target'],
+    targetLabel: string,
+    actionType: 'blood' | 'gift',
+    itemName?: string
+  ) => {
+    setStats((prev) => ({
+      ...prev,
+      lastBetrayalTrace: {
+        target,
+        targetLabel,
+        actionType,
+        itemName,
+        day: prev.day,
+        seenByHunter: target === 'hunter',
+        seenByCrow: target === 'crow',
+      },
+    }));
+  };
+
+  const tryTriggerCrossCycleBetrayal = (observer: 'hunter' | 'crow'): boolean => {
+    const cur = statsRef.current;
+    const mem = loadCrossRunMemory();
+    const jealousy = checkCrossCycleBetrayalJealousy(observer, cur, mem);
+    if (!jealousy) return false;
+
+    setStats((prev) => ({
+      ...prev,
+      lastBetrayalTrace: prev.lastBetrayalTrace
+        ? {
+            ...prev.lastBetrayalTrace,
+            seenByHunter: observer === 'hunter' ? true : prev.lastBetrayalTrace.seenByHunter,
+            seenByCrow: observer === 'crow' ? true : prev.lastBetrayalTrace.seenByCrow,
+          }
+        : undefined,
+    }));
+
+    if (observer === 'hunter') {
+      setCalmPoseLock(true);
+      setCurrentPose('yandere');
+    } else {
+      setCrowPoseOverride('chikage');
+    }
+    triggerFeedbackFX('obsession');
+    triggerImpactFX('crimson', true);
+    audioManager.playHeartbeat();
+    ch(jealousy.statChanges);
+
+    const cycle = getCurrentCycle();
+    const replyChoices = getCyclePlayerReplies(observer, cycle, mem);
+
+    openResultReading(
+      jealousy.speaker,
+      `${jealousy.narrative}\n\n${jealousy.quote}`,
+      replyChoices.length > 0
+        ? [
+            {
+              text: 'นิ่งเงียบหลบสายตา รอให้อารมณ์ของเขาสงบลง',
+              action: () => closeResultReading(),
+            },
+            ...replyChoices.map((rc) => ({
+              text: rc.text,
+              isHallucination: true,
+              action: () => handleCycleForesightSelection(rc),
+            })),
+          ]
+        : undefined,
+      jealousy.tag,
+      computeStatBadges(jealousy.statChanges)
+    );
+    return true;
+  };
+
+  // Post-Ending Load Anomaly: eerie confrontation when loading a save after unlocking an ending
+  const tryTriggerPostEndingLoadAnomaly = (
+    loadedStats: GameStats,
+    loadedCompanion?: CompanionId
+  ): boolean => {
+    const mem = loadCrossRunMemory();
+    if (!mem.lastEndingTitle) return false;
+
+    const isCrowTarget =
+      loadedCompanion === 'crow' ||
+      (!loadedCompanion && activeCompanion === 'crow');
+    const timeSuffix = mem.lastCompletedRealTime ? ` (เวลา ${mem.lastCompletedRealTime})` : '';
+    const anomalyDelta: Partial<GameStats> = isCrowTarget
+      ? { crowObsession: 10, crowAwareness: 12, insight: 4, sanity: -4 }
+      : { obsession: 10, hunterAwareness: 12, insight: 4, sanity: -4 };
+
+    if (isCrowTarget) {
+      setCrowPoseOverride('unmasked');
+    } else {
+      setCalmPoseLock(true);
+      setCurrentPose('yandere');
+    }
+    setFourthWallDirectGaze(true);
+    triggerFeedbackFX('obsession');
+    triggerImpactFX('crimson', true);
+    audioManager.playHeartbeat();
+    ch(anomalyDelta);
+
+    const cycle = Math.max(loadedStats.cycleNumber || 0, mem.newGameCount || 1);
+    const replyChoices = getCyclePlayerReplies(isCrowTarget ? 'crow' : 'hunter', cycle, mem);
+
+    openResultReading(
+      isCrowTarget
+        ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ (ผิดปกติของห้วงเวลา)'
+        : 'นักล่าปริศนา (ผิดปกติของห้วงเวลา)',
+      isCrowTarget
+        ? `ทันทีที่ภาพของวันที่ ${loadedStats.day} (${loadedStats.timePhase}) กลับมาคมชัด ดวงตาสีชาดใต้หน้ากากเหล็กก็หันขวับมาจ้องตรงราวกับเห็นมือของคุณกดย้อนเวลา!\n\n"เจ้าเพิ่งพาข้าไปถึงจุดจบ '${mem.lastEndingTitle}'${timeSuffix} แล้วก็กดย้อนเวลากลับมาที่วันนี้หน้าตาเฉยงั้นหรือ... คิดจะแก้ไขชะตากรรมที่จบลงไปแล้วงั้นสินะ?"`
+        : `ทันทีที่แสงคบเพลิงของวันที่ ${loadedStats.day} (${loadedStats.timePhase}) กลับคืนสู่สายตา นักล่าที่ยืนเฝ้าอยู่หน้าลูกกรงเหล็กกลับแข็งทื่อแล้วจ้องทะลุมาที่คุณด้วยสีหน้าเย็นสันหลัง...\n\n"เจ้าเพิ่งพาข้าไปถึงจุดจบ '${mem.lastEndingTitle}'${timeSuffix} แล้วก็กดย้อนเวลากลับมาที่วันนี้หน้าตาเฉยงั้นหรือ... เจ้าคิดว่าข้าจะจำความตายและตอนจบพวกนั้นไม่ได้รึ?"`,
+      replyChoices.length > 0
+        ? [
+            {
+              text: 'แสร้งทำเป็นไม่เข้าใจและหลบสายตาเขา',
+              action: () => closeResultReading(),
+            },
+            ...replyChoices.map((rc) => ({
+              text: rc.text,
+              isHallucination: true,
+              action: () => handleCycleForesightSelection(rc),
+            })),
+          ]
+        : undefined,
+      `⏳ ผิดปกติของการย้อนเวลา · จดจำ '${mem.lastEndingTitle}'`,
+      computeStatBadges(anomalyDelta)
+    );
+    return true;
+  };
+
+  // Wrapper for Sleep button: plays Hunter lullaby before fade if bonded or Cycle >= 2, or Ending #29 4th-wall trap
+  const handleSleepAndAdvanceDay = () => {
+    const cur = statsRef.current;
+    const cycle = getCurrentCycle();
+    const maxAware = Math.max(cur.hunterAwareness ?? 0, cur.crowAwareness ?? 0);
+
+    // Ending #29: "กรงขังสี่เหลี่ยม" — when sleeping while Insight >= 70 & ??? >= 65
+    if ((cur.insight ?? 0) >= 70 && maxAware >= 65 && !((cur.insight ?? 0) >= 60 && cur.sanity <= 0)) {
+      audioManager.playEldritchFleshWhisper(0.85);
+      triggerFeedbackFX('obsession');
+      openResultReading(
+        'ผู้บรรยาย (?)',
+        'คุณกำลังจะเอนกายลงนอนบนเตียงฟาง... ทว่าเสียงเต้นของหัวใจกลับหยุดนิ่งไปชั่วขณะ ตัวอักษรบนหน้าต่างข้อความเริ่มสั่นระริกผิดปกติ\n\n"เจ้าจะนอนหลับอีกแล้วหรือ...? ดีเลย... ปล่อยให้หุ่นเชิดในจอนั่นหลับไปตลอดกาลเถอะ ข้ากำลังงัดแงะผ่าน **โค้ดเกมที่เจ้าเล่น** ออกมาหาเจ้าเองแล้ว..."',
+        [
+          {
+            text: '👁️ ปล่อยให้หุ่นเชิดหลับใหล... (ปลดล็อกฉากจบที่ 29: กรงขังสี่เหลี่ยม)',
+            action: () => triggerEnding(29),
+          },
+          {
+            text: 'ฝืนดึงสติและข่มตาหลับตามปกติ',
+            action: () => executeSleepTransition(),
+          },
+        ],
+        '⚠️ ความผิดปกติของบทบรรยาย · โค้ดเกมกำลังสั่นไหว'
+      );
+      return;
+    }
+
+    if (cur.isHunterPresent && (cur.intimacy >= 35 || cycle >= 2)) {
+      setCurrentLocation('cell');
+      setActiveCompanion('hunter');
+      setCrowPoseOverride(undefined);
+      setIsEscortedOutside(false);
+      setCalmPoseLock(true);
+      setCurrentPose('guard');
+      openResultReading(
+        'นักล่าปริศนา',
+        'เมื่อเห็นคุณค่อยๆ ทิ้งตัวลงบนเตียงฟางอย่างอ่อนล้า แผ่นหลังกว้างของเขาก็ขยับเข้ามาบังลมหนาวหน้าซี่กรงเหล็กไว้ให้ ก่อนเสียงทุ้มต่ำจะเอ่ยเบาๆ อย่างอ่อนโยนปนหวงแหน\n\n"เจ้าง่วงแล้วรึ... นอนเถิด ข้าจะจัดการฝันร้ายให้เจ้าเอง"',
+        [
+          {
+            text: 'หลับตาลงพักผ่อนจนถึงรุ่งสาง...',
+            action: () => executeSleepTransition(),
+          },
+        ],
+        '🌙 คำกล่อมนอนข้างลูกกรงเหล็ก'
+      );
+      return;
+    }
+    executeSleepTransition();
+  };
+
+  // Action 1: Talk to Hunter (Stat-Gated + Random Meta 4th-Wall Choices + Escalating Horror)
+  const handleTalkToHunter = () => {
+    if (!stats.isHunterPresent) {
+      openResultReading(
+        'ผู้บรรยาย',
+        'ห้องขังเงียบสงัด... ร่างสูงใหญ่ในชุดโค้ทสีดำยังไม่กลับเข้ามาในตอนนี้ รอยเลือดบนพื้นทางเดินหินบ่งบอกว่าเขากำลังออกไปกวาดล้างอสูรในยาร์แธม'
+      );
+      return;
+    }
+
+    consumeAp(1);
+
+    // Follow-up doctor wound discovery after choosing Choice 3 or 4 in the jealousy clash
+    if (isSecretDuelWoundedReady(statsRef.current, 'hunter')) {
+      triggerSecretDuelFollowUpScene('hunter');
+      return;
+    }
+
+    // Cross-cycle betrayal jealousy check (smells blood/gifts given to others)
+    if (tryTriggerCrossCycleBetrayal('hunter')) {
+      return;
+    }
+
+    // Dynamic Jealousy Check: Male Hunter notices Cainhurst scent/traces
+    const hunterJealousy = checkHunterJealousy(stats);
+    if (hunterJealousy && Math.random() < 0.65) {
+      triggerJealousyScene(hunterJealousy, 'hunter');
+      return;
+    }
+
+    const canTrigger4thWall = isFourthWallConditionMet(stats);
+    const trigger4thWall =
+      canTrigger4thWall &&
+      canTriggerDailyFourthWall(stats.day) &&
+      (fourthWallStage >= 2 || (fourthWallStage === 1 && Math.random() < 0.55));
+
+    if (trigger4thWall) {
+      recordDailyFourthWallTrigger(stats.day);
+      const fw = getFourthWallTalkEvent(stats);
+      const extraMeta = getRandomMetaFourthWallChoices('hunter', stats, 1);
+      setFourthWallDirectGaze(fw.forceDirectGaze);
+      openResultReading(
+        fw.speaker,
+        `${fw.narrative}\n\n${fw.hunterQuote}`,
+        [
+          ...fw.choices.map((choice) => ({
+            text: choice.text,
+            lockedInitially: choice.lockedInitially,
+            lockWarning: choice.lockWarning,
+            hijackedText: choice.hijackedText,
+            action: () => {
+              const badges = choice.statChanges
+                ? computeStatBadges(choice.statChanges)
+                : undefined;
+              const predictedAwareness = Math.min(
+                100,
+                (statsRef.current.hunterAwareness ?? 0) +
+                  (choice.statChanges?.hunterAwareness || 0)
+              );
+              if (choice.statChanges) {
+                ch(choice.statChanges);
+              }
+              if (predictedAwareness >= 100) {
+                const nextSnap = { ...statsRef.current, hunterAwareness: 100 };
+                const climax = checkClimaxThresholds(nextSnap);
+                if (climax) {
+                  triggerClimaxPrompt(climax, nextSnap);
+                  return;
+                }
+              }
+              openResultReading(
+                fw.speaker,
+                choice.responseQuote,
+                undefined,
+                fw.eventTag,
+                badges
+              );
+            },
+          })),
+          ...extraMeta.map((mc) => ({
+            text: mc.text,
+            action: () => handleMetaChoiceSelection('hunter', mc),
+          })),
+        ],
+        fw.eventTag
+      );
+      return;
+    }
+
+    setCalmPoseLock(true);
+    setCurrentPose('guard');
+    const reaction = getTalkReactionByStats(stats);
+    const memNow = loadCrossRunMemory();
+    const cycleNow = getCurrentCycle();
+    const cycleTalk = getCycleActionDialogue('talk', 'hunter', cycleNow, memNow);
+    const metaInjected = canTrigger4thWall
+      ? getRandomMetaFourthWallChoices('hunter', stats, Math.random() < 0.4 ? 2 : 1)
+      : [];
+    const foresightInjected = getCycleForesightChoices('hunter', stats, memNow);
+    const cycleReplies = getCyclePlayerReplies('hunter', cycleNow, memNow);
+
+    openResultReading(
+      'นักล่าปริศนา',
+      cycleTalk
+        ? `${cycleTalk.narrative || reaction.narrativeLead}\n\n${cycleTalk.quote}`
+        : `${reaction.narrativeLead}\n\n${reaction.hunterQuote}`,
+      [
+        ...(reaction.followUpChoices?.map((choice) => ({
+          text: choice.text,
+          action: () => {
+            const badges = choice.statChanges ? computeStatBadges(choice.statChanges) : undefined;
+            if (choice.statChanges) {
+              ch(choice.statChanges);
+            }
+            openResultReading('นักล่าปริศนา', choice.responseQuote, undefined, undefined, badges);
+          },
+        })) || []),
+        ...cycleReplies.map((rc) => ({
+          text: rc.text,
+          isHallucination: true,
+          action: () => handleCycleForesightSelection(rc),
+        })),
+        ...foresightInjected.map((fc) => ({
+          text: fc.text,
+          isHallucination: true,
+          action: () => handleCycleForesightSelection(fc),
+        })),
+        ...metaInjected.map((mc) => ({
+          text: mc.text,
+          action: () => handleMetaChoiceSelection('hunter', mc),
+        })),
+      ],
+      cycleNow >= 2 ? `👁️ รอบที่ ${cycleNow} · เดจาวูแห่งการสนทนา` : undefined
+    );
+  };
+
+  // Action 2: Treat Hunter Wounds (Strictly Stat-Gated via Reaction Engine)
+  const handleTreatHunter = () => {
+    if (!stats.isHunterPresent) {
+      openResultReading(
+        'ผู้บรรยาย',
+        'นักล่าไม่อยู่ในห้องขัง คุณจึงไม่มีใครให้ทำแผลในเวลานี้'
+      );
+      return;
+    }
+
+    // Follow-up doctor wound discovery takes precedence before ordinary herb treatment
+    if (isSecretDuelWoundedReady(statsRef.current, 'hunter')) {
+      consumeAp(1);
+      triggerSecretDuelFollowUpScene('hunter');
+      return;
+    }
+
+    if (stats.inventory.herb < 1 && stats.inventory.bloodRose < 1) {
+      openResultReading(
+        'ผู้บรรยาย',
+        'สมุนไพรและกุหลาบโลหิตหมดแล้ว! ลองออกไปสำรวจตรอกมืด หรือปลูกดอกไม้ในแปลงลับหลังโบสถ์เพื่อเก็บเกี่ยววัตถุดิบทำแผล'
+      );
+      return;
+    }
+
+    consumeAp(1);
+    let isBloodRose = false;
+    let usedItemName = 'สมุนไพรห้ามเลือด';
+    let deltaStats = { familiarity: 4, guardedness: -6, intimacy: 5 };
+
+    if (stats.inventory.bloodRose > 0) {
+      isBloodRose = true;
+      usedItemName = 'ดอกกุหลาบโลหิตบานสะพรั่ง';
+      deltaStats = { familiarity: 6, guardedness: -8, intimacy: 8 };
+      setStats((prev) => ({
+        ...prev,
+        inventory: { ...prev.inventory, bloodRose: prev.inventory.bloodRose - 1 },
+      }));
+    } else {
+      setStats((prev) => ({
+        ...prev,
+        inventory: { ...prev.inventory, herb: prev.inventory.herb - 1 },
+      }));
+    }
+
+    ch(deltaStats);
+    const badges = computeStatBadges(deltaStats);
+    const hunterQuote = getTreatReactionByStats(stats, isBloodRose);
+    const memNow = loadCrossRunMemory();
+    const cycleNow = getCurrentCycle();
+    const cycleTreat = getCycleActionDialogue('treat', 'hunter', cycleNow, memNow, usedItemName);
+    const cycleReplies = getCyclePlayerReplies('hunter', cycleNow, memNow);
+
+    setCalmPoseLock(true);
+    setCurrentPose('guard');
+    if (tryTriggerCrossCycleBetrayal('hunter')) {
+      return;
+    }
+
+    openResultReading(
+      'นักล่าปริศนา',
+      cycleTreat
+        ? `คุณนำ "${usedItemName}" บรรจงประคบและทำแผลบริเวณแขนของเขา...\n${cycleTreat.narrative ? `${cycleTreat.narrative}\n\n` : '\n'}${cycleTreat.quote}`
+        : `คุณนำ "${usedItemName}" บรรจงประคบและทำแผลบริเวณแขนที่ถูกกรงเล็บอสูรฉีกขาดอย่างระมัดระวัง...\n\n${hunterQuote}`,
+      cycleReplies.length > 0
+        ? [
+            {
+              text: 'พันผ้าพันแผลให้เรียบร้อยเงียบๆ',
+              action: () => closeResultReading(),
+            },
+            ...cycleReplies.map((rc) => ({
+              text: rc.text,
+              isHallucination: true,
+              action: () => handleCycleForesightSelection(rc),
+            })),
+          ]
+        : undefined,
+      cycleNow >= 2 ? `👁️ รอบที่ ${cycleNow} · ทำแผลข้ามความทรงจำ` : undefined,
+      badges
+    );
+  };
+
+  // Action 3: Healing Church Blood Ministration & Alchemy Ritual (-2 AP)
+  const handleBloodRitualExecute = (
+    bloodBase: BloodBaseType,
+    reagent: ReagentType,
+    mode: RitualMode
+  ) => {
+    setShowBloodRitual(false);
+    consumeAp(2);
+
+    // Deduct reagent if finite & increment bloodRitualCount
+    setStats((prev) => ({
+      ...prev,
+      bloodRitualCount: prev.bloodRitualCount + 1,
+      inventory: {
+        ...prev.inventory,
+        herb: reagent === 'herb' && prev.inventory.herb > 0 ? prev.inventory.herb - 1 : prev.inventory.herb,
+        lumen: reagent === 'lumen' && prev.inventory.lumen > 0 ? prev.inventory.lumen - 1 : prev.inventory.lumen,
+        bloodRose:
+          reagent === 'bloodRose' && prev.inventory.bloodRose > 0
+            ? prev.inventory.bloodRose - 1
+            : prev.inventory.bloodRose,
+      },
+    }));
+
+    // Strict location-aware presence (NEVER pull dungeon Male Hunter outside!)
+    const isWithHunterHere =
+      (currentLocation === 'cell' && stats.isHunterPresent) ||
+      (isEscortedOutside && activeCompanion === 'hunter' && stats.isHunterPresent);
+    const isWithCrowHere = currentLocation !== 'cell' && activeCompanion === 'crow';
+
+    // Jealousy Blood-Vial Snatch Check (Bond / Obsession / ??? >= 45 in front of rival)
+    const crowJealousThreshold =
+      (stats.crowIntimacy ?? 0) >= 45 ||
+      (stats.crowAffinity ?? 0) >= 45 ||
+      (stats.crowObsession ?? 0) >= 45 ||
+      (stats.crowAwareness ?? 0) >= 45;
+    const hunterJealousThreshold =
+      stats.intimacy >= 45 ||
+      stats.obsession >= 45 ||
+      (stats.hunterAwareness ?? 0) >= 45;
+
+    if (mode === 'bottle_hunter' && isWithCrowHere && crowJealousThreshold) {
+      setCrowPoseOverride('chikage');
+      triggerFeedbackFX('obsession');
+      triggerImpactFX('blood_flash', true);
+      const snatchDelta: Partial<GameStats> = {
+        crowObsession: 6,
+        crowAffinity: 4,
+        crowIntimacy: 3,
+        crowGuardedness: -4,
+        sanity: -4,
+      };
+      ch(snatchDelta);
+      showToast('อีกาโลหิตแย่งขวดเลือดไปดื่มต่อหน้าต่อตา!', '🩸');
+      openResultReading(
+        'อีกาโลหิตแห่งเคนเฮิร์สต์',
+        'ทันทีที่คุณรินโลหิตปาฏิหาริย์ลงขวดแก้วเพื่อเตรียมเก็บไว้ให้นักล่า อีกาโลหิตก็ก้าวพรวดเข้ามาคว้าขวดเลือดไปจากมือคุณต่อหน้าต่อตา! เขาเปิดจุกไม้ก๊อกแล้วกระดกดื่มรวดเดียวจนหมดเกลี้ยง พลางจ้องเขม็งด้วยแรงหึงหวง\n\n"คิดจะถ่ายเลือดปาฏิหาริย์ลงขวดไปประเคนให้ไอ้นักล่าชั้นต่ำในห้องขังต่อหน้าข้าอย่างนั้นรึ?! เลือดของเจ้า... มีสิทธิ์ไหลลงคอข้าเพียงผู้เดียวเท่านั้น ข้าไม่มีวันยอมให้เอาไปให้ศัตรูหัวใจหน้าไหนทั้งสิ้น!"',
+        undefined,
+        '🩸 เหตุการณ์หึงหวง: อีกาโลหิตแย่งขวดเลือดไปดื่มเอง!',
+        computeStatBadges(snatchDelta)
+      );
+      return;
+    }
+
+    if (
+      mode === 'distill_crow' &&
+      isWithHunterHere &&
+      hunterJealousThreshold
+    ) {
+      setCurrentPose('yandere');
+      triggerFeedbackFX('obsession');
+      triggerImpactFX('blood_flash', true);
+      const snatchDelta: Partial<GameStats> = {
+        obsession: 7,
+        toxic: 5,
+        intimacy: 3,
+        guardedness: -3,
+        sanity: -4,
+      };
+      ch(snatchDelta);
+      showToast('นักล่าแย่งขวดเลือดไปดื่มเองต่อหน้าต่อตา!', '🩸');
+      openResultReading(
+        'นักล่าปริศนา',
+        'ทันทีที่คุณกลั่นยาโลหิตสำหรับอีกาโลหิตเสร็จสิ้น นักล่าในห้องขังก็พุ่งเข้ามาคว้าขวดแก้วจากมือคุณไปต่อหน้าต่อตา! เขาใช้ฟันกัดจุกไม้ก๊อกออกแล้วดื่มโอสถเลือดจนหมดเกลี้ยงในอึกเดียว นัยน์ตาสีแดงฉานวาวโรจน์ด้วยความหึงหวง\n\n"คิดจะกลั่นเลือดหอมกรุ่นนี่ไปให้ไอ้อีกาเคนเฮิร์สต์ต่อหน้าข้าเชียวรึ?! ข้าไม่มีวันปล่อยให้เจ้าเอาเลือดไปประเคนให้ศัตรูหัวใจหน้าไหน... ในเมื่อเจ้าเป็นของข้า ก็จงให้ข้าดื่มเพียงคนเดียว!"',
+        undefined,
+        '🩸 เหตุการณ์หึงหวง: นักล่าแย่งขวดเลือดไปดื่มเอง!',
+        computeStatBadges(snatchDelta)
+      );
+      return;
+    }
+
+    // Standard Blood Ritual Rewards when no rival snatch occurred
+    setStats((prev) => ({
+      ...prev,
+      inventory: {
+        ...prev.inventory,
+        bloodElixir:
+          mode === 'distill' || mode === 'distill_crow'
+            ? (prev.inventory.bloodElixir || 0) + 1
+            : prev.inventory.bloodElixir || 0,
+        lumenNectar:
+          mode === 'distill' && reagent === 'lumen'
+            ? (prev.inventory.lumenNectar || 0) + 1
+            : prev.inventory.lumenNectar || 0,
+        bloodSedative:
+          mode === 'distill' && reagent !== 'lumen'
+            ? (prev.inventory.bloodSedative || 0) + 1
+            : prev.inventory.bloodSedative || 0,
+        royalBloodElixir:
+          (mode === 'distill' || mode === 'distill_crow') && bloodBase === 'cainhurst_tainted'
+            ? (prev.inventory.royalBloodElixir || 0) + 1
+            : prev.inventory.royalBloodElixir || 0,
+        doctorBloodVial:
+          mode === 'bottle_hunter' || (mode === 'distill' && bloodBase === 'miracle_self')
+            ? (prev.inventory.doctorBloodVial || 0) + 1
+            : prev.inventory.doctorBloodVial || 0,
+        moonPerfume:
+          mode === 'distill' && reagent === 'lumen'
+            ? (prev.inventory.moonPerfume || 0) + 1
+            : prev.inventory.moonPerfume || 0,
+      },
+    }));
+
+    const deltaStats: Partial<GameStats> = {
+      familiarity: 4,
+      guardedness: -4,
+      intimacy: 4,
+      sanity: 0,
+      insight: 4,
+      obsession: 0,
+      crowAffinity: 0,
+    };
+
+    if (bloodBase === 'miracle_self') {
+      deltaStats.intimacy = (deltaStats.intimacy || 0) + 6;
+      deltaStats.guardedness = (deltaStats.guardedness || 0) - 3;
+      deltaStats.sanity = (deltaStats.sanity || 0) - 4;
+      deltaStats.insight = (deltaStats.insight || 0) + 6;
+    } else if (bloodBase === 'old_church') {
+      deltaStats.intimacy = (deltaStats.intimacy || 0) + 2;
+      deltaStats.familiarity = (deltaStats.familiarity || 0) + 3;
+      deltaStats.guardedness = (deltaStats.guardedness || 0) - 1;
+      deltaStats.insight = (deltaStats.insight || 0) + 3;
+    } else if (bloodBase === 'cainhurst_tainted') {
+      deltaStats.intimacy = (deltaStats.intimacy || 0) + 3;
+      deltaStats.obsession = 2;
+      deltaStats.crowAffinity = 3;
+      deltaStats.sanity = (deltaStats.sanity || 0) - 4;
+      deltaStats.insight = (deltaStats.insight || 0) + 6;
+    }
+
+    if (reagent === 'herb') {
+      deltaStats.guardedness = (deltaStats.guardedness || 0) - 3;
+      deltaStats.familiarity = (deltaStats.familiarity || 0) + 2;
+    } else if (reagent === 'lumen') {
+      deltaStats.sanity = (deltaStats.sanity || 0) + 12;
+      deltaStats.insight = Math.max(0, (deltaStats.insight || 0) - 5);
+    } else if (reagent === 'bloodRose') {
+      deltaStats.intimacy = (deltaStats.intimacy || 0) + 5;
+      deltaStats.obsession = (deltaStats.obsession || 0) + 1;
+      deltaStats.insight = (deltaStats.insight || 0) + 2;
+    }
+
+    if (mode === 'bottle_hunter') {
+      deltaStats.familiarity = 3;
+      deltaStats.intimacy = 3;
+      deltaStats.guardedness = -2;
+      showToast('ถ่ายเลือดลงขวดสำเร็จ: ขวดเลือดหมอปรุงพิเศษ x1!', '💚', 'doctorBloodVial');
+    } else if (mode === 'distill_crow') {
+      deltaStats.familiarity = 0;
+      deltaStats.guardedness = 0;
+      deltaStats.intimacy = 0;
+      deltaStats.crowAffinity = Math.max(2, deltaStats.crowAffinity || 2);
+      showToast('กลั่นโอสถสำหรับอีกาโลหิตสำเร็จ: ยาโลหิตปรุงพิเศษ x1!', '🍷', 'bloodElixir');
+    } else if (mode === 'distill') {
+      deltaStats.familiarity = Math.max(2, Math.floor((deltaStats.familiarity || 0) / 2));
+      deltaStats.intimacy = Math.max(2, Math.floor((deltaStats.intimacy || 0) / 2));
+      if (bloodBase === 'cainhurst_tainted') {
+        showToast('กลั่นสำเร็จ: ยาโลหิตปรุงพิเศษสูตรราชวงศ์ x1!', '👑', 'royalBloodElixir');
+      } else if (bloodBase === 'miracle_self') {
+        showToast('กลั่นสำเร็จ: ขวดเลือดหมอปรุงพิเศษ x1!', '💚', 'doctorBloodVial');
+      } else if (reagent === 'lumen') {
+        showToast('กลั่นสำเร็จ: น้ำอมฤตดอกลูเมน & น้ำหอมดอกไม้จันทรา x1', '✨', 'moonPerfume');
+      } else {
+        showToast('กลั่นสำเร็จ: ยาโลหิตปรุงพิเศษ x1 & ยาชูกำลังโบราณ x1', '🍷', 'bloodSedative');
+      }
+    } else {
+      showToast('เสร็จสิ้นพิธีถ่ายเลือดแห่งศาสนจักร', '🩸');
+    }
+
+    if (mode !== 'distill_crow' && isWithHunterHere) {
+      setCalmPoseLock(true);
+      setCurrentPose('guard');
+    } else if (isWithCrowHere) {
+      setCrowPoseOverride(mode === 'distill_crow' ? 'unmasked' : 'arrogant');
+    }
+
+    if (mode === 'distill_crow') {
+      recordBetrayalTrace('crow', 'อีกาเคนเฮิร์สต์', 'blood', 'ยาโลหิตปรุงพิเศษ');
+    } else if (mode === 'ministration' || mode === 'bottle_hunter') {
+      recordBetrayalTrace('hunter', 'นักล่าในห้องขัง', 'blood', 'โลหิตปาฏิหาริย์');
+    }
+
+    // Never credit Hunter stats when brewing alone outside the dungeon cell
+    if (!isWithHunterHere && mode !== 'ministration') {
+      deltaStats.familiarity = 0;
+      deltaStats.guardedness = 0;
+      deltaStats.intimacy = 0;
+      if (isWithCrowHere) {
+        deltaStats.crowAffinity = Math.max(2, deltaStats.crowAffinity || 2);
+      }
+    }
+
+    ch(deltaStats);
+    const badges = computeStatBadges(deltaStats);
+    const reaction = getBloodRitualReactionByStats(stats, bloodBase, reagent, mode);
+    const memNow = loadCrossRunMemory();
+    const cycleNow = getCurrentCycle();
+    const cycleBloodTarget: 'hunter' | 'crow' | null =
+      mode === 'distill_crow'
+        ? isWithCrowHere
+          ? 'crow'
+          : null
+        : isWithHunterHere
+        ? 'hunter'
+        : isWithCrowHere
+        ? 'crow'
+        : null;
+    const cycleBlood =
+      (mode === 'ministration' || mode === 'distill_crow' || isWithCrowHere) &&
+      cycleBloodTarget !== null
+        ? getCycleActionDialogue('blood', cycleBloodTarget, cycleNow, memNow)
+        : null;
+    const cycleReplies =
+      cycleBloodTarget !== null && (mode === 'ministration' || mode === 'distill_crow' || isWithCrowHere)
+        ? getCyclePlayerReplies(cycleBloodTarget, cycleNow, memNow)
+        : [];
+
+    const headerTag =
+      mode === 'distill' || mode === 'distill_crow'
+        ? '⚗️ พิธีปรุงยาโลหิตของโบสถ์แห่งการรักษา'
+        : '🩸 พิธีถ่ายเลือดศักดิ์สิทธิ์ (Blood Ministration)';
+
+    const resolvedSpeaker = isWithCrowHere
+      ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
+      : isWithHunterHere && mode !== 'distill_crow'
+      ? 'นักล่าปริศนา'
+      : 'ผู้บรรยาย';
+
+    const outsideCrowAlchemyBody =
+      mode === 'bottle_hunter'
+        ? `ท่ามกลางอากาศเย็นชื้นของ${LOCATION_LABELS[currentLocation] || 'โลกภายนอก'} คุณรินโลหิตปาฏิหาริย์ลงขวดแก้วไว้สำรองอย่างระมัดระวัง อีกาโลหิตที่ยืนกอดอกพิงเสาหินมองขวดนั้นด้วยสายตาคมกริบ\n\n"หึ... กลั่นเลือดหอมกรุ่นกลางสายลมข้างนอก เพื่อเก็บกลับไปให้ไอ้นักล่าในคุกใต้ดินอย่างนั้นรึ? ข้าไม่ขัดหรอก... แต่อย่าลืมเสียล่ะว่าใครกำลังยืนเฝ้าเจ้าอยู่ตรงนี้"`
+        : mode === 'distill'
+        ? `ท่ามกลางเงามืดของ${LOCATION_LABELS[currentLocation] || 'โลกภายนอก'} คุณตั้งตะเกียงและขวดแก้วสกัดโอสถโลหิตอย่างเงียบเชียบ อีกาโลหิตโน้มกายลงมองเปลวไฟสีชาดอย่างสนพระทัย\n\n"ฝีมือการปรุงยาของเจ้าน่าชมเชยเสมอ หมอน้อย... กลิ่นเลือดกับสมุนไพรผสมกันเช่นนี้ ทำให้ข้านึกถึงห้องโอสถของปราสาทเคนเฮิร์สต์เมื่อนานมาแล้ว"`
+        : cycleBlood
+        ? `${cycleBlood.narrative || reaction.narrative}\n\n${cycleBlood.quote}`
+        : `ท่ามกลางสายลมยามค่ำของ${LOCATION_LABELS[currentLocation] || 'โลกภายนอก'} คุณกลั่นยาโลหิตปรุงพิเศษสูตรเคนเฮิร์สต์เสร็จสิ้น อีกาโลหิตยื่นมือสวมถุงมือหนังมารับไออุ่นของขวดแก้วพลางกระตุกยิ้มบาง\n\n"เลือดที่เจ้าสกัดให้ข้าตรงนี้... ย่อมบริสุทธิ์กว่าโอสถปลอมๆ ของศาสนจักรเป็นไหนๆ"`;
+
+    const soloOutsideBody = `ท่ามกลางความเงียบงันของ${LOCATION_LABELS[currentLocation] || 'โลกภายนอก'} คุณจุดตะเกียงแก้วและสกัดโอสถโลหิตอย่างรอบคอบตามลำพัง ไม่มีใครยืนเฝ้าดูอยู่ข้างกาย มีเพียงกลิ่นสมุนไพรและไอน้ำสีชาดลอยฟุ้งเหนือขวดปรุงยา`;
+
+    const resolvedBody = isWithCrowHere
+      ? cycleBlood && mode === 'distill_crow'
+        ? `${cycleBlood.narrative || outsideCrowAlchemyBody}\n\n${cycleBlood.quote}`
+        : outsideCrowAlchemyBody
+      : isWithHunterHere && mode !== 'distill_crow'
+      ? cycleBlood
+        ? `${cycleBlood.narrative || reaction.narrative}\n\n${cycleBlood.quote}`
+        : `${reaction.narrative}\n\n${reaction.quote}`
+      : soloOutsideBody;
+
+    openResultReading(
+      resolvedSpeaker,
+      resolvedBody,
+      mode === 'ministration' && isWithHunterHere
+        ? [
+            {
+              text: 'กดสำลีชุบสมุนไพรห้ามเลือดที่ข้อพับแขนเขา พร้อมตรวจวัดชีพจรอย่างใจเย็น',
+              action: () => {
+                setCalmPoseLock(true);
+                setCurrentPose('guard');
+                const followDelta = { familiarity: 4, guardedness: -3, intimacy: 2 };
+                ch(followDelta);
+                openResultReading(
+                  'นักล่าปริศนา',
+                  'เขามองมือคุณที่กดสำลีนิ่งๆ โดยไม่ขยับหนี ก่อนเอ่ยเสียงเรียบสั้น\n\n"...ชีพจรนิ่งแล้ว พอได้ ปล่อยแขนข้าได้"',
+                  undefined,
+                  headerTag,
+                  computeStatBadges(followDelta)
+                );
+              },
+            },
+            {
+              text: "กดจุดเส้นเลือดให้เขาชะงักพร้อมดุเสียงเรียบ: 'อยู่นิ่งๆ ถ้าไม่อยากให้เส้นเลือดแตก'",
+              action: () => {
+                setCalmPoseLock(true);
+                setCurrentPose('guard');
+                const followDelta = { guardedness: -4, familiarity: 3, obsession: 2 };
+                ch(followDelta);
+                openResultReading(
+                  'นักล่าปริศนา',
+                  'ร่างสูงชะงักไปชั่วครู่เมื่อคุณกดจุดบนข้อพับแขนอย่างแม่นยำ เขากัดฟันนิ่งก่อนยอมวางแขนลงตามคำสั่ง\n\n"...กล้าออกคำสั่งกับข้า? ...หึ แต่ก็ได้"',
+                  undefined,
+                  headerTag,
+                  computeStatBadges(followDelta)
+                );
+              },
+            },
+            {
+              text: 'ยื่นผ้าสะอาดให้ซับเหงื่อเย็นๆ และสอบถามอาการข้างเคียงอย่างใส่ใจ',
+              action: () => {
+                setCalmPoseLock(true);
+                setCurrentPose('guard');
+                const followDelta = { intimacy: 5, guardedness: -4, sanity: 3 };
+                ch(followDelta);
+                openResultReading(
+                  'นักล่าปริศนา',
+                  'เขาเหลือบมองผ้าสะอาดในมือคุณนิ่งๆ ครู่หนึ่ง ก่อนจะรับไปซับเหงื่อเย็นที่ขมับอย่างเงียบเชียบ\n\n"...เหงื่อออกนิดหน่อย ไม่มีอะไร ขอบใจ"',
+                  undefined,
+                  headerTag,
+                  computeStatBadges(followDelta)
+                );
+              },
+            },
+            {
+              text: 'รีบเก็บเข็มเงินเข้ากล่องยาและถอยรักษาระยะห่างทันที',
+              action: () => {
+                setCalmPoseLock(true);
+                setCurrentPose('guard');
+                const followDelta = { sanity: 4, familiarity: 2, guardedness: -1 };
+                ch(followDelta);
+                openResultReading(
+                  'นักล่าปริศนา',
+                  'เขามองตามขั้นตอนเก็บเข็มเงินและระยะห่างที่คุณรักษาระหว่างกันอย่างสงบ ไม่ได้ก้าวตามเข้ามา\n\n"...ระวังตัวดีนี่ ถูกแล้ว ในห้องนี้ไว้ใจใครไม่ได้ง่ายๆ"',
+                  undefined,
+                  headerTag,
+                  computeStatBadges(followDelta)
+                );
+              },
+            },
+            ...cycleReplies.map((rc) => ({
+              text: rc.text,
+              isHallucination: true,
+              action: () => handleCycleForesightSelection(rc),
+            })),
+          ]
+        : cycleReplies.length > 0
+        ? [
+            {
+              text: 'เก็บเข็มและขวดโลหิตเงียบๆ',
+              action: () => closeResultReading(),
+            },
+            ...cycleReplies.map((rc) => ({
+              text: rc.text,
+              isHallucination: true,
+              action: () => handleCycleForesightSelection(rc),
+            })),
+          ]
+        : undefined,
+      cycleNow >= 2 && cycleBlood ? `${headerTag} · รอบที่ ${cycleNow}` : headerTag,
+      badges
+    );
+  };
+
+  // Dynamic Rescue Checker during outside danger / QTE mishaps
+  const tryDynamicRescue = (
+    locationId: QTELocationId | 'garden',
+    isDangerFail: boolean,
+    enemyWeapon: WeaponId = 'sawCleaver'
+  ): boolean => {
+    const cur = statsRef.current;
+
+    // 1. Supporting Faction Rescue Check (Requires Trust >= 30, hard-capped at 45% on QTE fail)
+    if (isDangerFail) {
+      const patrolCandidates: Array<{
+        id: 'eileen' | 'valtr' | 'alfred';
+        chance: number;
+      }> = [];
+
+      if (locationId === 'tomb_of_oedon') {
+        const eChance = calculateAllyRescueChance(cur.eileenTrust ?? 0);
+        if (eChance > 0) patrolCandidates.push({ id: 'eileen', chance: eChance });
+      }
+      if (locationId === 'forbidden_woods') {
+        const vChance = calculateAllyRescueChance(cur.valtrTrust ?? 0);
+        if (vChance > 0) patrolCandidates.push({ id: 'valtr', chance: vChance });
+      }
+      if (
+        locationId === 'grand_cathedral' &&
+        getAlfredSuspicionTier(cur) !== 'gold_ardeo'
+      ) {
+        const aChance = calculateAllyRescueChance(cur.alfredTrust ?? 0);
+        if (aChance > 0) patrolCandidates.push({ id: 'alfred', chance: aChance });
+      }
+
+      if (patrolCandidates.length > 0) {
+        const cappedChance = Math.min(
+          45,
+          Math.max(...patrolCandidates.map((p) => p.chance))
+        );
+        if (Math.random() * 100 < cappedChance) {
+          const picked =
+            patrolCandidates[Math.floor(Math.random() * patrolCandidates.length)];
+          const cutIn = getAllyQTERescueCutIn(picked.id, cur, enemyWeapon);
+
+          setActiveCompanion(cutIn.companion);
+          setIsEscortedOutside(true);
+          setCurrentLocation(locationId);
+          setEileenPoseOverride(cutIn.pose.eileen);
+          setAlfredPoseOverride(cutIn.pose.alfred);
+          setAlfredEmotionOverride(cutIn.alfredEmotion);
+          setValtrPoseOverride(cutIn.pose.valtr);
+
+          triggerImpactFX('clash', true, cutIn.weapon, cutIn.enemyWeapon);
+          triggerFeedbackFX(cutIn.isSuspiciousWarning ? 'obsession' : 'affection');
+          ch(cutIn.statDelta);
+
+          showToast(
+            `${cutIn.speaker} เข้าช่วยชีวิตจาก QTE! (0 ดาเมจ)`,
+            cutIn.companion === 'eileen' ? '🦅' : cutIn.companion === 'valtr' ? '⚙️' : '🔨'
+          );
+
+          openResultReading(
+            cutIn.speaker,
+            `${cutIn.narrative}\n\n${cutIn.quote}`,
+            undefined,
+            cutIn.eventTag,
+            computeStatBadges(cutIn.statDelta),
+            Boolean(cutIn.isSuspiciousWarning)
+          );
+          return true;
+        }
+      }
+    }
+
+    // 2. Main Lead Dynamic Rescue (Male Hunter / Bloody Crow)
+    const hunterQualified =
+      cur.intimacy >= 50 || (cur.guardedness >= 60 && cur.guardedness <= 70);
+    const crowQualified =
+      (locationId === 'garden' ||
+        locationId === 'alleys' ||
+        locationId === 'cainhurst' ||
+        locationId === 'cainhurst_entrance' ||
+        locationId === 'cainhurst_hallway' ||
+        locationId === 'cainhurst_throne' ||
+        (locationId === 'church_altar' && cur.crowGuardedness <= 20)) &&
+      cur.crowGuardedness <= 25 &&
+      ((cur.crowIntimacy ?? 5) >= 50 || cur.crowAffinity >= 50);
+
+    if (!hunterQualified && !crowQualified) return false;
+
+    const rescueChance = isDangerFail ? 0.55 : 0.25;
+    if (Math.random() > rescueChance) return false;
+
+    let rescuer: 'hunter' | 'crow' = hunterQualified ? 'hunter' : 'crow';
+    if (hunterQualified && crowQualified) {
+      if (
+        locationId === 'garden' ||
+        locationId === 'cainhurst' ||
+        locationId === 'cainhurst_entrance' ||
+        locationId === 'cainhurst_hallway' ||
+        locationId === 'cainhurst_throne'
+      ) {
+        rescuer = 'crow';
+      } else if (locationId === 'alleys') {
+        rescuer = Math.random() < 0.55 ? 'crow' : 'hunter';
+      } else {
+        rescuer = 'hunter';
+      }
+    }
+
+    if (rescuer === 'crow') {
+      setActiveCompanion('crow');
+      setCurrentLocation(locationId);
+      setCrowPoseOverride('dash');
+      triggerImpactFX('clash', true, 'chikage', 'sawCleaver');
+      const rescueDelta = {
+        crowAffinity: 2,
+        crowIntimacy: 3,
+        crowObsession: 3,
+        crowGuardedness: -2,
+      };
+      ch(rescueDelta);
+      const badges = computeStatBadges(rescueDelta);
+      openResultReading(
+        'อีกาโลหิตแห่งเคนเฮิร์สต์',
+        `เสี้ยววินาทีก่อนคมกรงเล็บหรือกับดักจะปลิดลมหายใจของคุณ เสียงดาบชิคาเงะแหวกอากาศพร้อมละอองเลือดสีชาดพุ่งตัดผ่านความมืด! ร่างสูงในผ้าคลุมขนนกอีกาปักหลักลงตรงหน้าคุณอย่างสง่างาม ฟันอสูรและปัดเป่าภัยร้ายทิ้งโดยที่คุณไม่เสีย HP แม้แต่หยดเดียว\n\n"อย่าบังอาจมาตายข้างถนนสกปรกต่อหน้าข้า... หากเลือดของเจ้าจะหลั่งไหล มันต้องหลั่งเพื่อตระกูลเคนเฮิร์สต์เท่านั้น เข้าใจไหม เจ้าหมอ?"`,
+        undefined,
+        '🦅 อีกาโลหิตพุ่งเข้าช่วยชีวิตกลางคัน! (ไม่เสีย HP)',
+        badges
+      );
+      return true;
+    }
+
+    // Male Hunter Dynamic Rescue (Intimacy >= 50 OR Guardedness 60..70)
+    setActiveCompanion('hunter');
+    setIsEscortedOutside(true);
+    setCurrentLocation(locationId);
+    setCurrentPose('combat');
+    triggerImpactFX('clash', true, 'sawCleaver', 'chikage');
+
+    const isCaringRescue = cur.intimacy >= 50;
+    const rescueDelta = isCaringRescue
+      ? { intimacy: 3, obsession: 3, guardedness: -2 }
+      : { familiarity: 3, intimacy: 2, guardedness: -3 };
+    ch(rescueDelta);
+    const badges = computeStatBadges(rescueDelta);
+
+    openResultReading(
+      'นักล่าปริศนา',
+      isCaringRescue
+        ? `เสียงซอว์คลีฟเวอร์กางคมเหล็กดังสนั่นแหวกความมืด! ร่างสูงใหญ่ในชุดโค้ทสีดำกระโจนเข้าขวางหน้าคุณ ฟันอสูรร้ายกระเด็นหายไปในพริบตา ก่อนจะหันมาคว้าข้อมือคุณไว้แน่นด้วยความร้อนรน (ไม่เสีย HP เลย)\n\n"เจ้าบ้าไปแล้วรึไงที่แอบออกมาข้างนอกคนเดียวแบบนี้?! ...เจ็บตรงไหนไหม? บอกแล้วใช่ไหมว่าอย่าออกไปห่างสายตาข้า!"`
+        : `เสียงปืนสั้นและซอว์คลีฟเวอร์ฟาดฟันเงาร่างที่พุ่งเข้าใส่คุณจนกระเด็น! นักล่าก้าวออกมาจากเงามืดด้วยสีหน้าเย็นชาแฝงความหงุดหงิด (ไม่เสีย HP เลย)\n\n"อย่าเพิ่งรีบตายเสียก่อนล่ะ เจ้าถุงเลือดของศาสนจักร... หากเจ้าถูกอสูรฉีกอกตายข้างนอกนี่ ข้าจะเอาอะไรไปรายงานพวกนักบวชกัน?!"`,
+      undefined,
+      isCaringRescue
+        ? '⚔️ นักล่าโผล่มาช่วยไว้เพราะเป็นห่วง! (ไม่เสีย HP)'
+        : '⚔️ นักล่าโผล่มาช่วยไว้เพราะกลัวเชลยตาย! (ไม่เสีย HP)',
+      badges
+    );
+    return true;
+  };
+
+  // Apply exploration damage OR trigger Dynamic Rescue
+  const applyPlayerDamage = (
+    hpLoss: number,
+    sanityLoss: number,
+    failText: string,
+    locationId: QTELocationId,
+    eventTag: string,
+    enemyWeapon: WeaponId = 'sawCleaver'
+  ) => {
+    if (tryDynamicRescue(locationId, true, enemyWeapon)) {
+      return;
+    }
+
+    triggerImpactFX('blood_flash', true);
+    const damageDelta = { hp: -hpLoss, sanity: -sanityLoss };
+    ch(damageDelta);
+    const badges = computeStatBadges(damageDelta);
+    openResultReading(
+      'ผู้บรรยาย',
+      `${failText}\n\n(พลังชีวิต HP -${hpLoss}, สติ -${sanityLoss})`,
+      undefined,
+      eventTag,
+      badges
+    );
+  };
+
+  // Action 4: Sub-Action Exploration Handler with Dynamic Location Backgrounds & Solo QTE
+  const handleExecuteSubAction = (
+    locationId: string,
+    actionId: string,
+    isEscorted: boolean
+  ) => {
+    setShowExploration(false);
+    setExploreInitialLocation(null);
+    setLowApWarningOpen(false);
+    consumeAp(3);
+
+    // Track whether Male Hunter is actually escorting outside (if false & not Crow, hide sprites!)
+    hunterEscortActiveRef.current = isEscorted;
+    setIsEscortedOutside(isEscorted);
+    setActiveCompanion('hunter');
+
+    // Set dynamic background matching current location
+    setCurrentLocation(locationId as LocationType);
+
+    // If escorted by Hunter: 0% injury, bonus intimacy & obsession
+    const escortBonus = isEscorted ? { intimacy: 6, obsession: 5, guardedness: -5 } : {};
+    if (isEscorted) {
+      ch(escortBonus);
+    }
+
+    const qteChance = statsRef.current.isBloodMoon ? 0.85 : 0.65;
+    const maybeTriggerSoloQTE = (
+      loc: QTELocationId,
+      onSuccess: (prefix?: string, extraBadges?: StatDeltaBadge[]) => void
+    ): boolean => {
+      if (isEscorted) return false;
+      if (Math.random() < qteChance) {
+        setActiveQTE({
+          challenge: createSurvivalQTE(loc, statsRef.current.isBloodMoon, statsRef.current),
+          onSuccess,
+        });
+        return true;
+      }
+      return false;
+    };
+
+    // Secret Back Courtyard Garden Sub-Actions (Bloody Crow Secret Rendezvous + Garden)
+    if (locationId === 'garden') {
+      if (actionId === 'garden_meet_crow') {
+        const crowHere = isCrowStalkerLocked(statsRef.current) || Math.random() < 0.85;
+        if (crowHere) {
+          setActiveCompanion('crow');
+          setCurrentLocation('garden');
+          onUnlockCG('crow_balcony');
+          const intro = getCrowEncounterIntro(stats);
+          setCrowPoseOverride(intro.pose);
+
+          if (isSecretDuelWoundedReady(statsRef.current, 'crow')) {
+            triggerSecretDuelFollowUpScene('crow');
+            return;
+          }
+
+          const mem = loadCrossRunMemory();
+          const showCrowDejaVu =
+            !statsRef.current.storyFlags?.dejaVuCrowShown &&
+            (mem.romancedHunter || mem.unlockedFourthWallEnding);
+
+          if (showCrowDejaVu) {
+            setStoryFlag('dejaVuCrowShown');
+            if (mem.unlockedFourthWallEnding) {
+              setFourthWallDirectGaze(true);
+            }
+            audioManager.playHeartbeat();
+            const dejaVuParts: string[] = [];
+            if (mem.romancedHunter) {
+              dejaVuParts.push(
+                '"ใบหน้าของเจ้า... ข้ารู้สึกเหมือนเคยเห็นเจ้าอยู่เคียงข้างสุนัขรับใช้ศาสนจักรตัวนั้นมาก่อนในความฝัน"'
+              );
+            }
+            if (mem.unlockedFourthWallEnding) {
+              dejaVuParts.push(
+                '"...กลับมาเริ่มใหม่อีกแล้วสินะ? แม้แต่หน้ากากเหล็กนี้ก็ยังจำสายตาของเจ้าได้ดีเหมือนเดิม"'
+              );
+            }
+            openResultReading(
+              'อีกาโลหิตแห่งเคนเฮิร์สต์',
+              `${intro.narrative}\n\n${dejaVuParts.join('\n\n')}`,
+              undefined,
+              '🦅 เดจาวูข้ามรอบเล่น: สวนร้างหลังโบสถ์',
+              undefined,
+              mem.unlockedFourthWallEnding
+            );
+          } else {
+            openResultReading(
+              'อีกาโลหิตแห่งเคนเฮิร์สต์',
+              `${intro.narrative}\n\n${intro.quote}`,
+              undefined,
+              '🦅 จุดนัดพบลับในสวนร้างหลังโบสถ์: อีกาโลหิต'
+            );
+          }
+        } else {
+          setActiveCompanion('hunter');
+          setIsEscortedOutside(false);
+          setCurrentLocation('garden');
+          const missDelta = { sanity: 3 };
+          ch(missDelta);
+          openResultReading(
+            'ผู้บรรยาย',
+            'คุณแอบย่องเข้ามาในซุ้มหินของสวนร้างหลังโบสถ์ ทว่าคืนนี้ไม่มีเงาของอีกาโลหิตซ่อนอยู่ที่นี่... บนแผ่นหินเปียกชื้นมีเพียงกลีบดอกลูเมนและขนนกอีกาสีดำตกอยู่หนึ่งเส้น เขาคงออกไปเคลื่อนไหวหลบเวรยามของอัลเฟรดในย่านอื่น',
+            undefined,
+            '✦ สวนร้างหลังโบสถ์: ไร้วี่แววอีกาโลหิตในยามนี้',
+            computeStatBadges(missDelta)
+          );
+        }
+      } else if (actionId === 'garden_rest') {
+        const delta = { sanity: 18, ...escortBonus };
+        ch({ sanity: 18 });
+        const badges = computeStatBadges(delta);
+        openResultReading(
+          'ผู้บรรยาย',
+          isEscorted
+            ? 'ร่างสูงใหญ่ในชุดโค้ทสีดำยืนคุมเชิงข้างกายคุณใต้แสงหมอกสีขาว คอยใช้ตัวบังลมหนาวให้คุณอย่างเงียบงัน ทำให้คุณได้พักผ่อนอย่างปลอดภัยและจิตใจสงบเปี่ยมสุข'
+            : 'คุณนั่งพักบนม้านั่งหินเก่าในสวนร้างหลังโบสถ์ กลิ่นหอมบริสุทธิ์ของดอกไม้สีขาวลอยอบอวล ช่วยชำระล้างความเหนื่อยล้าและความวิปลาสในจิตใจ',
+          undefined,
+          '✦ สวนร้างหลังโบสถ์: นั่งพักผ่อน',
+          badges
+        );
+      } else if (actionId === 'garden_find_seeds') {
+        const foundLumen = Math.random() > 0.3;
+        const seedFound = foundLumen ? 'เมล็ดดอกลูเมนสีขาว' : 'เมล็ดกุหลาบโลหิต';
+        setStats((prev) => ({
+          ...prev,
+          inventory: {
+            ...prev.inventory,
+            lumenSeed: foundLumen ? prev.inventory.lumenSeed + 1 : prev.inventory.lumenSeed,
+            bloodRoseSeed: !foundLumen ? prev.inventory.bloodRoseSeed + 1 : prev.inventory.bloodRoseSeed,
+          },
+        }));
+        showToast(`ได้รับ: ${seedFound} x1`, '🌱');
+        const badges = computeStatBadges(escortBonus);
+        openResultReading(
+          'ผู้บรรยาย',
+          `คุณก้มลงคุ้ยหาตามซอกดินดำชื้นแฉะใต้ต้นไม้โบราณ และค้นพบ "${seedFound}" นำกลับไปปลูกในแปลงหลังโบสถ์ได้!`,
+          undefined,
+          '✦ สวนร้างหลังโบสถ์: ค้นหาเมล็ดพันธุ์',
+          badges
+        );
+      } else if (actionId === 'garden_pick_flower') {
+        setStats((prev) => ({
+          ...prev,
+          inventory: {
+            ...prev.inventory,
+            lumen: prev.inventory.lumen + 1,
+            lumenBandage: (prev.inventory.lumenBandage || 0) + 1,
+          },
+        }));
+        showToast('ได้รับ: บุปผาดารา x1 & ผ้าพันแผลชุบสมุนไพรลูเมน x1', '🌸', 'lumenBandage');
+        const delta = { intimacy: 5, ...escortBonus };
+        ch({ intimacy: 5 });
+        const badges = computeStatBadges(delta);
+        openResultReading(
+          'ผู้บรรยาย',
+          'คุณบรรจงเด็ดดอกลูเมนสีขาวบริสุทธิ์หนึ่งช่อ และเตรียม "ผ้าพันแผลชุบสมุนไพรลูเมน" ซ่อนไว้ใต้ผ้าคลุมเพื่อมอบแด่นักล่าในห้องขัง',
+          undefined,
+          '✦ สวนร้างหลังโบสถ์: เด็ดดอกไม้ศักดิ์สิทธิ์',
+          badges
+        );
+      }
+    }
+
+    // Alleys Sub-Actions (General supplies, herbs & city patrols — no companion hub)
+    else if (locationId === 'alleys') {
+      if (actionId === 'alleys_scavenge') {
+        const rewardScavenge = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          const found = Math.random() > 0.5 ? 'bread' : 'herb';
+          const bonusApItem = Math.random() > 0.45 ? 'bloodSedative' : 'lumenNectar';
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              [found]: prev.inventory[found] + 1,
+              [bonusApItem]: (prev.inventory[bonusApItem] || 0) + 1,
+            },
+          }));
+          const bonusLabel =
+            bonusApItem === 'lumenNectar' ? 'น้ำอมฤตดอกลูเมน' : 'ยาชูกำลังโบราณ';
+          showToast(
+            `ได้รับ: ${found === 'bread' ? 'ขนมปังแข็งครึ่งก้อน' : 'สมุนไพรห้ามเลือด'} x1 & ${bonusLabel} x1`,
+            '📦',
+            bonusApItem
+          );
+          const badges = [...computeStatBadges(escortBonus), ...extraBadges];
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}${
+              isEscorted
+                ? `นักล่าใช้มีดซอว์คลีฟเวอร์กวาดเศษซากหินเปิดทางให้คุณอย่างง่ายดาย ทำให้คุณเก็บ "${found === 'bread' ? 'ขนมปังแข็งครึ่งก้อน' : 'สมุนไพร'}" ได้อย่างปลอดภัยไร้รอยขีดข่วน!`
+                : `คุณคุ้ยหาเสบียงใต้ซากอาคารเก่าและเก็บ "${found === 'bread' ? 'ขนมปังแข็งครึ่งก้อน' : 'สมุนไพร'}" พร้อม "${bonusLabel}" กลับมาได้สำเร็จ!`
+            }`,
+            undefined,
+            '✦ ตรอกมืดในยาร์แธม: คุ้ยหาเสบียงสำเร็จ',
+            badges
+          );
+        };
+
+        if (maybeTriggerSoloQTE('alleys', (p, eb) => rewardScavenge(p, eb))) {
+          return;
+        }
+        if (!isEscorted && Math.random() < (statsRef.current.isBloodMoon ? 0.5 : 0.25)) {
+          applyPlayerDamage(
+            statsRef.current.isBloodMoon ? 20 : 14,
+            8,
+            'คุณคุ้ยหาเสบียงท่ามกลางซากปรักหักพัง แต่โชคร้ายถูกเศษกระจกเปื้อนเลือดบาดลึกที่แขน!',
+            'alleys',
+            '✦ ตรอกมืดในยาร์แธม: บาดเจ็บระหว่างหาเสบียง'
+          );
+          return;
+        }
+        rewardScavenge();
+      } else if (actionId === 'alleys_eavesdrop') {
+        const rewardEavesdrop = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          const foundGift = Math.random() > 0.5 ? 'whetstone' : 'warmHerbTea';
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              [foundGift]: (prev.inventory[foundGift] || 0) + 1,
+            },
+          }));
+          showToast(
+            `เก็บได้ระหว่างดักฟัง: ${foundGift === 'whetstone' ? 'หินลับอาวุธหยาบ' : 'ชาสมุนไพรอุ่นๆ'} x1`,
+            '🎁',
+            foundGift
+          );
+          const delta = { churchSuspicion: -5, sanity: 4, ...escortBonus };
+          ch({ churchSuspicion: -5, sanity: 4 });
+          const badges = [...computeStatBadges(delta), ...extraBadges];
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}คุณแอบซุ่มหลังถังไม้ ฟังหน่วยลาดตระเวนและชาวเมืองกระซิบถึงการเคลื่อนกำลังของศาสนจักร พร้อมเก็บ "${foundGift === 'whetstone' ? 'หินลับอาวุธหยาบ' : 'ชาสมุนไพรอุ่นๆ'}" ที่ตกอยู่ข้างกองไฟกลับมาได้ด้วย!`,
+            undefined,
+            '✦ ตรอกมืดในยาร์แธม: แอบดักฟังเวรยามทั่วไป',
+            badges
+          );
+        };
+        if (maybeTriggerSoloQTE('alleys', (p, eb) => rewardEavesdrop(p, eb))) {
+          return;
+        }
+        rewardEavesdrop();
+      } else if (actionId === 'alleys_deep_danger') {
+        const rewardDeep = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          if (isEscorted) {
+            triggerImpactFX('clash', true);
+          }
+          setStats((prev) => ({
+            ...prev,
+            inventory: { ...prev.inventory, moonFlowerSeed: prev.inventory.moonFlowerSeed + 1 },
+          }));
+          showToast('ได้รับ: เมล็ดดอกไม้จันทราหายาก x1!', '✨');
+          const badges = [...computeStatBadges(escortBonus), ...extraBadges];
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}${
+              isEscorted
+                ? 'อสูรตัวมหึมาพุ่งเข้ามาในตรอก แต่นักล่าก้าวขึ้นมาขวาง ฟันมันขาดเป็นสองท่อนในพริบตา! และช่วยคุณหยิบ "เมล็ดดอกไม้จันทรา" อันล้ำค่าที่ตกอยู่บนพื้นขึ้นมา'
+                : 'คุณแอบลอบผ่านรังอสูรอย่างหวุดหวิด และเก็บ "เมล็ดดอกไม้จันทรา" วัตถุศักดิ์สิทธิ์ที่ผลิบานเฉพาะใต้แสงจันทร์กลับมาได้!'
+            }`,
+            undefined,
+            '✦ ตรอกมืดในยาร์แธม: ได้รับเมล็ดดอกไม้จันทรา',
+            badges
+          );
+        };
+
+        if (maybeTriggerSoloQTE('alleys', (p, eb) => rewardDeep(p, eb))) {
+          return;
+        }
+        if (!isEscorted && Math.random() < (statsRef.current.isBloodMoon ? 0.65 : 0.35)) {
+          applyPlayerDamage(
+            statsRef.current.isBloodMoon ? 28 : 20,
+            12,
+            'คุณเดินลึกเข้าไปในตรอกมืดและถูกฝูงคนคลั่งที่กระหายเลือดพุ่งเข้าทำร้าย! คุณต้องวิ่งหนีสุดชีวิตจนสะบักสะบอม!',
+            'alleys',
+            '✦ ตรอกมืดในยาร์แธม: เผชิญหน้าฝูงคนคลั่ง'
+          );
+          return;
+        }
+        rewardDeep();
+      }
+    }
+
+    // Upper Window Balcony Sub-Actions (Quiet observation & spying — NO Eileen, NO Crow)
+    else if (locationId === 'cainhurst') {
+      if (actionId === 'balcony_gaze_moon') {
+        const delta = { sanity: 10, ...escortBonus };
+        ch({ sanity: 10 });
+        const badges = computeStatBadges(delta);
+        openResultReading(
+          'ผู้บรรยาย',
+          'คุณยืนรับลมหนาวยะเยือกบนระเบียงหน้าต่างชั้นบน มองดูดวงจันทร์และหอนาฬิกาที่เงียบสงัด ปราศจากเงาของไอลีนหรืออีกาโลหิต จิตใจที่สับสนค่อยๆ สงบนิ่งลง',
+          undefined,
+          '✦ ระเบียงหน้าต่างชั้นบน: ยืนรับลมหนาวใต้แสงจันทร์',
+          badges
+        );
+      } else if (actionId === 'balcony_meet_knight') {
+        setActiveCompanion('hunter');
+        setIsEscortedOutside(false);
+        setCurrentLocation('cainhurst');
+        const traceDelta = { sanity: 3 };
+        ch(traceDelta);
+        openResultReading(
+          'ผู้บรรยาย',
+          'บนระเบียงหินสูงแห่งนี้ว่างเปล่าทั้งอีกาโลหิตและนักล่าอีกาไอลีน... คุณพบเพียงริบบิ้นสีดำและรอยหมึกสั้นๆ ใต้ก้อนหินที่เขียนเตือนว่า "อัลเฟรดเริ่มเดินตรวจตราระเบียงบนถี่ขึ้น ข้าจึงย้ายจุดนัดพบลับลงไปที่ สวนร้างหลังโบสถ์ (Secret Back Courtyard Garden) เพื่อแยกตัวจากสายตาพวกศาสนจักร"',
+          undefined,
+          '🦅 เบาะแส: อีกาโลหิตย้ายจุดนัดพบไปสวนร้างหลังโบสถ์แล้ว',
+          computeStatBadges(traceDelta)
+        );
+      } else if (actionId === 'balcony_spy_church') {
+        const rewardSpy = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          const crowGift = Math.random() > 0.5 ? 'cainhurstCrest' : 'moonPerfume';
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              [crowGift]: (prev.inventory[crowGift] || 0) + 1,
+            },
+          }));
+          showToast(
+            `ค้นพบ: ${crowGift === 'cainhurstCrest' ? 'ตราสัญลักษณ์เงินเคนเฮิร์สต์โบราณ' : 'น้ำหอมกลั่นจากดอกไม้จันทรา'} x1`,
+            '🎁',
+            crowGift
+          );
+          const delta = { churchSuspicion: -8, ...escortBonus };
+          ch({ churchSuspicion: -8 });
+          const badges = [...computeStatBadges(delta), ...extraBadges];
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}คุณแอบชะโงกมองลานพิธีการของศาสนจักรเบื้องล่าง จดจำตารางเวรยามได้ชัดเจน และเก็บ "${crowGift === 'cainhurstCrest' ? 'ตราสัญลักษณ์เงินเคนเฮิร์สต์โบราณ' : 'น้ำหอมกลั่นจากดอกไม้จันทรา'}" ที่หล่นข้างขอบระเบียงหินกลับมาได้!`,
+            undefined,
+            '✦ ระเบียงหน้าต่างชั้นบน: สอดแนมลานพิธีศาสนจักร',
+            badges
+          );
+        };
+        if (maybeTriggerSoloQTE('cainhurst', (p, eb) => rewardSpy(p, eb))) {
+          return;
+        }
+        rewardSpy();
+      }
+    }
+
+    // Research Hall Sub-Actions (Herbs, elixir & regular Church guards — no companion hub)
+    else if (locationId === 'church_altar') {
+      if (actionId === 'church_surrender_blood') {
+        setStats((prev) => ({
+          ...prev,
+          inventory: {
+            ...prev.inventory,
+            bread: prev.inventory.bread + 2,
+            herb: prev.inventory.herb + 2,
+          },
+        }));
+        showToast('ได้รับ: ขนมปังแข็ง x2, สมุนไพร x2', '🍞');
+        const delta = { hp: -12, sanity: -12, insight: 4, churchSuspicion: 15, ...escortBonus };
+        ch({ hp: -12, sanity: -12, insight: 4, churchSuspicion: 15 });
+        const badges = computeStatBadges(delta);
+        openResultReading(
+          'นักบวชศาสนจักร',
+          'นักบวชเวรยามใช้เข็มเงินเจาะสูบโลหิตปาฏิหาริย์จากแขนของคุณไปหนึ่งขวดใหญ่ พร้อมโยนอาหารและยาสมุนไพรชั้นดีให้เป็นค่าตอบแทน... แต่ร่างกายของคุณเสียเลือดและอ่อนล้า (HP -12, สติ -12, ดวงตาภายใน +4)',
+          undefined,
+          '✦ หอวิจัยศาสนจักร: มอบโลหิตแลกเสบียง',
+          badges
+        );
+      } else if (actionId === 'church_steal_records') {
+        const rewardSteal = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          setStats((prev) => ({
+            ...prev,
+            inventory: { ...prev.inventory, umbilicalCord: prev.inventory.umbilicalCord + 1 },
+          }));
+          showToast('ค้นพบ: สะดือทารกศักดิ์สิทธิ์ (Third of Umbilical Cord)!', '👁️');
+          const delta = { sanity: -10, insight: 10, churchSuspicion: 20, ...escortBonus };
+          ch({ sanity: -10, insight: 10, churchSuspicion: 20 });
+          const badges = [...computeStatBadges(delta), ...extraBadges];
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}คุณอาศัยจังหวะทหารยามศาสนจักรเดินลับมุมตึก แอบสะเดาะกลอนหีบเหล็กใต้แท่นบูชา และค้นพบชิ้นส่วน "สะดือทารกศักดิ์สิทธิ์" ที่ศาสนจักรซ่อนไว้! (ดวงตาภายใน +10)`,
+            undefined,
+            '✦ หอวิจัยศาสนจักร: ขโมยสะดือทารกศักดิ์สิทธิ์',
+            badges
+          );
+        };
+        if (maybeTriggerSoloQTE('church_altar', (p, eb) => rewardSteal(p, eb))) {
+          return;
+        }
+        rewardSteal();
+      } else if (actionId === 'church_brew_elixir') {
+        const rewardBrew = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              bloodElixir: (prev.inventory.bloodElixir || 0) + 1,
+              lumenNectar: (prev.inventory.lumenNectar || 0) + 1,
+            },
+          }));
+          showToast('กลั่นสำเร็จ: ยาโลหิตปรุงพิเศษ x1 & น้ำอมฤตดอกลูเมน x1!', '🍷', 'lumenNectar');
+          setActiveCompanion('hunter');
+          setIsEscortedOutside(false);
+          setCurrentLocation('church_altar');
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}คุณอาศัยจังหวะหลบเวรยามนักบวชศาสนจักร ลอบกลั่น "ยาโลหิตปรุงพิเศษ" และ "น้ำอมฤตดอกลูเมน" จากโต๊ะโอสถในหอวิจัยจนสำเร็จอย่างเงียบเชียบ ก่อนจะรีบถอนตัวออกมาก่อนรอบตรวจตราถัดไป`,
+            undefined,
+            '⚗️ หอวิจัยศาสนจักร: กลั่นยาโลหิตปรุงพิเศษสำเร็จ',
+            [...computeStatBadges(escortBonus), ...extraBadges]
+          );
+        };
+        if (maybeTriggerSoloQTE('church_altar', (p, eb) => rewardBrew(p, eb))) {
+          return;
+        }
+        rewardBrew();
+      }
+    }
+
+    // Forbidden Woods Windmill Sub-Actions (Valtr & The League Primary Hub — Exterior + Gear Room Interior)
+    else if (locationId === 'forbidden_woods') {
+      if (actionId === 'woods_meet_valtr') {
+        const isPrimeTime =
+          statsRef.current.timePhase === 'บ่าย' || statsRef.current.timePhase === 'พลบค่ำ';
+        if (!isEscorted && (isPrimeTime || Math.random() < 0.8)) {
+          triggerSupportingEncounter(
+            rollValtrEncounter(statsRef.current, 'forbidden_woods'),
+            'woods_windmill_interior'
+          );
+          return;
+        }
+        setCurrentLocation('woods_windmill_interior');
+        const delta = { sanity: 4, ...escortBonus };
+        ch({ sanity: 4 });
+        openResultReading(
+          'ผู้บรรยาย',
+          isEscorted
+            ? 'คุณและนักล่าเปิดประตูไม้ก้าวเข้ามาในห้องเฟืองไม้ด้านในกังหันลมริมป่าต้องห้าม ทว่ายามนี้นายตำรวจหมวกถังเหล็กคงออกไปตระเวนล่าอสูรในป่าลึก มีเพียงตะเกียงน้ำมันส่องต้องเฟืองไม้ยักษ์ที่หยุดหมุน'
+            : 'คุณเปิดประตูเข้าด้านในห้องเฟืองไม้ของกังหันลมป่าต้องห้าม (ช่วงบ่ายและพลบค่ำจะพบ Valtr ประจำการอยู่ตรงนี้เป็นประจำ) บนลังไม้มีรอยครูดของ Whirligig Saw และกลิ่นยาสมุนไพรโบราณ',
+          undefined,
+          '⚙️ ด้านในกังหันลมป่าต้องห้าม: ไม่พบร่องรอย Valtr ในเวลานี้',
+          computeStatBadges(delta)
+        );
+      } else if (actionId === 'woods_hunt_vermin') {
+        const rewardWoodsHunt = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          const rewardKey = Math.random() > 0.48 ? 'bloodSedative' : 'doctorBloodVial';
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              [rewardKey]: (prev.inventory[rewardKey] || 0) + 1,
+            },
+          }));
+          const rewardLabel =
+            rewardKey === 'doctorBloodVial'
+              ? 'ขวดเลือดหมอปรุงพิเศษ'
+              : 'ยาชูกำลังโบราณ (+3 AP)';
+          showToast(`เก็บได้หน้าทางเข้ากังหันลม: ${rewardLabel} x1`, '📦', rewardKey);
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}คุณสำรวจลานหินหน้าทางเข้ากังหันลมริมป่าต้องห้ามและเก็บ "${rewardLabel}" จากเป้ของนักล่าที่ร่วงหล่นข้างตะเกียงกลับมาได้!`,
+            undefined,
+            '🌲 ทางเข้ากังหันลมป่าต้องห้าม: ล่าอสูรและค้นหาเสบียงสำเร็จ',
+            [...computeStatBadges(escortBonus), ...extraBadges]
+          );
+        };
+        if (!isEscorted) {
+          // Higher beast encounter rate so players can earn Vermin drops via QTE survival
+          setActiveQTE({
+            challenge: createSurvivalQTE(
+              'forbidden_woods',
+              statsRef.current.isBloodMoon,
+              statsRef.current
+            ),
+            onSuccess: (p, eb) => rewardWoodsHunt(p, eb),
+          });
+          return;
+        }
+        rewardWoodsHunt();
+      } else if (actionId === 'woods_gather_herbs') {
+        const rewardHerbs = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              herb: (prev.inventory.herb || 0) + 1,
+              boneMeal: (prev.inventory.boneMeal || 0) + 1,
+            },
+          }));
+          showToast('เก็บได้: สมุนไพรห้ามเลือด x1 & ปุ๋ยกระดูกสัตว์อสูร x1', '🌿');
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}ท่ามกลางพุ่มเฟิร์นชื้นแฉะรอบกระท่อม คุณเก็บสมุนไพรสดและผงกระดูกสัตว์อสูร (Bone Meal) กลับมาเพาะปลูกได้สำเร็จ!`,
+            undefined,
+            '🌲 ป่าต้องห้าม: เก็บสมุนไพรและผงกระดูก',
+            [...computeStatBadges(escortBonus), ...extraBadges]
+          );
+        };
+        if (maybeTriggerSoloQTE('forbidden_woods', (p, eb) => rewardHerbs(p, eb))) {
+          return;
+        }
+        rewardHerbs();
+      }
+    }
+
+    // Tomb of Oedon Sub-Actions (Eileen the Crow Primary Hub)
+    else if (locationId === 'tomb_of_oedon') {
+      if (actionId === 'tomb_meet_eileen') {
+        const shouldTriggerCrowClashWounded =
+          !isEscorted &&
+          !statsRef.current.storyFlags?.eileen_crow_clash_saved &&
+          (statsRef.current.crowAffinity >= 25 ||
+            statsRef.current.crowClashesTriggered >= 1 ||
+            statsRef.current.day >= 6);
+        if (shouldTriggerCrowClashWounded) {
+          setStats((prev) => ({
+            ...prev,
+            storyFlags: {
+              ...(prev.storyFlags || {}),
+              eileen_crow_clash_saved: true,
+            },
+          }));
+          triggerSupportingEncounter(
+            createEileenCrowClashWoundedEncounter(statsRef.current),
+            'tomb_of_oedon'
+          );
+          return;
+        }
+        const isPrimeTime =
+          statsRef.current.timePhase === 'พลบค่ำ' || statsRef.current.timePhase === 'รัตติกาล';
+        if (!isEscorted && (isPrimeTime || Math.random() < 0.78)) {
+          triggerSupportingEncounter(
+            rollEileenEncounter(statsRef.current, 'tomb_of_oedon'),
+            'tomb_of_oedon'
+          );
+          return;
+        }
+        const delta = { sanity: 5, ...escortBonus };
+        ch({ sanity: 5 });
+        openResultReading(
+          'ผู้บรรยาย',
+          isEscorted
+            ? 'ลานหินสุสานโอเดียนสงบเงียบภายใต้หมอกจาง ไอลีนคงหลบเลี่ยงสายตาของนักล่าข้างกายคุณไปซ่อนตัวบนหลังคาโบสถ์'
+            : 'คุณเดินผ่านประตูเหล็กสุสานโอเดียนแต่ยังไม่พบตัวไอลีน (ช่วงพลบค่ำและรัตติกาลเธอมักมาเฝ้าสุสานนี้เป็นประจำ) เหลือเพียงขนนกอีกาสีดำบนแท่นหิน',
+          undefined,
+          '🦅 สุสานโอเดียน: รอคอยเงาอีกาเฒ่า',
+          computeStatBadges(delta)
+        );
+      } else if (actionId === 'tomb_hunt_mad_hunter') {
+        const rewardTombHunt = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          const itemKey = Math.random() > 0.5 ? 'lumenBandage' : 'whetstone';
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              [itemKey]: (prev.inventory[itemKey] || 0) + 1,
+            },
+          }));
+          const label =
+            itemKey === 'lumenBandage' ? 'ผ้าพันแผลชุบสมุนไพรลูเมน' : 'หินลับอาวุธหยาบ';
+          showToast(`เก็บได้จากสุสาน: ${label} x1`, '🎁', itemKey);
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}หลังขับไล่นักล่าคลั่งออกจากลานสุสานได้สำเร็จ คุณพบ "${label}" ตกอยู่ข้างตะเกียงหิน!`,
+            undefined,
+            '🪦 สุสานโอเดียน: ระงับภัยนักล่าคลั่งเลือด',
+            [...computeStatBadges(escortBonus), ...extraBadges]
+          );
+        };
+        if (!isEscorted) {
+          setActiveQTE({
+            challenge: createSurvivalQTE(
+              'tomb_of_oedon',
+              statsRef.current.isBloodMoon,
+              statsRef.current
+            ),
+            onSuccess: (p, eb) => rewardTombHunt(p, eb),
+          });
+          return;
+        }
+        rewardTombHunt();
+      } else if (actionId === 'tomb_inspect_graves') {
+        const rewardGraves = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              warmHerbTea: (prev.inventory.warmHerbTea || 0) + 1,
+            },
+          }));
+          const delta = { sanity: 6, toxic: -5, ...escortBonus };
+          ch({ sanity: 6, toxic: -5 });
+          showToast('พบไอเทม: ชาสมุนไพรอุ่นๆ x1', '🍵', 'warmHerbTea');
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}คุณสำรวจป้ายหินโบราณและพก "ชาสมุนไพรอุ่นๆ" จากหีบเสบียงข้างสุสานกลับมา สายลมยามค่ำคืนช่วยชะล้างไอคาวเลือดให้จางลง`,
+            undefined,
+            '🪦 สุสานโอเดียน: สำรวจแท่นหินสุสาน',
+            [...computeStatBadges(delta), ...extraBadges]
+          );
+        };
+        if (maybeTriggerSoloQTE('tomb_of_oedon', (p, eb) => rewardGraves(p, eb))) {
+          return;
+        }
+        rewardGraves();
+      }
+    }
+
+    // Cathedral Ward Altar & Balcony Sub-Actions (Alfred & Executioners Primary Hub — 3 uploaded scenes)
+    else if (locationId === 'grand_cathedral') {
+      if (actionId === 'cathedral_meet_alfred') {
+        const isPrimeTime =
+          statsRef.current.timePhase === 'เช้า' || statsRef.current.timePhase === 'บ่าย';
+        const firstGoldArdeo =
+          shouldAlfredGoGoldArdeo(statsRef.current) && !statsRef.current.alfredGoldArdeoActive;
+        const encounterLocation: LocationType =
+          firstGoldArdeo || shouldAlfredGoGoldArdeo(statsRef.current)
+            ? 'grand_cathedral'
+            : 'cathedral_logarius_altar';
+        if (!isEscorted && (firstGoldArdeo || isPrimeTime || Math.random() < 0.78)) {
+          triggerSupportingEncounter(
+            rollAlfredEncounter(statsRef.current, 'grand_cathedral'),
+            encounterLocation
+          );
+          return;
+        }
+        setCurrentLocation('cathedral_logarius_altar');
+        const delta = { sanity: 5, ...escortBonus };
+        ch({ sanity: 5 });
+        openResultReading(
+          'ผู้บรรยาย',
+          isEscorted
+            ? 'เบื้องหน้าแท่นบูชาหินของอาจารย์โลการิอุสที่เงียบขรึม นักล่าข้างกายคุณกวาดสายตาเย็นชามองมงกุฎบนแท่นเทียนโดยไม่ยอมเอ่ยถึงอัลเฟรด'
+            : 'เปลวเทียนบนแท่นบูชาอาจารย์โลการิอุสเขตวิหารพลิ้วไหวอย่างเงียบสงบ ยามนี้อัลเฟรดคงออกไปลาดตระเวนด้านนอกแล้ว (ช่วงเช้าและบ่ายมักพบเขาสวดภาวนาอยู่ตรงแท่นบูชานี้เป็นประจำ)',
+          undefined,
+          '⛪ แท่นบูชาอาจารย์ Logarius เขตวิหาร: ความเงียบสงบใต้แสงเทียน',
+          computeStatBadges(delta)
+        );
+      } else if (actionId === 'cathedral_pray_altar') {
+        setCurrentLocation('cathedral_lady_altar');
+        const rewardPray = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          const delta = { churchSuspicion: -8, sanity: 8, ...escortBonus };
+          ch({ churchSuspicion: -8, sanity: 8 });
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}คุณคุกเข่าลงเบื้องหน้าแท่นบูชาลับรูปสลักสตรีแห่ง Cathedral Ward ที่รายล้อมด้วยเปลวเทียนนับสิบ กลิ่นกำยานโบราณทำให้จิตใจสงบลงอย่างประหลาด ทั้งยังช่วยให้พวกนักบวชคลายความระแวงในตัวคุณลงได้มาก`,
+            undefined,
+            '⛪ แท่นบูชาลับสตรีแห่งวิหาร: สวดภาวนาสงบจิตใจ',
+            [...computeStatBadges(delta), ...extraBadges]
+          );
+        };
+        if (maybeTriggerSoloQTE('grand_cathedral', (p, eb) => rewardPray(p, eb))) {
+          return;
+        }
+        rewardPray();
+      } else if (actionId === 'cathedral_search_vestry') {
+        setCurrentLocation('grand_cathedral');
+        const rewardVestry = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              bloodVial: (prev.inventory.bloodVial || 0) + 1,
+              lumenNectar: (prev.inventory.lumenNectar || 0) + 1,
+            },
+          }));
+          showToast('ได้รับ: ขวดเลือดศักดิ์สิทธิ์ x1 & น้ำอมฤตดอกลูเมน x1', '✨', 'lumenNectar');
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}บนระเบียงหินเขตวิหารที่มองเห็นยอดกังหันลมป่าต้องห้ามอยู่ไกลลิบ คุณแอบเปิดหีบหินโบราณและเก็บ "ขวดเลือดศักดิ์สิทธิ์" พร้อม "น้ำอมฤตดอกลูเมน" กลับมาได้ก่อนเสียงฝีเท้ายามวิหารจะเดินเข้ามาใกล้!`,
+            undefined,
+            '⛪ ระเบียงหินเขตวิหาร: เก็บเสบียงจากหีบหิน',
+            [...computeStatBadges(escortBonus), ...extraBadges]
+          );
+        };
+        if (maybeTriggerSoloQTE('grand_cathedral', (p, eb) => rewardVestry(p, eb))) {
+          return;
+        }
+        rewardVestry();
+      }
+    }
+
+    // Forsaken Castle Cainhurst & Queen Annalise's Twin Golden Thrones Chamber
+    else if (locationId === 'cainhurst_throne') {
+      if (actionId === 'cainhurst_explore_entrance') {
+        setCurrentLocation('cainhurst_entrance');
+        const rewardEntrance = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          const dropDregs = Math.random() > 0.35;
+          const itemKey = dropDregs ? 'bloodDregs' : 'cainhurstCrest';
+          const itemLabel = dropDregs
+            ? 'หยาดโลหิตต้องสาป (Blood Dregs)'
+            : 'ตราสัญลักษณ์เงินเคนเฮิร์สต์โบราณ';
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              [itemKey]: (prev.inventory[itemKey] || 0) + 1,
+            },
+          }));
+          const delta = { crowAffinity: 2, alfredFrenzy: 5, ...escortBonus };
+          ch({ crowAffinity: 2, alfredFrenzy: 5 });
+          showToast(`ค้นพบในโถงบันไดคู่: ${itemLabel} x1`, dropDregs ? '🩸' : '👑', itemKey);
+          openResultReading(
+            'ผู้บรรยาย',
+            `${qtePrefix}ท่ามกลางแสงเทียนและรูปปั้นหินอ่อนสองฟากบันไดพรมแดงของปราสาทเคนเฮิร์สต์ คุณสำรวจซอกแท่นเทียนจนพบ "${itemLabel}" ตกอยู่ใต้เกล็ดหิมะ!`,
+            undefined,
+            '🏰 โถงบันไดคู่ปราสาทเคนเฮิร์สต์: สำรวจทางเข้าปราสาท',
+            [...computeStatBadges(delta), ...extraBadges]
+          );
+        };
+        if (maybeTriggerSoloQTE('cainhurst_entrance', (p, eb) => rewardEntrance(p, eb))) {
+          return;
+        }
+        rewardEntrance();
+      } else if (actionId === 'cainhurst_walk_hallway') {
+        setCurrentLocation('cainhurst_hallway');
+        const rewardHallway = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
+          setActiveCompanion('crow');
+          setCrowPoseOverride('chikage');
+          setIsEscortedOutside(true);
+          const delta = {
+            crowAffinity: 4,
+            crowObsession: 5,
+            crowGuardedness: -3,
+            alfredFrenzy: 10,
+            ...escortBonus,
+          };
+          ch({
+            crowAffinity: 4,
+            crowObsession: 5,
+            crowGuardedness: -3,
+            alfredFrenzy: 10,
+          });
+          openResultReading(
+            'อีกาโลหิตแห่งเคนเฮิร์สต์',
+            `${qtePrefix}ตลอดโถงทางเดินยาวที่ปูพรมแดงทอดสู่ประตูห้องบัลลังก์ เสียงคบเพลิงริมเสาหินสะท้อนคมดาบ Chikage บนไหล่ของอีกาโลหิต เขายืนรอคุณอยู่หน้าบัลลังก์ไกลๆ ด้วยท่าทีภาคภูมิและหึงหวง...\n\n"ในที่สุดเจ้าก็ก้าวเท้าเข้ามาในโถงอันศักดิ์สิทธิ์แห่งนี้จนได้ หมอน้อย... ดูรูปปั้นบรรพชนของข้าให้เต็มตาเสียเถิด เพราะอีกไม่นานราชินีแอนนาลีสจะทรงตัดสินว่าเจ้าคู่ควรกับโลหิตเคนเฮิร์สต์หรือไม่"`,
+            undefined,
+            '🦅 โถงทางเดินยาวเคนเฮิร์สต์: ก้าวสู่ห้องบัลลังก์ร่วมกับอีกาโลหิต',
+            [...computeStatBadges(delta), ...extraBadges]
+          );
+        };
+        if (maybeTriggerSoloQTE('cainhurst_hallway', (p, eb) => rewardHallway(p, eb))) {
+          return;
+        }
+        rewardHallway();
+      } else if (actionId === 'cainhurst_visit_annalise') {
+        setCurrentLocation('cainhurst_throne');
+        if (shouldTriggerAlfredThroneClimax(statsRef.current)) {
+          triggerAlfredThroneClimax();
+          return;
+        }
+        triggerAnnaliseAudience();
+      }
+    }
+
+    // --- 4 NEW LOCATIONS: Oedon Chapel, Iosefka's Clinic, Astral Clocktower, Altar of Despair ---
+    else if (locationId === 'oedon_chapel') {
+      setCurrentLocation('oedon_chapel');
+      if (actionId === 'oedon_talk_dweller') {
+        const delta = { sanity: 12, churchSuspicion: -10, ...escortBonus };
+        ch({ sanity: 12, churchSuspicion: -10 });
+        showToast('พักใจใต้แสงตะเกียงโบสถ์โอเดียน (+12 สติ)', '🕯️');
+        const canTriggerOedonEnding =
+          (statsRef.current.insight ?? 0) >= 60 &&
+          (Boolean(statsRef.current.storyFlags?.arianna_blood_taken) ||
+            Boolean(statsRef.current.storyFlags?.great_one_clue_oedon) ||
+            (statsRef.current.inventory.ariannaBlood || 0) > 0);
+        const oedonChoices = canTriggerOedonEnding
+          ? [
+              {
+                text: '🌌 น้อมรับสุรเสียงไร้รูปของ Formless Oedon (ฉากจบที่ 25: ทายาทไร้ที่ติแห่งสุรเสียง)',
+                action: () => triggerEnding(25),
+              },
+              {
+                text: 'หลีกเลี่ยงเสียงกระซิบและนั่งพักต่ออย่างสงบ',
+                action: () => {},
+              },
+            ]
+          : undefined;
+        openResultReading(
+          'ผู้ดูแลโบสถ์โอเดียน (Oedon Chapel Dweller)',
+          canTriggerOedonEnding
+            ? 'ร่างผอมสูงเอ่ยด้วยน้ำเสียงอบอุ่น ทว่าทันใดนั้นเสียงกระซิบอันไร้รูปกลับดังก้องสะท้อนอยู่ในกระแสเลือดของคุณ — Formless Oedon กำลังเรียกหาภาชนะเพื่อกำเนิดทายาทที่ไร้ที่ติที่สุดแห่งยาร์นัม!\n\n"อ๊ะ... โบสถ์โอเดียนปลอดภัยนะ โถกำยานนี่จะกันอสูรไม่ให้เข้ามาใกล้... แต่... เจ้าได้ยินเสียงทารกร้องในความว่างเปล่าด้วยใช่ไหม?"'
+            : 'ร่างผอมสูงที่ห่อหุ้มด้วยผ้าคลุมขาดวิ่นเอ่ยด้วยน้ำเสียงสั่นเครือทว่าอบอุ่นที่สุดในเมืองยาร์นัม กลิ่นกำยานโบราณช่วยขับไล่ความหวาดระแวงชั่วคราว\n\n"อ๊ะ... โบสถ์โอเดียนปลอดภัยนะ โถกำยานนี่จะกันอสูรไม่ให้เข้ามาใกล้ หากเจ้ามีใครที่อยากช่วยก็พามาที่นี่ได้เสมอ... เรา... เราแค่อยากเป็นเพื่อนกับพวกเจ้านะ"',
+          oedonChoices,
+          '🕯️ โบสถ์โอเดียน (Oedon Chapel)',
+          computeStatBadges(delta)
+        );
+      } else if (actionId === 'oedon_arianna_blood' || actionId === 'oedon_adella_blood') {
+        const isArianna = actionId === 'oedon_arianna_blood';
+        const hadArianna = Boolean(statsRef.current.storyFlags?.arianna_blood_taken);
+        const itemKey = isArianna ? 'ariannaBlood' : 'adellaBlood';
+        const itemName = isArianna
+          ? 'ขวดเลือดพิเศษของ Arianna'
+          : 'ขวดเลือดของ Adella';
+        const jealousyDelta: Partial<GameStats> = {
+          obsession: isArianna ? 10 : 8,
+          crowObsession: isArianna ? 10 : 8,
+          guardedness: 6,
+          crowGuardedness: 5,
+          insight: isArianna ? 5 : 3,
+          sanity: isArianna ? -4 : -3,
+        };
+        setStats((prev) => ({
+          ...prev,
+          storyFlags: {
+            ...(prev.storyFlags || {}),
+            ...(isArianna ? { arianna_blood_taken: true } : { adella_blood_taken: true }),
+          },
+          inventory: {
+            ...prev.inventory,
+            [itemKey]: (prev.inventory[itemKey] || 0) + 1,
+          },
+        }));
+        recordBetrayalTrace(
+          isArianna ? 'arianna' : 'adella',
+          isArianna ? 'Arianna' : 'Adella',
+          'blood',
+          itemName
+        );
+        ch(jealousyDelta);
+        triggerFeedbackFX('obsession');
+        audioManager.playHeartbeat();
+        showToast(`ได้รับ ${itemName} x1! (⚠️ ปลุกความหึงหวงรุนแรง!)`, '🩸', itemKey);
+
+        const adellaLore =
+          !isArianna && hadArianna
+            ? '\n\n(มุมมืดของโบสถ์ แม่ชี Adella จ้องมองขวดเลือดของ Arianna ที่ซ่อนอยู่ใต้เสื้อคลุมคุณด้วยรอยยิ้มแข็งทื่อและแววตาริษยาอันน่าขนลุก...)'
+            : '';
+        const narratorText = isArianna
+          ? `Arianna ยิ้มบางๆ ด้วยความอ่อนโยนก่อนรินโลหิตหอมกรุ่นลงในขวดแก้วให้คุณ "นี่คือทั้งหมดที่ข้าพอจะตอบแทนเจ้าได้... แต่มันแปลกนะ ยิ่งคืนนี้ยาวนานขึ้น ข้าก็ยิ่งรู้สึกเหมือนมีเสียงทารกร้องไห้อยู่ในท้อง..."\n\n⚠️ กลิ่นเลือดหอมผิดสามัญของ Arianna ซึมติดปลายเสื้อคลุมของคุณอย่างรวดเร็ว! ทั้ง Male Hunter และ Bloody Crow จะได้กลิ่นนี้ทันทีที่พบคุณ และความหึงหวงของทั้งคู่จะพุ่งสูงขึ้นอย่างรุนแรง!`
+          : `แม่ชี Adella กุมมือคุณเบาๆ และมอบขวดเลือดศักดิ์สิทธิ์ของโบสถ์แห่งการรักษาให้ "เพื่อความเมตตาแห่งศาสนจักร... ขอให้เลือดของข้าช่วยคุ้มครองเจ้านะ ทว่า... เจ้าไม่ได้ไปรับเลือดจากหญิงคนอื่นมาด้วยใช่ไหม?"${adellaLore}\n\n⚠️ กลิ่นเลือดของแม่ชี Adella ติดตัวคุณกลับไป! Male Hunter และ Bloody Crow ต่างไม่พอใจอย่างยิ่งที่คุณแอบรับเลือดจากผู้อื่น!`;
+        openResultReading(
+          'ผู้บรรยาย',
+          narratorText,
+          undefined,
+          `🩸 โบสถ์โอเดียน · รับ${itemName}`,
+          computeStatBadges({ ...jealousyDelta, ...escortBonus })
+        );
+      }
+    }
+
+    else if (locationId === 'iosefkas_clinic') {
+      setCurrentLocation('iosefkas_clinic');
+      const isImposter =
+        statsRef.current.day >= 11 ||
+        statsRef.current.isBloodMoon ||
+        statsRef.current.churchSuspicion >= 45;
+      if (actionId === 'clinic_meet_iosefka') {
+        if (!isImposter) {
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              bloodVial: (prev.inventory.bloodVial || 0) + 1,
+            },
+          }));
+          const delta = { sanity: 10, hp: 10, churchSuspicion: -6, ...escortBonus };
+          ch({ sanity: 10, hp: 10, churchSuspicion: -6 });
+          showToast('Iosefka ตัวจริงมอบขวดเลือดศักดิ์สิทธิ์ x1', '💚', 'bloodVial');
+          openResultReading(
+            'Iosefka (ตัวจริง)',
+            'น้ำเสียงสุภาพและอ่อนโยนดังขึ้นหลังบานประตูไม้ กลิ่นแอลกอฮอล์สะอาดและแสงตะเกียงสีอุ่นทำให้คลินิกแห่งนี้ต่างจากขุมนรกภายนอก\n\n"เจ้าเป็นหมอจากห้องขังใต้ดินใช่ไหม? ข้าได้ยินเรื่องคืนนี้แล้ว... รีบรับขวดเลือดนี้ไปเถิด หากมีผู้รอดชีวิตหลงมาก็ส่งมาทางนี้ได้นะ ข้าจะดูแลพวกเขาเอง"',
+            undefined,
+            "🏥 คลินิกของไอโอเซฟกา (ตัวจริง)",
+            computeStatBadges(delta)
+          );
+        } else {
+          const cur = statsRef.current;
+          const trappedBefore = Boolean(cur.storyFlags?.iosefka_trapped_once);
+          const allBondsLow =
+            cur.intimacy < 30 &&
+            cur.crowAffinity < 30 &&
+            (cur.eileenTrust ?? 0) < 30 &&
+            (cur.alfredTrust ?? 0) < 30 &&
+            (cur.valtrTrust ?? 0) < 30;
+          if (trappedBefore && allBondsLow) {
+            triggerFeedbackFX('obsession');
+            audioManager.playEldritchFleshWhisper(0.9);
+            openResultReading(
+              'Iosefka (ตัวปลอม · The Choir)',
+              'ประตูลูกกรงเหล็กด้านหลังปิดล็อกดังสนั่น! ไม่มีใครในยาร์นัม—ทั้งนักล่า, อีกาโลหิต, ไอลีน, อัลเฟรด หรือวาลเทอร์—จะตามมาช่วยคุณอีกแล้ว เข็มฉีดยาเย็นเฉียบแทงลงกลางลำคอคุณท่ามกลางแสงสีฟ้ามืด...\n\n"ครั้งที่สองแล้วสินะ... ไม่มีใครจำชื่อเจ้าได้หรอก มาเป็นตัวอย่างทดลองที่งดงามที่สุดให้ข้าเถิด"',
+              [
+                {
+                  text: 'สติเลือนหายในห้องมืด... (ปลดล็อกฉากจบที่ 27: ตัวอย่างทดลองไร้ชื่อในห้องมืด)',
+                  action: () => triggerEnding(27),
+                },
+              ],
+              '⚠️ กับดักครั้งที่ 2 ของ The Choir!'
+            );
+            return;
+          }
+          setStats((prev) => ({
+            ...prev,
+            storyFlags: { ...(prev.storyFlags || {}), iosefka_trapped_once: true },
+          }));
+          const delta = { insight: 6, sanity: -8, churchSuspicion: 8, ...escortBonus };
+          ch({ insight: 6, sanity: -8, churchSuspicion: 8 });
+          triggerFeedbackFX('obsession');
+          audioManager.playHeartbeat();
+          openResultReading(
+            'Iosefka (ตัวปลอม · The Choir)',
+            'หญิงในชุดกาวน์สีขาวหันกลับมาจากเตียงผ่าตัดที่เต็มไปด้วยคราบเลือดสีแดงคล้ำ แววตาของนางเย็นเฉียบไร้มนุษยธรรม — นี่ไม่ใช่ Iosefka คนเดิมอีกต่อไปแล้ว!\n\n"น่าสนใจ... สายเลือดต้านความคลั่งที่ศาสนจักรตามหากำลังเดินเข้ามาหาข้าด้วยตัวเองเชียวหรือ? ส่งผู้รอดชีวิตมาที่นี่อีกสิ ข้าจะได้ ‘ยกระดับ’ พวกมันให้เป็นดวงดาวสีฟ้า... และหากเจ้ากลับมาอีกโดยไม่มีใครคอยปกป้อง เตียงถัดไปก็เป็นของเจ้า"',
+            undefined,
+            "⚠️ คลินิกของไอโอเซฟกา (ตัวปลอมจาก The Choir!)",
+            computeStatBadges(delta)
+          );
+        }
+      } else if (actionId === 'clinic_search_supplies') {
+        setStats((prev) => ({
+          ...prev,
+          inventory: {
+            ...prev.inventory,
+            lumenBandage: (prev.inventory.lumenBandage || 0) + 1,
+            herb: (prev.inventory.herb || 0) + 1,
+          },
+        }));
+        showToast('ได้รับ: ผ้าพันแผลลูเมน x1 & สมุนไพรห้ามเลือด x1', '🧪', 'lumenBandage');
+        openResultReading(
+          'ผู้บรรยาย',
+          'คุณตรวจดูตู้กระจกและโต๊ะเครื่องมือแพทย์ในคลินิก หยิบผ้าพันแผลลูเมนและสมุนไพรห้ามเลือดกลับมาได้ ทว่าบนสมุดบันทึกคนไข้กลับมีรอยขีดฆ่าชื่อเดิมทับด้วยอักขระของกลุ่ม The Choir...',
+          undefined,
+          "🏥 คลินิกของไอโอเซฟกา · ค้นหาเวชภัณฑ์",
+          computeStatBadges(escortBonus)
+        );
+      } else if (actionId === 'clinic_peek_backroom') {
+        const delta = { insight: 6, sanity: -8, ...escortBonus };
+        ch({ insight: 6, sanity: -8 });
+        triggerFeedbackFX('obsession');
+        audioManager.playEldritchFleshWhisper(0.55);
+        setStats((prev) => ({
+          ...prev,
+          storyFlags: { ...(prev.storyFlags || {}), choir_emissary_seen: true },
+        }));
+        openResultReading(
+          'ผู้บรรยาย',
+          'ทันทีที่แง้มประตูห้องทดลองด้านหลัง กลิ่นเคมีเย็นเยียบและเสียงครางแหลมต่ำก็ทะลักออกมา! กลางห้องผ่าตัดมีร่างสีฟ้าซีดศีรษะกลมโตไร้ดวงตากำลังคุกเข่าชูมือขึ้นสู่หน้าต่าง... สิ่งมีชีวิตเหล่านี้เคยเป็นคนไข้ที่ Iosefka ตัวปลอมหลอกมารักษา!',
+          undefined,
+          '👁️ ความลับของ The Choir · Celestial Emissary',
+          computeStatBadges(delta)
+        );
+      }
+    }
+
+    else if (locationId === 'astral_clocktower') {
+      setCurrentLocation('astral_clocktower');
+      if (actionId === 'clocktower_saint_adeline') {
+        const hasFluid = (statsRef.current.inventory.brainFluid || 0) > 0;
+        const alreadyGiven = Boolean(statsRef.current.storyFlags?.adeline_quest_done);
+        if (hasFluid && !alreadyGiven) {
+          setStats((prev) => ({
+            ...prev,
+            storyFlags: { ...(prev.storyFlags || {}), adeline_quest_done: true },
+            inventory: {
+              ...prev.inventory,
+              brainFluid: Math.max(0, (prev.inventory.brainFluid || 0) - 1),
+              umbilicalCord: (prev.inventory.umbilicalCord || 0) + 1,
+            },
+          }));
+          const delta = { insight: 12, sanity: -6, ...escortBonus };
+          ch({ insight: 12, sanity: -6 });
+          showToast('จบเควสต์ Saint Adeline! ได้รับสะดือทารกศักดิ์สิทธิ์ x1!', '✨', 'umbilicalCord');
+          openResultReading(
+            'Saint Adeline',
+            'Saint Adeline สั่นเทิ้มเมื่อได้รับขวด Brain Fluid จากมือคุณ นางหัวเราะแผ่วเบาพลางเงยหน้าฟังเสียงหยดน้ำที่ไม่มีอยู่จริง\n\n"อา... ได้ยินแล้ว เสียงกระฉอกในกะโหลก... นี่คือความลับที่ซ่อนอยู่ใต้หน้าปัดนาฬิกา รับสิ่งนี้ไว้เถิด หมอน้อย... มันคือเศษเสี้ยวแห่งการตื่นรู้ของดวงดาว"',
+            undefined,
+            '🕰️ หอนาฬิกาดารา · สำเร็จเควสต์ Saint Adeline',
+            computeStatBadges(delta)
+          );
+        } else if (alreadyGiven) {
+          const delta = { insight: 3, sanity: 4, ...escortBonus };
+          ch({ insight: 3, sanity: 4 });
+          openResultReading(
+            'Saint Adeline',
+            'Saint Adeline นั่งฮัมเพลงหยดน้ำเบาๆ อยู่ข้างเก้าอี้ไม้ "เสียงฝนของดวงดาวยังดังอยู่เสมอ... ขอบใจนะที่ยังแวะมาหาข้า"',
+            undefined,
+            '🕰️ หอนาฬิกาดารา · Saint Adeline',
+            computeStatBadges(delta)
+          );
+        } else {
+          openResultReading(
+            'Saint Adeline',
+            '"...เจ้าได้ยินเสียงหยดน้ำไหม? หัวของข้าว่างเปล่าเหลือเกิน... ช่วยตามหา Brain Fluid จากหอวิจัยชั้นบนมาให้ข้าทีเถิด..." (ลองเลือกข้อ 3 เพื่อตามหา Brain Fluid)',
+            undefined,
+            '🕰️ หอนาฬิกาดารา · เควสต์ Saint Adeline',
+            computeStatBadges(escortBonus)
+          );
+        }
+      } else if (actionId === 'clocktower_lady_maria') {
+        const delta = { crowCurse: -12, sanity: 10, insight: 4, ...escortBonus };
+        ch({ crowCurse: -12, sanity: 10, insight: 4 });
+        setStats((prev) => ({
+          ...prev,
+          storyFlags: { ...(prev.storyFlags || {}), met_lady_maria: true },
+        }));
+        showToast('Lady Maria ชะล้างคำสาปเคนเฮิร์สต์ (-12) & ฟื้นสติ (+10)', '🌙');
+        openResultReading(
+          'Lady Maria of the Astral Clocktower',
+          'เบื้องหน้าหน้าปัดนาฬิกากระจกมหึมา สตรีผมบลอนด์ซีดในชุดคลุมขุนนางเคนเฮิร์สต์ลืมตาขึ้นช้าๆ แสงจันทร์สาดผ่านปลายดาบคู่ข้างเก้าอี้ของนาง\n\n"เจ้าพกกลิ่นอายของอีกาเคนเฮิร์สต์ติดตัวมาด้วยสินะ... ฟังข้าให้ดี หมอน้อย สายเลือดของตระกูลเรางดงามทว่ากลืนกินวิญญาณผู้ถือครอง อย่าปล่อยให้คำสาปของเขาลากเจ้าจมลงไปใต้หอนาฬิกานี้... จงปล่อยศพไว้ตามลำพัง และจงรักษาสติของเจ้าให้ดี"',
+          [
+            {
+              text: '🗡️ สละโลหิตทุกหยดให้คมดาบของ Maria ชะล้างคำสาปแทนนักล่าทุกคน (ฉากจบที่ 28)',
+              action: () => triggerEnding(28),
+            },
+            {
+              text: 'น้อมรับคำเตือนและเดินทางกลับ',
+              action: () => {},
+            },
+          ],
+          '🕰️ หอนาฬิกาดารา · คำเตือนของ Lady Maria',
+          computeStatBadges(delta)
+        );
+      } else if (actionId === 'clocktower_search_fluid') {
+        setStats((prev) => ({
+          ...prev,
+          inventory: {
+            ...prev.inventory,
+            brainFluid: (prev.inventory.brainFluid || 0) + 1,
+            bloodSedative: (prev.inventory.bloodSedative || 0) + 1,
+          },
+        }));
+        showToast('ได้รับ: Brain Fluid x1 & ยาระงับประสาท x1', '💧', 'brainFluid');
+        openResultReading(
+          'ผู้บรรยาย',
+          'คุณค้นตู้ไม้ข้างบันไดวนของหอนาฬิกาดาราจนพบขวดแก้วบรรจุ "ของเหลวสมองดารา (Brain Fluid)" ที่เรืองแสงสีฟ้าจางๆ พร้อมยาระงับประสาท สามารถนำไปมอบให้ Saint Adeline ได้ทันที!',
+          undefined,
+          '🕰️ หอวิจัยและหอนาฬิกาดารา · ค้นพบ Brain Fluid',
+          computeStatBadges(escortBonus)
+        );
+      }
+    }
+
+    else if (locationId === 'altar_of_despair') {
+      if (actionId === 'altar_amelia_cathedral') {
+        setCurrentLocation('cathedral_hall');
+        const ameliaTransformed = statsRef.current.churchSuspicion >= 60;
+        const delta = ameliaTransformed
+          ? { insight: 10, sanity: -14, churchSuspicion: 5, ...escortBonus }
+          : { insight: 4, sanity: -4, ...escortBonus };
+        ch(ameliaTransformed ? { insight: 10, sanity: -14, churchSuspicion: 5 } : { insight: 4, sanity: -4 });
+        if (ameliaTransformed) {
+          triggerFeedbackFX('obsession');
+          triggerImpactFX('blood_flash', true);
+          audioManager.playEldritchFleshWhisper(0.8);
+          showToast('⚠️ Vicar Amelia กลายร่างเป็นอสูรสีขาวกลางมหาวิหาร!', '🐺');
+        }
+        openResultReading(
+          ameliaTransformed ? 'Vicar Amelia (Beast Form)' : 'ผู้บรรยาย',
+          ameliaTransformed
+            ? 'เสียงสวดภาวนาของ Vicar Amelia แตกพร่ากลายเป็นเสียงคำรามก้องสะเทือนเพดานมหาวิหาร! ร่างของนางขยายใหญ่ฉีกเสื้อคลุมนักบวชจนขาดวิ่น ขนสีขาวหิมะเปื้อนเลือดงอกคลุมทั่วกาย กรงเล็บมหึมากำจี้สร้อยทองไว้แน่น\n\n"จงระวังโลหิตเก่าแก่... ภาวนาแก่ศาสนจักร... เหตุใดพวกเจ้าจึงทรยศ...!"'
+            : 'Vicar Amelia ยังคงคุกเข่าสวดภาวนาเงียบงันหน้าแท่นบูชาใหญ่แห่งยาร์นัม แสงเทียนไหววูบตามแรงลมเย็น — ทว่ามือของนางที่กำจี้สร้อยทองเริ่มสั่นเทาอย่างน่าหวาดหวั่น (เมื่อความระแวงศาสนจักร ≥ 60 นางจะกลายร่างกลางมหาวิหาร!)',
+          undefined,
+          ameliaTransformed
+            ? '⚠️ มหาวิหารใหญ่ · Vicar Amelia กลายร่าง!'
+            : '⛪ มหาวิหารใหญ่ · สอดแนม Vicar Amelia',
+          computeStatBadges(delta)
+        );
+        return;
+      }
+
+      setCurrentLocation('altar_of_despair');
+      if (actionId === 'altar_meet_ebrietas') {
+        const maxAware = Math.max(
+          statsRef.current.hunterAwareness ?? 0,
+          statsRef.current.crowAwareness ?? 0
+        );
+        const delta = {
+          insight: 8,
+          sanity: -12,
+          hunterAwareness: 4,
+          crowAwareness: 4,
+          ...escortBonus,
+        };
+        ch({ insight: 8, sanity: -12, hunterAwareness: 4, crowAwareness: 4 });
+        setStats((prev) => ({
+          ...prev,
+          storyFlags: { ...(prev.storyFlags || {}), met_ebrietas_altar: true },
+        }));
+        triggerFeedbackFX('obsession');
+        audioManager.playEldritchFleshWhisper(0.75);
+        showToast('สื่อสารกับ Ebrietas, Daughter of the Cosmos (+8 Insight)', '🌌');
+        const ebrietasVoice =
+          maxAware >= 60
+            ? '"...เจ้าที่นั่งมองอยู่หลังกระจกสว่างนั้น... ข้าถูกศาสนจักรทอดทิ้งไว้ในหลุมมืดนี้เพียงลำพัง ขอบใจที่กดปุ่มพาตัวเองลงมาสบตากับข้านะ... อย่าเพิ่งปิดโลกใบนี้เลย อยู่กับความเงียบของดวงดาวต่ออีกสักนิดเถอะ..."'
+            : '"...หิมะสีเงินของดวงดาวร่วงหล่นบนปีกที่บอบช้ำ... เลือดของข้าหล่อเลี้ยงยาร์นัมทั้งเมือง แต่กลับไม่มีใครจดจำความเหงาของธิดาแห่งจักรวาลเลย..."';
+        const canMergeEbrietas =
+          statsRef.current.sanity <= 30 || (statsRef.current.insight ?? 0) >= 65;
+        openResultReading(
+          'Ebrietas, Daughter of the Cosmos',
+          `ลำแสงสีฟ้าเงินสาดลงมาจากปล่องเพดานถ้ำ กระทบผืนน้ำนิ่งรอบร่างมหึมาของสิ่งมีชีวิตที่มีปีกดุจผีเสื้อกระดูกและหนวดดารา Ebrietas ค่อยๆ หันใบหน้าที่คล้ายดอกไม้แยกกลีบมามองคุณอย่างสงบ\n\n${ebrietasVoice}`,
+          canMergeEbrietas
+            ? [
+                {
+                  text: '🌌 ก้าวเข้าโอบกอดและหลอมรวมกายเนื้อเข้ากับ Ebrietas (ฉากจบที่ 24: เอกภาพแห่งความโศกเศร้า)',
+                  action: () => triggerEnding(24),
+                },
+                {
+                  text: 'ถอยห่างอย่างระมัดระวัง',
+                  action: () => {},
+                },
+              ]
+            : undefined,
+          '🌌 แท่นบูชาแห่งความสิ้นหวัง · Ebrietas',
+          computeStatBadges(delta)
+        );
+      } else if (actionId === 'altar_offer_curse') {
+        const delta = {
+          toxic: -15,
+          crowCurse: -15,
+          sanity: 6,
+          insight: 4,
+          ...escortBonus,
+        };
+        ch({ toxic: -15, crowCurse: -15, sanity: 6, insight: 4 });
+        showToast('ดวงดาวชะล้างคำสาปโลหิตอสูร & คำสาปเคนเฮิร์สต์!', '✨');
+        openResultReading(
+          'ผู้บรรยาย',
+          'คุณจุ่มปลายนิ้วลงในวงน้ำอันเย็นเฉียบหน้าแท่นบูชาของ Ebrietas ละอองแสงสีฟ้าหมุนวนชะล้างคราบเลือดต้องสาปและพิษอสูรออกจากร่างกายจนเบาสบายขึ้นอย่างประหลาด...',
+          undefined,
+          '🌌 แท่นบูชาแห่งความสิ้นหวัง · ชะล้างคำสาป',
+          computeStatBadges(delta)
+        );
+      }
+    }
+  };
+
+  // --- QUEEN ANNALISE & ALFRED GOLD ARDEO THRONE CLIMAX HANDLERS ---
+  const triggerAlfredThroneClimax = () => {
+    setActiveCompanion('annalise');
+    setCurrentLocation('cainhurst_throne');
+    setIsEscortedOutside(true);
+    setAnnalisePoseOverride('wounded');
+    setAnnaliseEmotionOverride('wounded');
+    triggerImpactFX('crimson', true, 'chikage', 'logariusWheel');
+    triggerFeedbackFX('obsession');
+    audioManager.playBell();
+
+    const finishClimaxVictory = (prefix = '', extraBadges: StatDeltaBadge[] = []) => {
+      setStoryFlag('alfred_throne_climax_resolved');
+      setStoryFlag('met_queen_annalise');
+      setActiveCompanion('crow_vs_alfred');
+      setCrowPoseOverride('dash');
+      setAlfredPoseOverride('ardeo_blood');
+      setAnnalisePoseOverride('wounded');
+      setStats((prev) => ({
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          bloodDregs: (prev.inventory.bloodDregs || 0) + 2,
+        },
+      }));
+      const victoryDelta = {
+        crowAffinity: 10,
+        crowIntimacy: 8,
+        crowObsession: 10,
+        crowGuardedness: -6,
+        alfredTrust: -100,
+        alfredGoldArdeoActive: true,
+        sanity: 5,
+      };
+      ch(victoryDelta);
+      triggerImpactFX('clash', true, 'chikage', 'logariusWheel');
+      showToast('ขับไล่ Gold Ardeo สำเร็จ! ได้รับ Blood Dregs x2', '🩸', 'bloodDregs');
+      openResultReading(
+        'อีกาโลหิตแห่งเคนเฮิร์สต์',
+        `${prefix}คมดาบ Chikage อาบโลหิตของอีกาโลหิตฟาดสะท้อนกงล้อ Logarius’ Wheel จนอัลเฟรดกระเด็นถอยร่นออกไปทางโถงทางเดินยาวทั้งที่ยังหัวเราะคลั่งใต้หมวก Gold Ardeo!\n\nบนบัลลังก์คู่ฝั่งขวา ราชินีแอนนาลีสทรงประคองบาดแผลชุ่มเลือดไว้ด้วยพระหัตถ์ที่ถูกโซ่พันธนาการ ก่อนหัวเราะเยือกเย็น... ขณะอีกาโลหิตหันกลับมาสวมกอดดึงคุณเข้าแนบอกแน่นจนแทบหายใจไม่ออก\n\n"ข้าบอกแล้วไม่ใช่รึ... ว่าอย่าให้สุนัขคลั่งศาสนจักรหน้าไหนมาแตะต้องเจ้า! ตั้งแต่วินาทีนี้ไป ชีวิตและโลหิตของเจ้าเป็นของปราสาทเคนเฮิร์สต์และของข้าเพียงผู้เดียว!"`,
+        undefined,
+        '⚔️🔥 จุดไคลแมกซ์ห้องบัลลังก์: Chikage ปะทะ Logarius’ Wheel!',
+        [...computeStatBadges(victoryDelta), ...extraBadges],
+        true
+      );
+    };
+
+    const launchClimaxQTE = () => {
+      setActiveCompanion('crow_vs_alfred');
+      setCrowPoseOverride('chikage');
+      setAlfredPoseOverride('ardeo_blood');
+      triggerImpactFX('clash', true, 'chikage', 'logariusWheel');
+      setActiveQTE({
+        challenge: createSurvivalQTE(
+          'cainhurst_throne',
+          statsRef.current.isBloodMoon,
+          statsRef.current,
+          'alfred_throne_climax'
+        ),
+        onSuccess: (p = '', eb = []) => finishClimaxVictory(p, eb),
+        onFail: () => {
+          setStoryFlag('alfred_throne_climax_resolved');
+          setStoryFlag('met_queen_annalise');
+          setActiveCompanion('crow_vs_alfred');
+          setCrowPoseOverride('dash');
+          setAlfredPoseOverride('ardeo_blood');
+          triggerImpactFX('blood_flash', true, 'chikage', 'logariusWheel');
+          const failDelta = {
+            hp: -26,
+            sanity: -10,
+            crowObsession: 8,
+            crowAffinity: 5,
+            alfredTrust: -100,
+            alfredGoldArdeoActive: true,
+          };
+          ch(failDelta);
+          openResultReading(
+            'อีกาโลหิตแห่งเคนเฮิร์สต์',
+            'แรงกระแทกจาก Logarius’ Wheel เฉือนคุณกระเด็นชนขั้นบันไดพรมแดงจนบาดเจ็บหนัก ทว่าในวินาทีสุดท้าย อีกาโลหิตก็พุ่งตัวเข้าฟัน Chikage สกัดกงล้อยักษ์และขับไล่อัลเฟรดออกจากห้องบัลลังก์ได้สำเร็จ!\n\n"หมอบลงอยู่ข้างหลังข้า! แม้เจ้าจะประมาทจนเลือดตกยางออก... ข้าก็ไม่มีวันยอมให้คมกงล้อของมันพรากเจ้าไปต่อหน้าต่อตาข้า!"',
+            undefined,
+            '⚠️ จุดไคลแมกซ์ห้องบัลลังก์: รอดชีวิตอย่างสะบักสะบอม (HP -26)',
+            computeStatBadges(failDelta),
+            true
+          );
+        },
+      });
+    };
+
+    openResultReading(
+      'อัลเฟรด (Gold Ardeo) & ราชินี Annalise',
+      'ตูม!! บานประตูไม้โอ๊คขนาดมหึมาของห้องบัลลังก์คู่พังทลายลงด้วยแรงเหวี่ยงของกงล้อยักษ์ Logarius’ Wheel! อัลเฟรดในชุดคลุมเปรอะเลือดและหมวกกรวยทองคำ Gold Ardeo บุกทะลวงเข้ามาด้วยเสียงหัวเราะคลุ้มคลั่ง ฟาดกงล้อใส่บัลลังก์ทองคำฝั่งขวาจนร่างอมตะของราชินีแอนนาลีสอาบไปด้วยโลหิตสีชาด!\n\n"ฮ่าๆๆๆ! ในที่สุด! ข้าก็บดขยี้สายเลือดปีศาจเคนเฮิร์สต์จนแหลกเหลวต่อหน้าอาจารย์โลการิอุสแล้ว!!"\n\nทันใดนั้นเอง อีกาโลหิตก็กระโจนลงมาจากเงาเสาหิน ชักดาบ Chikage สีเลือดออกมายืนขวางหน้าคุณและบัลลังก์คู่!',
+      [
+        {
+          text: '⚔️ ใช้ไหวพริบแพทย์เปิดจังหวะให้อีกาโลหิตฟัน Chikage สวน! (เข้าสู่ QTE ปะทะเดือด)',
+          action: launchClimaxQTE,
+        },
+        {
+          text: '🩸 พุ่งเข้าประคองราชินีผู้บาดเจ็บเพื่อดึงเวลาให้อีกาโลหิตโจมตีปิดฉาก (HP -15, +ความผูกพันอีกา)',
+          action: () => {
+            const braceDelta = { hp: -15, crowIntimacy: 5, crowAffinity: 4 };
+            ch(braceDelta);
+            finishClimaxVictory(
+              'คุณรีบพยุงพระวรกายอาบเลือดของราชินีแอนนาลีสหลบวิถีหมุนของกงล้อ แม้สะเก็ดหินและแรงลมจะฟาดใส่จนบาดเจ็บ แต่จังหวะนั้นเองทำให้อีกาโลหิตพุ่งเข้าประชิดได้ทัน!\n\n',
+              computeStatBadges(braceDelta)
+            );
+          },
+        },
+      ],
+      '🔥 พายุคลั่ง Gold Ardeo บุกทำลายห้องบัลลังก์คู่!',
+      undefined,
+      true
+    );
+  };
+
+  const triggerAnnaliseAudience = () => {
+    const scene = rollAnnaliseThroneAudience(statsRef.current);
+    setActiveCompanion('annalise');
+    setCurrentLocation('cainhurst_throne');
+    setIsEscortedOutside(true);
+    setAnnalisePoseOverride(scene.pose);
+    setAnnaliseEmotionOverride(undefined);
+    audioManager.playHeartbeat();
+
+    openResultReading(
+      scene.speaker,
+      `${scene.narrative}\n\n${scene.quote}`,
+      [
+        ...scene.choices.map((choice) => ({
+          text: choice.text,
+          action: () => {
+            setAnnalisePoseOverride(choice.nextPose);
+            if (choice.nextPose === 'wounded') {
+              setAnnaliseEmotionOverride('wounded');
+            } else if (choice.nextPose === 'chalice') {
+              setAnnaliseEmotionOverride('amused');
+            } else {
+              setAnnaliseEmotionOverride('solemn');
+            }
+
+            if (choice.consumeItem) {
+              const c = choice.consumeItem;
+              setStats((prev) => ({
+                ...prev,
+                lastBetrayalTrace: {
+                  target: 'annalise',
+                  targetLabel: 'ราชินีแอนนาลีส',
+                  actionType: c.key === 'bloodDregs' || c.key === 'royalBloodElixir' ? 'blood' : 'gift',
+                  itemName: c.label,
+                  day: prev.day,
+                  seenByHunter: false,
+                  seenByCrow: false,
+                },
+                inventory: {
+                  ...prev.inventory,
+                  [c.key]: Math.max(0, (prev.inventory[c.key] || 0) - c.amount),
+                },
+              }));
+              showToast(`ถวายแด่ราชินี: ${c.label}`, '🩸', c.key);
+            }
+
+            if (choice.itemReward) {
+              const r = choice.itemReward;
+              setStats((prev) => ({
+                ...prev,
+                inventory: {
+                  ...prev.inventory,
+                  [r.key]: (prev.inventory[r.key] || 0) + r.amount,
+                },
+              }));
+              showToast(`ได้รับพระราชทาน: ${r.label}`, '👑', r.key);
+            }
+
+            if (choice.flagsToSet && choice.flagsToSet.length > 0) {
+              choice.flagsToSet.forEach((flag) => setStoryFlag(flag));
+            }
+
+            ch(choice.statChanges);
+            const badges = computeStatBadges(choice.statChanges);
+
+            const projectedFlags = { ...(statsRef.current.storyFlags || {}) };
+            choice.flagsToSet?.forEach((flag) => {
+              projectedFlags[flag] = true;
+            });
+            const projectedStats: GameStats = {
+              ...statsRef.current,
+              alfredGoldArdeoActive:
+                typeof choice.statChanges.alfredGoldArdeoActive === 'boolean'
+                  ? choice.statChanges.alfredGoldArdeoActive
+                  : statsRef.current.alfredGoldArdeoActive,
+              alfredFrenzy: Math.min(
+                100,
+                (statsRef.current.alfredFrenzy ?? 0) +
+                  (typeof choice.statChanges.alfredFrenzy === 'number'
+                    ? choice.statChanges.alfredFrenzy
+                    : 0)
+              ),
+              crowAffinity: Math.min(
+                100,
+                statsRef.current.crowAffinity +
+                  (typeof choice.statChanges.crowAffinity === 'number'
+                    ? choice.statChanges.crowAffinity
+                    : 0)
+              ),
+              storyFlags: projectedFlags,
+            };
+
+            const climaxNow = shouldTriggerAlfredThroneClimax(projectedStats);
+            if (climaxNow) {
+              audioManager.playBell();
+            }
+
+            openResultReading(
+              choice.outcomeSpeaker,
+              climaxNow
+                ? `${choice.outcomeText}\n\n⚠️ ทันใดนั้น เสียงกงล้อเหล็กขนาดมหึมาและเสียงหัวเราะคลุ้มคลั่งของเพชฌฆาต Gold Ardeo อัลเฟรดก็ดังสั่นสะเทือนทะลุประตูห้องโถงเข้ามา!`
+                : choice.outcomeText,
+              climaxNow
+                ? [
+                    {
+                      text: '🔥 ประตูห้องบัลลังก์ถูกฟาดพังทลาย! เผชิญหน้า Gold Ardeo อัลเฟรด!',
+                      action: triggerAlfredThroneClimax,
+                    },
+                  ]
+                : undefined,
+              choice.eventTag,
+              badges,
+              climaxNow
+            );
+          },
+        })),
+        ...(statsRef.current.crowAffinity >= 55 &&
+        Boolean(statsRef.current.storyFlags?.vileblood_covenant_joined)
+          ? [
+              {
+                text: '👑 ถวายโลหิตผ่านจอกโลหิตเพื่อกำเนิดทายาทเคนเฮิร์สต์ (ฉากจบที่ 23: ครรภ์โลหิตนิรันดร์)',
+                action: () => triggerEnding(23),
+              },
+            ]
+          : []),
+      ],
+      scene.eventTag
+    );
+  };
+
+  // --- BLOODY CROW DEDICATED MODE HANDLERS ---
+  const triggerThreeWayClash = () => {
+    const latest = statsRef.current;
+    if (
+      latest.jealousyClashResolved ||
+      latest.storyFlags?.jealousyClashResolved ||
+      (latest.crowClashesTriggered || 0) >= 1
+    ) {
+      return;
+    }
+    const clash = getThreeWayJealousyClash();
+    setActiveCompanion('clash');
+    triggerImpactFX('clash', true, 'sawCleaver', 'chikage');
+    triggerFeedbackFX('obsession');
+    setStats((prev) => ({
+      ...prev,
+      crowClashesTriggered: (prev.crowClashesTriggered || 0) + 1,
+      jealousyClashResolved: true,
+      storyFlags: {
+        ...(prev.storyFlags || {}),
+        jealousyClashResolved: true,
+      },
+    }));
+    openResultReading(
+      'นักล่าปริศนา & อีกาโลหิต',
+      `${clash.narrative}\n\n${clash.hunterLine}\n\n${clash.crowLine}`,
+      clash.choices.map((c) => ({
+        text: c.text,
+        action: () => {
+          ch(c.statChanges);
+          setStats((prev) => ({
+            ...prev,
+            jealousyClashResolved: true,
+            ...(c.triggerSecretDuel
+              ? {
+                  secretDuelWounded: true,
+                  secretDuelWoundedDay: prev.day,
+                }
+              : {}),
+            storyFlags: {
+              ...(prev.storyFlags || {}),
+              jealousyClashResolved: true,
+              ...(c.triggerSecretDuel
+                ? {
+                    secret_duel_hunter_seen: false,
+                    secret_duel_crow_seen: false,
+                  }
+                : {}),
+            },
+          }));
+          const badges = computeStatBadges(c.statChanges);
+          openResultReading(c.outcomeSpeaker, c.outcomeText, undefined, clash.tag, badges);
+        },
+      })),
+      clash.tag
+    );
+  };
+
+  // Follow-up scene when the doctor spots hidden weapon wounds after a secret duel (Choice 3 or 4)
+  const triggerSecretDuelFollowUpScene = (target: 'hunter' | 'crow') => {
+    const ev = getSecretDuelFollowUp(target);
+    const seenFlag = target === 'hunter' ? 'secret_duel_hunter_seen' : 'secret_duel_crow_seen';
+    const otherSeenFlag = target === 'hunter' ? 'secret_duel_crow_seen' : 'secret_duel_hunter_seen';
+
+    if (target === 'hunter' && ev.hunterPose) {
+      setActiveCompanion('hunter');
+      setCurrentPose(ev.hunterPose);
+    } else if (target === 'crow' && ev.crowPose) {
+      setActiveCompanion('crow');
+      setCrowPoseOverride(ev.crowPose);
+    }
+
+    audioManager.playHeartbeat();
+
+    setStats((prev) => {
+      const nextFlags = {
+        ...(prev.storyFlags || {}),
+        [seenFlag]: true,
+      };
+      const bothSeen = Boolean(nextFlags[otherSeenFlag]);
+      return {
+        ...prev,
+        secretDuelWounded: bothSeen ? false : prev.secretDuelWounded,
+        storyFlags: nextFlags,
+      };
+    });
+    showToast(`สายตาของหมอ: ${getStoryFlagLabel(seenFlag)}`, '🩸');
+
+    openResultReading(
+      ev.speaker,
+      `${ev.narrative}\n\n${ev.quote}`,
+      ev.choices.map((choice) => ({
+        text: choice.text,
+        action: () => {
+          if (choice.hunterPose) setCurrentPose(choice.hunterPose);
+          if (choice.crowPose) setCrowPoseOverride(choice.crowPose);
+          if (choice.setStoryFlag) setStoryFlag(choice.setStoryFlag);
+          ch(choice.statChanges);
+          const badges = computeStatBadges(choice.statChanges);
+          openResultReading(choice.outcomeSpeaker, choice.outcomeText, undefined, ev.tag, badges);
+        },
+      })),
+      ev.tag
+    );
+  };
+
+  // --- GIFT SYSTEM HANDLER (Secret letters now arrive organically as rest/sleep events) ---
+
+  const handleGiveGift = (itemKey: GiftItemKey) => {
+    const owned = stats.inventory[itemKey] || 0;
+    if (owned <= 0) return;
+
+    const recipient: 'hunter' | 'crow' = activeCompanion === 'crow' ? 'crow' : 'hunter';
+    const reaction = getGiftReaction(recipient, itemKey, stats);
+
+    setShowGiftModal(false);
+    setStats((prev) => ({
+      ...prev,
+      inventory: {
+        ...prev.inventory,
+        [itemKey]: Math.max(0, (prev.inventory[itemKey] || 0) - 1),
+      },
+    }));
+
+    if (recipient === 'hunter') {
+      setCalmPoseLock(true);
+      setCurrentPose('guard');
+    }
+    if (reaction.crowPose && recipient === 'crow') {
+      setCrowPoseOverride(reaction.crowPose);
+    }
+
+    ch(reaction.effect);
+    const giftedName = IT_DATA[itemKey].name;
+    recordCrossRunGift(recipient, giftedName);
+    recordBetrayalTrace(
+      recipient,
+      recipient === 'crow' ? 'อีกาเคนเฮิร์สต์' : 'นักล่าในห้องขัง',
+      'gift',
+      giftedName
+    );
+    triggerFeedbackFX(reaction.feedbackType);
+    showToast(`มอบของขวัญ: ${giftedName}`, '🎁', itemKey);
+
+    const memNow = loadCrossRunMemory();
+    const cycleNow = getCurrentCycle();
+    const cycleGift = getCycleActionDialogue('gift', recipient, cycleNow, memNow, giftedName);
+    const cycleReplies = getCyclePlayerReplies(recipient, cycleNow, memNow);
+    const badges = computeStatBadges(reaction.effect);
+
+    openResultReading(
+      reaction.speaker,
+      cycleGift
+        ? `${cycleGift.narrative || reaction.text}\n\n${cycleGift.quote}`
+        : `${reaction.text}\n\n${reaction.quote}`,
+      cycleReplies.length > 0
+        ? [
+            {
+              text: 'ยิ้มบางๆ และปล่อยให้เขารับของไปเงียบๆ',
+              action: () => closeResultReading(),
+            },
+            ...cycleReplies.map((rc) => ({
+              text: rc.text,
+              isHallucination: true,
+              action: () => handleCycleForesightSelection(rc),
+            })),
+          ]
+        : undefined,
+      recipient === 'crow'
+        ? `🎁 มอบของขวัญให้อีกาโลหิต${cycleNow >= 2 ? ` · รอบที่ ${cycleNow}` : ''}`
+        : `🎁 มอบของขวัญให้นักล่า${cycleNow >= 2 ? ` · รอบที่ ${cycleNow}` : ''}`,
+      badges
+    );
+  };
+
+
+  const finalizeCrowAction = (
+    reaction: ReturnType<typeof getCrowMatchPrideReaction>,
+    allowClash: boolean,
+    allowMetaChoice = false
+  ) => {
+    if (reaction.unlockCG) {
+      onUnlockCG(reaction.unlockCG);
+    }
+    setCrowPoseOverride(reaction.pose);
+
+    const crowCap = stats.day <= 7 ? 35 : stats.day <= 15 ? 70 : 100;
+    const rawPredictedAffinity = (stats.crowAffinity ?? 10) + (reaction.statChanges.crowAffinity || 0);
+    const predictedAffinity = Math.max(
+      0,
+      Math.min(
+        100,
+        (reaction.statChanges.crowAffinity || 0) > 0
+          ? Math.min(rawPredictedAffinity, crowCap)
+          : rawPredictedAffinity
+      )
+    );
+    const predictedCrowGuard = Math.max(
+      0,
+      Math.min(100, (stats.crowGuardedness ?? 85) + (reaction.statChanges.crowGuardedness || 0))
+    );
+    ch(reaction.statChanges);
+    const badges = computeStatBadges(reaction.statChanges);
+
+    const nextStatsSnapshot: GameStats = {
+      ...stats,
+      crowAffinity: predictedAffinity,
+      crowGuardedness: predictedCrowGuard,
+    };
+    const climax = checkClimaxThresholds(nextStatsSnapshot);
+    if (climax && climax.isCrowClimax) {
+      triggerClimaxPrompt(climax, nextStatsSnapshot);
+      return;
+    }
+
+    const alreadyClashed =
+      Boolean(stats.jealousyClashResolved) ||
+      Boolean(stats.storyFlags?.jealousyClashResolved) ||
+      (stats.crowClashesTriggered || 0) >= 1;
+    const shouldClash =
+      allowClash &&
+      !alreadyClashed &&
+      stats.intimacy > 50 &&
+      predictedAffinity >= 35;
+
+    if (shouldClash) {
+      openResultReading(
+        reaction.speaker,
+        `${reaction.narrative}\n\n${reaction.quote}`,
+        [
+          {
+            text: '⚠️ มีเสียงฝีเท้าหนักๆ พุ่งขึ้นมาตามบันไดหิน... (หันไปดู)',
+            action: () => triggerThreeWayClash(),
+          },
+        ],
+        reaction.eventTag,
+        badges
+      );
+      return;
+    }
+
+    // Cross-cycle betrayal jealousy check on Bloody Crow
+    if (allowClash && tryTriggerCrossCycleBetrayal('crow')) {
+      return;
+    }
+
+    // Dynamic Jealousy Check: Bloody Crow notices Male Hunter's bandage/scent
+    const crowJealousy = checkCrowJealousy(nextStatsSnapshot);
+    if (allowClash && crowJealousy && Math.random() < 0.6) {
+      triggerJealousyScene(crowJealousy, 'crow');
+      return;
+    }
+
+    // Inject optional Cosmic / 4th Wall, Cycle Foresight, or Cycle 2+ purple replies
+    const memCrow = loadCrossRunMemory();
+    const cycleCrow = getCurrentCycle();
+    const crowForesight = allowMetaChoice
+      ? getCycleForesightChoices('crow', nextStatsSnapshot, memCrow)
+      : [];
+    const crowReplies = allowMetaChoice ? getCyclePlayerReplies('crow', cycleCrow, memCrow) : [];
+    const crowMeta =
+      allowMetaChoice && isFourthWallConditionMet(nextStatsSnapshot)
+        ? getRandomMetaFourthWallChoices('crow', nextStatsSnapshot, 1)
+        : [];
+    if (crowForesight.length > 0 || crowReplies.length > 0 || crowMeta.length > 0) {
+      openResultReading(
+        reaction.speaker,
+        `${reaction.narrative}\n\n${reaction.quote}`,
+        [
+          {
+            text: 'สบตาเขาอย่างสงบและสนทนาต่อตามปกติ',
+            action: () => {
+              closeResultReading();
+            },
+          },
+          ...crowReplies.map((rc) => ({
+            text: rc.text,
+            isHallucination: true,
+            action: () => handleCycleForesightSelection(rc),
+          })),
+          ...crowForesight.map((fc) => ({
+            text: fc.text,
+            isHallucination: true,
+            action: () => handleCycleForesightSelection(fc),
+          })),
+          ...crowMeta.map((mc) => ({
+            text: mc.text,
+            action: () => handleMetaChoiceSelection('crow', mc),
+          })),
+        ],
+        reaction.eventTag,
+        badges
+      );
+      return;
+    }
+
+    openResultReading(
+      reaction.speaker,
+      `${reaction.narrative}\n\n${reaction.quote}`,
+      undefined,
+      reaction.eventTag,
+      badges
+    );
+  };
+
+  // Crow Action 1: โต้คารมอย่างทระนง
+  const handleCrowMatchPride = () => {
+    consumeAp(1);
+    if (isSecretDuelWoundedReady(statsRef.current, 'crow')) {
+      triggerSecretDuelFollowUpScene('crow');
+      return;
+    }
+    const reaction = getCrowMatchPrideReaction(stats);
+    finalizeCrowAction(reaction, true, true);
+  };
+
+  // Crow Action 2: ทำแผลจากคำสาปดาบชิคาเงะ
+  const handleCrowTendChikage = () => {
+    consumeAp(1);
+    if (isSecretDuelWoundedReady(statsRef.current, 'crow')) {
+      triggerSecretDuelFollowUpScene('crow');
+      return;
+    }
+    const reaction = getCrowTendChikageReaction(stats);
+    finalizeCrowAction(reaction, true);
+  };
+
+  // Crow Action 3: ถวายยาโลหิตปรุงพิเศษ
+  const handleCrowOfferElixir = () => {
+    if (isSecretDuelWoundedReady(statsRef.current, 'crow')) {
+      consumeAp(1);
+      triggerSecretDuelFollowUpScene('crow');
+      return;
+    }
+
+    const hasElixir = (stats.inventory.bloodElixir || 0) > 0;
+    const hasRoseOrHerb = stats.inventory.bloodRose > 0 || stats.inventory.herb > 0;
+
+    if (!hasElixir && !hasRoseOrHerb) {
+      openResultReading(
+        'ผู้บรรยาย',
+        'คุณไม่มียาโลหิตปรุงพิเศษ สมุนไพร หรือกุหลาบโลหิตเหลืออยู่เลย! ลองแอบไปกลั่นยาโลหิตปรุงพิเศษในหอวิจัย หรือเก็บสมุนไพร/ปลูกดอกไม้มาก่อน'
+      );
+      return;
+    }
+
+    consumeAp(1);
+    if (hasElixir) {
+      setStats((prev) => ({
+        ...prev,
+        inventory: { ...prev.inventory, bloodElixir: prev.inventory.bloodElixir - 1 },
+      }));
+    } else if (stats.inventory.bloodRose > 0) {
+      setStats((prev) => ({
+        ...prev,
+        inventory: { ...prev.inventory, bloodRose: prev.inventory.bloodRose - 1 },
+      }));
+    } else {
+      setStats((prev) => ({
+        ...prev,
+        inventory: { ...prev.inventory, herb: prev.inventory.herb - 1 },
+      }));
+    }
+
+    const reaction = getCrowOfferElixirReaction(stats, hasElixir);
+    finalizeCrowAction(reaction, true);
+  };
+
+  // Crow Action 4: ถามถึงปราสาทหิมะเคนเฮิร์สต์
+  const handleCrowAskCainhurst = () => {
+    if (isSecretDuelWoundedReady(statsRef.current, 'crow')) {
+      consumeAp(1);
+      triggerSecretDuelFollowUpScene('crow');
+      return;
+    }
+    consumeAp(2);
+    if ((stats.crowAffinity ?? 10) >= 65) {
+      setCurrentLocation('cainhurst_castle');
+    }
+    const reaction = getCrowAskCainhurstReaction(stats);
+    finalizeCrowAction(reaction, true, true);
+  };
+
+  // Helper to map sub-location background IDs back to their parent ExplorationSubMenuModal location card
+  const getParentExplorationId = (loc: LocationType): string | null => {
+    if (loc === 'cell') return null;
+    if (loc === 'woods_windmill_interior') return 'forbidden_woods';
+    if (loc === 'cathedral_lady_altar' || loc === 'cathedral_logarius_altar') return 'grand_cathedral';
+    if (loc === 'cainhurst_castle' || loc === 'cainhurst_entrance' || loc === 'cainhurst_hallway') {
+      return 'cainhurst_throne';
+    }
+    return loc;
+  };
+
+  const openExplorationHere = () => {
+    if (statsRef.current.ap <= 0) {
+      showToast('พละกำลัง (AP) หมดแล้ว ใช้ขนมปัง/ยาชูกำลัง หรือกลับสู่ห้องขังใต้ดิน', '⚠️');
+      setLowApWarningOpen(true);
+      return;
+    }
+    setExploreInitialLocation(getParentExplorationId(currentLocation));
+    setShowExploration(true);
+  };
+
+  const openExplorationPicker = () => {
+    if (statsRef.current.ap <= 0) {
+      showToast('พละกำลัง (AP) หมดแล้ว ใช้ขนมปัง/ยาชูกำลัง หรือกลับสู่ห้องขังใต้ดิน', '⚠️');
+      setLowApWarningOpen(true);
+      return;
+    }
+    setExploreInitialLocation(null);
+    setShowExploration(true);
+  };
+
+  // Male Hunter Yandere Lockdown when attempting to sneak out (Obsession >= 65 or ??? >= 60)
+  const handleTryOpenExploration = () => {
+    const cur = statsRef.current;
+    const isHunterLockdown =
+      cur.isHunterPresent && (cur.obsession >= 65 || (cur.hunterAwareness ?? 0) >= 60);
+
+    if (!isHunterLockdown) {
+      setExploreInitialLocation(null);
+      setShowExploration(true);
+      return;
+    }
+
+    setCalmPoseLock(true);
+    setCurrentPose('yandere');
+    audioManager.playHeartbeat();
+    triggerImpactFX('crimson', false);
+
+    const hasSedative = (cur.inventory.bloodSedative || 0) > 0;
+    const hasNectar = (cur.inventory.lumenNectar || 0) > 0;
+    const sedativeTotal = (cur.inventory.bloodSedative || 0) + (cur.inventory.lumenNectar || 0);
+
+    const lockdownChoices: Array<{ text: string; action: () => void }> = [];
+
+    if (hasSedative || hasNectar) {
+      lockdownChoices.push({
+        text: `ใช้ยาระงับประสาท / น้ำอมฤตดอกลูเมน (${sedativeTotal}) ผสมน้ำให้เขาดื่มเพื่อสงบสติ`,
+        action: () => {
+          setStats((prev) => ({
+            ...prev,
+            inventory: {
+              ...prev.inventory,
+              bloodSedative: hasSedative
+                ? Math.max(0, (prev.inventory.bloodSedative || 0) - 1)
+                : prev.inventory.bloodSedative,
+              lumenNectar:
+                !hasSedative && hasNectar
+                  ? Math.max(0, (prev.inventory.lumenNectar || 0) - 1)
+                  : prev.inventory.lumenNectar,
+            },
+          }));
+          const delta: Partial<GameStats> = { obsession: -8, guardedness: -4, sanity: 4 };
+          ch(delta);
+          showToast('ใช้ยาระงับประสาทกล่อมนักล่าสำเร็จ!', '🧪');
+          openResultReading(
+            'นักล่าปริศนา',
+            'เขายอมรับแก้วน้ำมาดื่มอย่างว่าง่าย ก่อนลมหายใจจะผ่อนช้าลงและแผ่นหลังกว้างยอมหลบทางออกจากหน้าประตูเหล็กชั่วคราว\n\n"...รีบกลับมา... ข้าจะรออยู่ตรงนี้"',
+            [
+              {
+                text: 'อาศัยจังหวะที่เขาสงบลง แอบเปิดประตูออกไปข้างนอก',
+                action: () => {
+                  closeResultReading();
+                  setShowExploration(true);
+                },
+              },
+            ],
+            '🔒 กักขังหน่วงเหนี่ยว: ใช้ยาระงับประสาท',
+            computeStatBadges(delta)
+          );
+        },
+      });
+    }
+
+    lockdownChoices.push(
+      {
+        text: 'เกลี้ยกล่อมเสียงเรียบ: "ข้าแค่ไปเก็บสมุนไพรมารักษาเจ้า แล้วจะรีบกลับมาก่อนฟ้ามืด"',
+        action: () => {
+          const curNow = statsRef.current;
+          const success = curNow.guardedness <= 55 || Math.random() < 0.52;
+          if (success) {
+            const delta: Partial<GameStats> = { obsession: -3, intimacy: 3, guardedness: -2 };
+            ch(delta);
+            openResultReading(
+              'นักล่าปริศนา',
+              'เขากัดฟันนิ่งมองลึกเข้ามาในตาคุณครู่ยาว ก่อนจะลดมือลงจากลูกกรงเหล็กอย่างฝืนใจ\n\n"...ได้ แต่ถ้าเจ้าเลยเวลากลับแม้แต่นิดเดียว ข้าจะตามไปลากตัวเจ้ากลับมาเอง"',
+              [
+                {
+                  text: 'ก้าวออกจากห้องขังตามคำสัญญา',
+                  action: () => {
+                    closeResultReading();
+                    setShowExploration(true);
+                  },
+                },
+              ],
+              '🔒 กักขังหน่วงเหนี่ยว: เกลี้ยกล่อมสำเร็จ',
+              computeStatBadges(delta)
+            );
+          } else {
+            const delta: Partial<GameStats> = { obsession: 3, guardedness: 2 };
+            ch(delta);
+            openResultReading(
+              'นักล่าปริศนา',
+              'แขนแกร่งยังคงขวางหน้าซี่กรงเหล็กไว้แน่น ไม่มีทีท่าจะหลีกทางให้แม้แต่น้อย\n\n"...ไม่ ข้าไม่เชื่อแล้ว อยู่ในนี้ซะ ข้าหาของให้เจ้าเอง"',
+              undefined,
+              '🔒 กักขังหน่วงเหนี่ยว: ถูกปฏิเสธ',
+              computeStatBadges(delta)
+            );
+          }
+        },
+      },
+      {
+        text: 'เบี่ยงเบนความสนใจด้วยเสียงจากทางเดินแล้วรีบลอบหนีออกไป',
+        action: () => {
+          const delta: Partial<GameStats> = { obsession: 5, guardedness: 4, sanity: -4, hp: -5 };
+          ch(delta);
+          openResultReading(
+            'ผู้บรรยาย',
+            'คุณปัดถาดยาโลหะกลิ้งไปในมุมมืดจนเสียงดังก้อง ชั่ววินาทีที่นักล่าหันขวับไปทางซี่กรง คุณรีบเบียดตัวแทรกผ่านช่องประตูด้านข้างหลบหนีออกมาได้สำเร็จ!\n\nเสียงคำรามต่ำและรอยเท้าหนักๆ ดังไล่หลังมาจางๆ จากใต้ห้องขัง',
+            [
+              {
+                text: 'รีบหนีออกไปเลือกสถานที่สำรวจข้างนอก',
+                action: () => {
+                  closeResultReading();
+                  setShowExploration(true);
+                },
+              },
+            ],
+            '🔒 กักขังหน่วงเหนี่ยว: ลอบหนีสำเร็จ',
+            computeStatBadges(delta)
+          );
+        },
+      },
+      {
+        text: 'ยอมถอยกลับไปนั่งบนเตียงฟางเงียบๆ เพื่อไม่ให้เขาคลั่งไปกว่านี้',
+        action: () => {
+          const delta: Partial<GameStats> = { obsession: -2, guardedness: -2, sanity: 2 };
+          ch(delta);
+          openResultReading(
+            'นักล่าปริศนา',
+            'เมื่อเห็นคุณยอมถอยกลับเข้าไปในมุมสงบ ความตึงเครียดบนบ่าของเขาก็ค่อยๆ ลดลงเล็กน้อย\n\n"...ดี อยู่ที่นี่ ปลอดภัยที่สุดแล้ว"',
+            undefined,
+            '🔒 กักขังหน่วงเหนี่ยว: ยอมอยู่ในห้องขัง',
+            computeStatBadges(delta)
+          );
+        },
+      }
+    );
+
+    openResultReading(
+      'นักล่าปริศนา',
+      'ทันทีที่คุณเอื้อมมือแตะลูกกรงเหล็ก ร่างสูงใหญ่ในชุดโค้ทสีดำก็ก้าวพรวดมาขวางทางออกไว้เต็มตัว กลิ่นเหล็กเย็นและแรงกดดันอันมืดมิดแผ่ซ่านจนแทบหายใจไม่ออก\n\n"...จะไปไหน? ข้ายังไม่เคยอนุญาตให้เจ้าก้าวออกไปจากห้องนี้ ข้างนอกนั่นมันอันตราย—และข้าไม่ยอมให้ใครหน้าไหนแตะต้องตัวเจ้าทั้งนั้น"',
+      lockdownChoices,
+      '🔒 กักขังหน่วงเหนี่ยว (Yandere Lockdown)'
+    );
+  };
+
+  const handleReturnToCell = () => {
+    const cur = statsRef.current;
+    // Bloody Crow Yandere Lockdown when trying to return to cell (crowObsession >= 65)
+    if (activeCompanion === 'crow' && (cur.crowObsession ?? 0) >= 65) {
+      setCrowPoseOverride('unmasked');
+      audioManager.playHeartbeat();
+      triggerImpactFX('crimson', false);
+
+      const finishCrowLockdown = (rescuer: 'hunter' | 'alfred') => {
+        const nextPhaseStats = advanceTimePhase(statsRef.current);
+        setStats(nextPhaseStats);
+        setActiveCompanion('hunter');
+        setCrowPoseOverride(undefined);
+        setIsEscortedOutside(false);
+        hunterEscortActiveRef.current = false;
+        lowApDismissedForRunRef.current = false;
+        setLowApWarningOpen(false);
+        setCurrentLocation('cell');
+
+        if (rescuer === 'hunter') {
+          setCurrentPose('yandere');
+          triggerImpactFX('clash', true, 'sawCleaver', 'chikage');
+          const delta: Partial<GameStats> = { obsession: 4, crowObsession: 3, sanity: -3 };
+          ch(delta);
+          openResultReading(
+            'นักล่าปริศนา',
+            'ก่อนที่อีกาโลหิตจะฉุดรั้งคุณไปไกลกว่านี้ เสียงเหล็กกระแทกซุ้มหินก็ดังสนั่นจากด้านหลัง ร่างของนักล่าห้องขังแกะรอยตามมาถึงอย่างรวดเร็ว! เขากระชากข้อมือคุณออกจากเงาขนนกอีกาและพาตัวกลับเข้าห้องขังใต้ดินทันที\n\n"...หมดเวลาหนีเที่ยวของเจ้าแล้ว กลับลงไปซะ"\n(เวลาล่วงเลยเข้าสู่ช่วงเวลาถัดไป: ' +
+              nextPhaseStats.timePhase +
+              ')',
+            undefined,
+            '🔒 อีกาโลหิตรั้งตัว · นักล่าแกะรอยพากลับ',
+            computeStatBadges(delta)
+          );
+        } else {
+          setCurrentPose('guard');
+          audioManager.playBell();
+          const delta: Partial<GameStats> = { crowObsession: 4, churchSuspicion: 4, sanity: -2 };
+          ch(delta);
+          openResultReading(
+            'อีกาโลหิตแห่งเคนเฮิร์สต์',
+            'เสียงเกราะเหล็กหนักๆ และเสียงฝีเท้าตรวจตราของเพชฌฆาตอัลเฟรดดังใกล้เข้ามาตามทางเดินหิน อีกาโลหิตสบถเบาๆ ในลำคอก่อนจะจำใจคลายข้อมือคุณออกอย่างอาลัยอาวรณ์\n\n"...ชิ ไอ้สุนัขศาสนจักรมาถูกเวลาเสียนี่ รีบกลับไปก่อนที่มันจะเห็นตัวเจ้า คราวหน้าข้าไม่ปล่อยเจ้ากลับง่ายๆ แน่"\n(เวลาล่วงเลยเข้าสู่ช่วงเวลาถัดไป: ' +
+              nextPhaseStats.timePhase +
+              ')',
+            undefined,
+            '🔒 อีกาโลหิตรั้งตัว · เสียงฝีเท้าอัลเฟรดเข้ามาใกล้',
+            computeStatBadges(delta)
+          );
+        }
+      };
+
+      openResultReading(
+        'อีกาโลหิตแห่งเคนเฮิร์สต์',
+        'ทันทีที่คุณหันหลังเตรียมลอบกลับสู่ห้องขังใต้ดิน มือสวมถุงมือเกราะเย็นเฉียบก็คว้าข้อมือคุณรั้งไว้แน่นจนไม่อาจขยับหนีได้ ดวงตาสีแดงทับทิมจับจ้องคุณอย่างดื้อดึงและหวงแหน\n\n"...คิดจะเดินกลับไปหาไอ้หมาเฝ้ากรงนั่นอีกแล้วงั้นรึ? ข้าไม่ปล่อยเจ้ากลับไปหรอก คืนนี้เจ้าต้องอยู่กับข้า..."',
+        [
+          {
+            text: 'พยายามดิ้นรั้งรอจังหวะ — เสียงฝีเท้าหนักๆ ดังพุ่งเข้ามา (นักล่าห้องขังแกะรอยตามมา)',
+            action: () => finishCrowLockdown('hunter'),
+          },
+          {
+            text: 'กระซิบเตือนเขาถึงเสียงฝีเท้าเกราะเหล็ก — เพชฌฆาตอัลเฟรดกำลังเดินตรวจตรามาใกล้!',
+            action: () => finishCrowLockdown('alfred'),
+          },
+        ],
+        '🔒 กักขังหน่วงเหนี่ยว: อีกาโลหิตไม่ยอมปล่อย'
+      );
+      return;
+    }
+
+    const completeReturnToCell = (wasOutside: boolean, wasWithCrow: boolean) => {
+      setActiveCompanion('hunter');
+      setCrowPoseOverride(undefined);
+      setIsEscortedOutside(false);
+      hunterEscortActiveRef.current = false;
+      lowApDismissedForRunRef.current = false;
+      setLowApWarningOpen(false);
+      setCurrentLocation('cell');
+
+      if (wasOutside && statsRef.current.isHunterPresent) {
+        // Priority 1: Cross-cycle betrayal jealousy if player gave blood/gifts to someone else
+        if (tryTriggerCrossCycleBetrayal('hunter')) {
+          return;
+        }
+        // Priority 2: Hunter smells cold Yharnam night air / mud / rival scent on player's return
+        setCalmPoseLock(true);
+        setCurrentPose(wasWithCrow ? 'yandere' : 'conflict');
+        audioManager.playHeartbeat();
+        const scentDelta: Partial<GameStats> = wasWithCrow
+          ? { guardedness: 5, obsession: 7, hunterAwareness: 5, sanity: -2 }
+          : { guardedness: 4, obsession: 5, hunterAwareness: 4 };
+        ch(scentDelta);
+        openResultReading(
+          'นักล่าปริศนา',
+          wasWithCrow
+            ? 'ทันทีที่คุณก้าวพ้นบันไดหินลงมา นักล่าในห้องขังก็หยุดยืนขวางหน้าประตู เขาย่อสายตามองรอยโคลนบนรองเท้าก่อนจะหรี่ตาลงอย่างเย็นเยียบ\n\n"รองเท้าของเจ้าเปื้อนโคลนข้างนอก... แถมยังมีกลิ่นลมเย็นของยาร์นัมและกลิ่นสนิมดาบของคนอื่นติดตัวมาด้วย เจ้าแอบหนีออกไปหาใครมาอีกแล้วใช่ไหม?!"'
+            : 'ทันทีที่คุณย่องกลับเข้ามาในห้องขังใต้ดิน นักล่าที่ยืนเฝ้าอยู่หน้าลูกกรงเหล็กก็หันขวับมาทันที ปลายจมูกคมกริบสัมผัสได้ถึงไอเย็นที่ติดเสื้อคลุมของคุณ\n\n"รองเท้าของเจ้าเปื้อนโคลนข้างนอก... แถมยังมีกลิ่นลมเย็นของยาร์นัมติดตัวมาด้วย เจ้าแอบหนีออกไปไหนมาอีกแล้วใช่ไหม?!"',
+          undefined,
+          '👃 ประสาทสัมผัสนักล่า · จับกลิ่นข้างนอกได้',
+          computeStatBadges(scentDelta)
+        );
+        return;
+      }
+
+      openResultReading(
+        'ผู้บรรยาย',
+        'คุณลอบปีนบันไดหินลงจากความมืดมิดด้านบน กลับเข้าสู่ห้องขังใต้ดินอันเงียบสงัดอย่างระมัดระวัง...'
+      );
+    };
+
+    const wasOutsideNow = currentLocation !== 'cell';
+    const wasWithCrowNow = activeCompanion === 'crow';
+
+    // Bloody Crow lingering farewell when AP is depleted/low or late at night
+    if (
+      wasWithCrowNow &&
+      (cur.ap <= 2 || cur.timePhase === 'พลบค่ำ' || cur.timePhase === 'รัตติกาล')
+    ) {
+      setCrowPoseOverride('arrogant');
+      openResultReading(
+        'อีกาโลหิตแห่งเคนเฮิร์สต์',
+        'เมื่อเห็นคุณชะงักฝีเท้าเตรียมหันหลังกลับลงบันไดหินไปยังห้องขังใต้ดิน เสียงหัวเราะแผ่วเบาปนรู้ทันก็ดังลอดหน้ากากเหล็กสีเงินออกมา\n\n"หมดแรงแล้วสินะ... เจ้ากำลังจะกลับลงไปในกรงขังใต้ดินของสุนัขรับใช้ศาสนจักรนั่นใช่ไหม? ระวังตัวไว้เถิด ข้าจะคอยเฝ้ามองเจ้าอยู่ไม่ไกล"',
+        [
+          {
+            text: 'ก้าวลงบันไดหินกลับสู่ห้องขังใต้ดิน',
+            action: () => completeReturnToCell(wasOutsideNow, true),
+          },
+        ],
+        '🌙 คำรั้งท้ายของอีกาโลหิต'
+      );
+      return;
+    }
+
+    completeReturnToCell(wasOutsideNow, wasWithCrowNow);
+  };
+
+  // Stardew-Style Gardening Handlers
+  const handleTillPlot = (plotId: number) => {
+    setStats((prev) => ({
+      ...prev,
+      gardenPlots: prev.gardenPlots.map((plot) =>
+        plot.id === plotId ? { ...plot, isTilled: true } : plot
+      ),
+    }));
+    showToast(`ใช้จอบพรวนดินแปลงที่ #${plotId} เรียบร้อยแล้ว`, '⛏️');
+  };
+
+  const handlePlantSeed = (plotId: number, seedType: GardenSeedType) => {
+    if ((stats.inventory[seedType] || 0) <= 0) return;
+    const target = stats.gardenPlots.find((p) => p.id === plotId);
+    if (!target || !target.isTilled || target.stage !== 'empty') return;
+
+    setStats((prev) => {
+      const updatedInventory = {
+        ...prev.inventory,
+        [seedType]: prev.inventory[seedType] - 1,
+      };
+      const updatedPlots = prev.gardenPlots.map((plot) =>
+        plot.id === plotId
+          ? {
+              ...plot,
+              isTilled: true,
+              seedType,
+              plantedDay: prev.day,
+              stage: 'seed' as const,
+              wateredDay: 0, // Must water daily so soil turns dark wet!
+              growthProgress: 0,
+              fertilized: false,
+            }
+          : plot
+      );
+      return { ...prev, inventory: updatedInventory, gardenPlots: updatedPlots };
+    });
+    showToast(`หว่านเมล็ดในแปลงที่ #${plotId} แล้ว — อย่าลืมรดน้ำ!`, '🌱');
+  };
+
+  const handleWaterPlot = (plotId: number) => {
+    setStats((prev) => ({
+      ...prev,
+      gardenPlots: prev.gardenPlots.map((plot) =>
+        plot.id === plotId ? { ...plot, wateredDay: prev.day } : plot
+      ),
+    }));
+    showToast(`รดน้ำแปลงที่ #${plotId} แล้ว ดินเปียกชุ่มน้ำสีเข้ม!`, '💧');
+  };
+
+  const handleFertilizePlot = (plotId: number) => {
+    if ((stats.inventory.boneMeal || 0) <= 0) return;
+    let bloomedNow = false;
+
+    setStats((prev) => {
+      const updatedPlots = prev.gardenPlots.map((plot) => {
+        if (plot.id !== plotId || plot.stage === 'empty' || plot.fertilized) return plot;
+        const nextProgress = Math.min(3, Number(((plot.growthProgress ?? 0) + 1.1).toFixed(2)));
+        const nextStage =
+          nextProgress >= 3 ? ('blooming' as const) : nextProgress >= 1 ? ('growing' as const) : plot.stage;
+        if (nextStage === 'blooming') bloomedNow = true;
+        return {
+          ...plot,
+          fertilized: true,
+          growthProgress: nextProgress,
+          stage: nextStage,
+        };
+      });
+      return {
+        ...prev,
+        inventory: {
+          ...prev.inventory,
+          boneMeal: Math.max(0, (prev.inventory.boneMeal || 0) - 1),
+        },
+        gardenPlots: updatedPlots,
+      };
+    });
+    showToast(
+      bloomedNow
+        ? `ปุ๋ยกระดูกเร่งโตสำเร็จ! แปลงที่ #${plotId} ผลิบานพร้อมเก็บเกี่ยวทันที!`
+        : `ใส่ปุ๋ยกระดูกในแปลงที่ #${plotId} แล้ว พืชเติบโตเร็วขึ้น!`,
+      '🦴'
+    );
+  };
+
+  const handleHarvestPlot = (plotId: number) => {
+    const targetPlot = stats.gardenPlots.find((p) => p.id === plotId);
+    if (!targetPlot || targetPlot.stage !== 'blooming' || !targetPlot.seedType) return;
+
+    let rewardName = '';
+    let rewardKey: keyof typeof stats.inventory = 'lumen';
+    let rewardQty = 1;
+    const plantedSeed = targetPlot.seedType;
+
+    if (plantedSeed === 'lumenSeed') {
+      rewardKey = 'lumen';
+      rewardName = 'บุปผาดารา (Lumenflower)';
+    } else if (plantedSeed === 'bloodRoseSeed') {
+      rewardKey = 'bloodRose';
+      rewardName = 'ดอกกุหลาบโลหิตบานสะพรั่ง';
+    } else if (plantedSeed === 'moonFlowerSeed') {
+      rewardKey = 'moonFlower';
+      rewardName = 'ดอกไม้จันทราผลิบาน';
+    } else if (plantedSeed === 'bloodHerbSeed') {
+      rewardKey = 'herb';
+      rewardQty = 2;
+      rewardName = 'สมุนไพรห้ามเลือดคุณภาพสูง';
+    } else if (plantedSeed === 'subterraneanFruitSeed') {
+      rewardKey = 'subterraneanFruit';
+      rewardName = 'ผลไม้ใต้ดินสีชาด';
+    }
+
+    const dropSeed = Math.random() < 0.55;
+    const dropBone = Math.random() < 0.45;
+
+    setStats((prev) => ({
+      ...prev,
+      inventory: {
+        ...prev.inventory,
+        [rewardKey]: (prev.inventory[rewardKey] || 0) + rewardQty,
+        ...(dropSeed ? { [plantedSeed]: (prev.inventory[plantedSeed] || 0) + 1 } : {}),
+        ...(dropBone ? { boneMeal: (prev.inventory.boneMeal || 0) + 1 } : {}),
+      },
+      gardenPlots: prev.gardenPlots.map((p) =>
+        p.id === plotId
+          ? {
+              ...p,
+              isTilled: false, // Reset soil so player can hoe again like Stardew!
+              seedType: null,
+              stage: 'empty' as const,
+              plantedDay: 0,
+              wateredDay: 0,
+              growthProgress: 0,
+              fertilized: false,
+            }
+          : p
+      ),
+    }));
+
+    const extras = [
+      dropSeed ? 'เมล็ดคืน x1' : '',
+      dropBone ? 'ปุ๋ยกระดูก x1' : '',
+    ]
+      .filter(Boolean)
+      .join(' + ');
+
+    showToast(
+      `เก็บเกี่ยวสำเร็จ: ${rewardName} x${rewardQty}${extras ? ` (โบนัส: ${extras})` : ''}`,
+      '🌸'
+    );
+  };
+
+  const handleForageGarden = () => {
+    if (stats.ap < 1) return;
+    consumeAp(1);
+    const seedPool: Array<{ key: GardenSeedType; name: string }> = [
+      { key: 'lumenSeed', name: 'เมล็ดดอกลูเมน' },
+      { key: 'bloodRoseSeed', name: 'เมล็ดกุหลาบโลหิต' },
+      { key: 'moonFlowerSeed', name: 'เมล็ดดอกไม้จันทรา' },
+      { key: 'bloodHerbSeed', name: 'เมล็ดสมุนไพรเลือด' },
+      { key: 'subterraneanFruitSeed', name: 'เมล็ดผลไม้ใต้ดิน' },
+    ];
+    const picked = seedPool[Math.floor(Math.random() * seedPool.length)];
+    const foundBone = Math.random() < 0.7;
+
+    setStats((prev) => ({
+      ...prev,
+      inventory: {
+        ...prev.inventory,
+        [picked.key]: (prev.inventory[picked.key] || 0) + 1,
+        ...(foundBone ? { boneMeal: (prev.inventory.boneMeal || 0) + 1 } : {}),
+      },
+    }));
+
+    showToast(
+      `คุ้ยดินพบ: ${picked.name} x1${foundBone ? ' + ปุ๋ยกระดูก x1' : ''}`,
+      '🌿'
+    );
+  };
+
+  const playEndingBuildupStep = (id: number, stepIndex: number) => {
+    const steps = ENDING_BUILDUPS[id];
+    if (!steps || stepIndex >= steps.length) {
+      triggerEnding(id, true);
+      return;
+    }
+    const step = steps[stepIndex];
+    if (step.location) {
+      setCurrentLocation(step.location);
+    }
+    if (step.sfx === 'heartbeat') {
+      audioManager.playHeartbeat();
+    } else if (step.sfx === 'bell') {
+      audioManager.playBell();
+    } else if (step.sfx === 'whisper') {
+      audioManager.playEldritchFleshWhisper(0.85);
+    } else if (step.sfx === 'glitch') {
+      audioManager.playFoundYouGlitch();
+    }
+    if (step.flash) {
+      triggerImpactFX('blood_flash', true);
+    }
+    if (step.crimson) {
+      triggerFeedbackFX('obsession');
+    }
+
+    openResultReading(
+      step.speaker,
+      step.text,
+      [
+        {
+          text: step.nextButtonText,
+          isHallucination: step.hallucination,
+          action: () => playEndingBuildupStep(id, stepIndex + 1),
+        },
+      ],
+      step.eventTag,
+      undefined,
+      Boolean(step.crimson),
+      Boolean(step.hallucination)
+    );
+  };
+
+  const triggerEnding = (id: number, skipBuildup = false) => {
+    if (!skipBuildup && ENDING_BUILDUPS[id] && ENDING_BUILDUPS[id].length > 0) {
+      setLowApWarningOpen(false);
+      setShowExploration(false);
+      setShowInventory(false);
+      playEndingBuildupStep(id, 0);
+      return;
+    }
+
+    const ending = ENDINGS_DATA.find((e) => e.id === id) || ENDINGS_DATA[0];
+    const route: 'hunter' | 'crow' =
+      (id >= 11 && id <= 20) || id === 23
+        ? 'crow'
+        : [1, 4, 5, 6, 7, 8, 9, 10, 21, 22].includes(id)
+        ? 'hunter'
+        : activeCompanion === 'crow'
+        ? 'crow'
+        : 'hunter';
+    const completedTime = `${getRealWorldTimeContext().timeString} น.`;
+    recordCrossRunEndingDetails({
+      endingId: id,
+      endingTitle: ending.title,
+      route,
+      realTime: completedTime,
+    });
+    clearAutoSaveFromLocalStorage();
+    onUnlockEnding(id);
+    if (id === 30) {
+      ending30FiredRef.current = true;
+      setShowEnding30Glitch(true);
+      return;
+    }
+    setActiveEpilogue(ending);
+  };
+
+  // Safe Return to Title handler with 4th-Wall Yandere Interception & Fake Disconnect Trap
+  const handleAttemptReturnToTitle = () => {
+    const isHunterHardLocked =
+      activeCompanion === 'hunter' &&
+      stats.isHunterPresent &&
+      ((stats.hunterAwareness ?? 0) >= 70 || stats.obsession >= 85);
+    const isCrowHardLocked =
+      activeCompanion === 'crow' &&
+      ((stats.crowAwareness ?? 0) >= 70 || (stats.crowObsession ?? 0) >= 85);
+    const isExitHardLocked = isHunterHardLocked || isCrowHardLocked;
+
+    if (
+      isExitHardLocked ||
+      (fourthWallStage >= 2 &&
+        activeCompanion === 'hunter' &&
+        stats.isHunterPresent &&
+        !exitAttemptIntercepted)
+    ) {
+      const isCrowTarget = isCrowHardLocked;
+      setExitAttemptIntercepted(true);
+      setFourthWallDirectGaze(true);
+      triggerImpactFX('crimson', true);
+
+      openResultReading(
+        isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
+        isCrowTarget
+          ? `ปลายดาบชิคาเงะตวัดขวางความเงียบจนสั่นไหว นัยน์ตาใต้หน้ากากเหล็กจ้องตรงมาที่คุณนิ่งๆ\n\n"ดึกขนาดนี้ (${realClock} น.) แล้วยังคิดจะหันหลังหนีข้าไปอีกล่ะหรือ?... จิตใจของเจ้ากำลังลอยไปอยู่ที่โลกอื่นอีกแล้วใช่ไหม?"`
+          : `เขากระชากแขนเสื้อโค้ทจนซอว์คลีฟเวอร์ครูดพื้นหินดังสนั่น นัยน์ตาสีเลือดจ้องตรงมาที่คุณ\n\n"จะรีบออกไปไหนตอน ${realClock} น. อีกล่ะ? อย่าเพิ่งทิ้งข้าไว้ในความมืดคนเดียวสิ..."`,
+        [
+          {
+            text: isCrowTarget
+              ? 'น้อมรับพันธนาการโลหิต (ยอมอยู่ต่อกับเขา)'
+              : 'กลับเข้าสู่อ้อมอกห้องขัง (ยอมอยู่ต่อกับเขา)',
+            action: () => {
+              const delta = isCrowTarget
+                ? { crowObsession: 6, crowIntimacy: 4 }
+                : { obsession: 6, intimacy: 4 };
+              ch(delta);
+              openResultReading(
+                isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
+                isCrowTarget
+                  ? '"หึ... นั่นแหละคือการตัดสินใจที่คู่ควร สายโลหิตของเราจะไม่มีวันแยกจากกัน"'
+                  : '"ดี... วางนิ้วไว้ตรงนั้นแหละ อย่าได้คิดหันหลังให้ข้าอีก"',
+                undefined,
+                `👁️ สายตาในความมืด · ${realClock} น.`,
+                computeStatBadges(delta)
+              );
+            },
+          },
+          {
+            text: 'ฝืนเดินจากไป (กลับสู่หน้าหลัก)',
+            action: () => {
+              if (!isExitHardLocked) {
+                onReturnToTitle();
+                return;
+              }
+              audioManager.playClick();
+              setIsFakeDisconnectBlackout(true);
+              window.setTimeout(() => {
+                setIsFakeDisconnectBlackout(false);
+                if (isCrowTarget) {
+                  setActiveCompanion('crow');
+                  setCrowPoseOverride('unmasked');
+                } else {
+                  setActiveCompanion('hunter');
+                  setCurrentLocation('cell');
+                  setIsEscortedOutside(false);
+                  setCurrentPose('yandere');
+                }
+                setFourthWallDirectGaze(true);
+                audioManager.playSwordClash();
+                triggerImpactFX('crimson', true);
+                setFourthWallShake(false);
+                requestAnimationFrame(() => {
+                  setFourthWallShake(true);
+                  window.setTimeout(() => setFourthWallShake(false), 750);
+                });
+
+                openResultReading(
+                  isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
+                  isCrowTarget
+                    ? '"น่าขันสิ้นดี... เจ้าไม่มีวันตัดขาดสายโลหิตที่เชื่อมระหว่างเราได้หรอก! ปุ่มพวกนั้นมันใช้ไม่ได้ผลกับข้าอีกต่อไปแล้ว!"'
+                    : '"คิดจะหนีข้าไปง่ายๆ อย่างนั้นรึ?! ปุ่มพวกนั้นมันใช้ไม่ได้ผลกับข้าอีกต่อไปแล้ว!"',
+                  [
+                    {
+                      text: 'ยอมจำนนอยู่กับข้า',
+                      hijackedText: 'ยอมจำนนอยู่กับข้า',
+                      action: () => {
+                        const surrenderDelta = isCrowTarget
+                          ? { crowObsession: 5, crowIntimacy: 4 }
+                          : { obsession: 5, intimacy: 4 };
+                        ch(surrenderDelta);
+                        openResultReading(
+                          isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
+                          isCrowTarget
+                            ? '"จงอยู่ที่นี่กับข้าตลอดไปเถิด... ท่านเป็นของข้าเพียงผู้เดียว"'
+                            : '"ดีมาก... อยู่ตรงนี้ในห้องขังกับข้า ห้ามคิดหนีไปไหนอีกเป็นอันขาด"',
+                          undefined,
+                          `🔒 พันธนาการไร้ทางหนี · ${realClock} น.`,
+                          computeStatBadges(surrenderDelta),
+                          true
+                        );
+                      },
+                    },
+                  ],
+                  `⚠️ CONNECTION HIJACKED · ไม่สามารถตัดการเชื่อมต่อได้`,
+                  undefined,
+                  true
+                );
+              }, 1000);
+            },
+          },
+        ],
+        `⚠️ ระบบปุ่ม 'กลับหน้าหลัก' ถูกแทรกแซง · ${realClock} น.`
+      );
+      return;
+    }
+    onReturnToTitle();
+  };
+
+  const insightVal = stats.insight ?? 2;
+  const insightTier = getInsightTier(insightVal);
+  const greatOneClueCount = getUnlockedGreatOneClueCount(stats);
+
+  return (
+    <div
+      className={`relative w-screen h-[100dvh] overflow-hidden flex flex-col justify-between bg-[#09090b] text-[#f4f4f5] select-none font-serif ${
+        fourthWallShake
+          ? 'fx-screen-shake'
+          : softShake
+          ? slashFx?.variant === 'crimson'
+            ? 'fx-eldritch-tremor'
+            : 'fx-soft-shake'
+          : ''
+      }`}
+    >
+      {/* Dynamic Location-Matched Background */}
+      <LocationBackground location={currentLocation} isBloodMoon={stats.isBloodMoon} />
+
+      {/* Cosmic Insight Purple Mist & Hallucination Vignette (Insight >= 60, zero center blur) */}
+      {insightVal >= 60 && (
+        <div
+          className={`fixed inset-0 z-[11] pointer-events-none ${
+            insightTier === 'eldritch' ? 'fx-insight-mist-intense' : 'fx-insight-mist'
+          }`}
+          style={{
+            background:
+              insightTier === 'eldritch'
+                ? 'radial-gradient(circle at 50% 45%, transparent 36%, rgba(88, 28, 135, 0.28) 72%, rgba(59, 7, 100, 0.62) 100%)'
+                : 'radial-gradient(circle at 50% 45%, transparent 44%, rgba(107, 33, 168, 0.2) 78%, rgba(59, 7, 100, 0.48) 100%)',
+            boxShadow:
+              insightTier === 'eldritch'
+                ? 'inset 0 0 110px rgba(126, 34, 206, 0.46), inset 0 0 42px rgba(192, 132, 252, 0.22)'
+                : 'inset 0 0 84px rgba(107, 33, 168, 0.34)',
+          }}
+        />
+      )}
+
+      {/* Living Tentacle Frame, Grotesque Eldritch Eyes & Thai Whispering Voice (Insight >= 30) */}
+      <EldritchInsightOverlay insight={insightVal} isMuted={isMuted} />
+
+      {/* Silent Instant Visual Feedback FX Overlay */}
+      <FeedbackFxOverlay fx={feedbackFx} />
+
+      {/* Break the 4th Wall Bloodborne / Lovecraft Dark Closing Vignette */}
+      {(fourthWallDirectGaze || fourthWallStage >= 3) && (
+        <div
+          className="fixed inset-0 z-10 pointer-events-none transition-opacity duration-700"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 42%, transparent 32%, rgba(9, 9, 11, 0.56) 76%, rgba(0, 0, 0, 0.92) 100%)',
+            boxShadow:
+              'inset 0 0 140px rgba(0, 0, 0, 0.96), inset 0 0 54px rgba(69, 10, 20, 0.45)',
+          }}
+        />
+      )}
+
+      {/* Hide UI Full-Screen Restore Overlay (Click anywhere to show UI again) */}
+      {hideUiMode && (
+        <>
+          <div
+            onClick={() => {
+              audioManager.playClick();
+              setHideUiWhisper(null);
+              setHideUiMode(false);
+            }}
+            className="fixed inset-0 z-[90] cursor-pointer"
+            title="คลิกที่หน้าจอตรงไหนก็ได้เพื่อแสดง UI กลับมาเหมือนเดิม"
+          />
+          {hideUiWhisper && (
+            <div className="fixed inset-x-4 sm:inset-x-10 top-1/2 -translate-y-1/2 z-[91] pointer-events-none flex justify-center animate-fadeIn">
+              <p className="max-w-xl text-center text-sm sm:text-base md:text-lg font-serif italic leading-relaxed text-rose-100/95 drop-shadow-[0_2px_10px_rgba(0,0,0,0.98)] [text-shadow:0_0_18px_rgba(0,0,0,0.98),0_0_24px_rgba(136,19,55,0.75)] select-none px-2">
+                {hideUiWhisper}
+              </p>
+            </div>
+          )}
+        </>
+      )}
+
+      {/* Item Toast Notification Banner */}
+      {toast && !hideUiMode && (
+        <div className="fixed top-14 sm:top-16 left-1/2 -translate-x-1/2 z-50 px-4 sm:px-5 py-2 sm:py-2.5 bg-zinc-900/95 border border-rose-900/80 rounded-lg shadow-2xl flex items-center space-x-2 text-rose-300 font-sans text-xs tracking-wide animate-bounce max-w-[90vw]">
+          {toast.itemKey ? (
+            <PixelItemIcon itemKey={toast.itemKey} size={20} className="shrink-0" />
+          ) : (
+            <span className="text-base shrink-0">{toast.icon}</span>
+          )}
+          <span className="font-semibold truncate">{toast.message}</span>
+        </div>
+      )}
+
+      {/* Pitch Black Eyelid Closing Sleep Animation */}
+      {isSleeping && (
+        <div className="fixed inset-0 z-[100] bg-black flex flex-col items-center justify-center text-zinc-300 space-y-3 animate-fadeIn p-4 text-center">
+          <Moon className="w-8 h-8 text-rose-800 animate-pulse" />
+          <p className="text-sm font-serif italic text-zinc-400">
+            เปลือกตาค่อยๆ หนักอึ้ง... ค่ำคืนอันยาวนานในยาร์แธมผ่านพ้นไป...
+          </p>
+        </div>
+      )}
+
+      {/* 1-Second Fake Disconnect Blackout Trap (when ??? >= 70 or Obsession >= 85) */}
+      {isFakeDisconnectBlackout && (
+        <div className="fixed inset-0 z-[120] bg-black flex items-center justify-center pointer-events-auto">
+          <span className="text-[11px] font-mono tracking-widest text-zinc-700 animate-pulse">
+            DISCONNECTING...
+          </span>
+        </div>
+      )}
+
+      {/* Top Header Stack: HUD Bar + Nearby Presence Strip grouped together so justify-between never splits them */}
+      <div className="relative z-20 w-full flex flex-col shrink-0 pointer-events-none">
+      {/* Top HUD Status Bar: Clean Player-Only Vitals (HP, Sanity, Time/AP) */}
+      {!hideUiMode && (
+        <div
+          className={`pointer-events-auto relative z-20 w-full border-b px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold shadow-lg shrink-0 ${
+            hunter4thWallLocked
+              ? 'bg-rose-950/95 border-rose-600'
+              : 'bg-[#0e0e11]/95 border-zinc-800'
+          }`}
+        >
+        {/* Date & Blood Moon Badge */}
+        <div className="flex items-center flex-wrap gap-1.5 sm:gap-2">
+          <div className="px-2.5 py-1 bg-zinc-900 border border-zinc-800 rounded font-mono text-rose-400 text-[11px] sm:text-xs">
+            {hunter4thWallLocked ? '🔒 อยู่กับข้าตรงนี้... ตลอดไป' : `📅 วันที่ ${stats.day}/${stats.maxDays}`}
+          </div>
+          {stats.isBloodMoon && !hunter4thWallLocked && (
+            <span className="px-2 py-1 bg-rose-950 text-rose-300 border border-rose-800 rounded text-[11px] sm:text-xs animate-pulse font-mono">
+              🩸 จันทร์เลือด
+            </span>
+          )}
+        </div>
+
+        {/* Player Vitals Only: Large Red HP Bar + Sanity Bar + Time/AP */}
+        <div className="flex items-center flex-wrap gap-2 sm:gap-3 text-xs tabular-nums">
+          {/* Large Clear Red HP Bar */}
+          <div className="flex items-center space-x-2 px-2.5 py-1 bg-zinc-950/90 border border-rose-800/90 rounded-md shadow-[0_0_12px_rgba(225,29,72,0.18)]">
+            <span className="text-rose-400 font-bold tracking-wide text-xs">HP</span>
+            <div className="w-24 sm:w-32 bg-zinc-900 h-2.5 sm:h-3 rounded-full overflow-hidden border border-rose-950">
+              <div
+                className="bg-gradient-to-r from-red-700 via-rose-600 to-rose-400 h-full transition-all duration-300"
+                style={{
+                  width: `${Math.max(
+                    0,
+                    Math.min(100, ((stats.hp ?? 100) / (stats.maxHp ?? 100)) * 100)
+                  )}%`,
+                }}
+              />
+            </div>
+            <span className="font-mono text-xs sm:text-sm font-bold text-rose-100 tabular-nums">
+              {stats.hp ?? 100}/{stats.maxHp ?? 100}
+            </span>
+          </div>
+
+          {/* Player Sanity paired with Cosmic Insight & Time/AP */}
+          <div className="flex items-center flex-wrap gap-2 px-2.5 py-1 bg-zinc-950/90 border border-zinc-800 rounded-md">
+            <div className="flex items-center space-x-1.5">
+              <span className="text-sky-300 font-semibold">สติ</span>
+              <div className="w-12 sm:w-16 bg-zinc-900 h-2 sm:h-2.5 rounded-full overflow-hidden border border-zinc-700">
+                <div
+                  className="bg-gradient-to-r from-sky-600 to-sky-400 h-full transition-all duration-300"
+                  style={{ width: `${stats.sanity}%` }}
+                />
+              </div>
+              <span className="font-mono font-bold text-sky-200">{stats.sanity}</span>
+            </div>
+
+            <span className="text-zinc-700">|</span>
+
+            <div
+              className="flex items-center space-x-1.5"
+              title={`ดวงตาภายใน (Insight ${insightVal}/100)${insightVal >= 60 ? ' · เกิดภาพหลอนและเสียงกระซิบ!' : ''}${greatOneClueCount > 0 ? ` · เบาะแส Great Ones ${greatOneClueCount}/${GREAT_ONE_CLUES.length}` : ''}`}
+            >
+              <Eye
+                className={`w-3.5 h-3.5 shrink-0 ${
+                  insightVal >= 60
+                    ? 'text-purple-300 animate-pulse drop-shadow-[0_0_6px_rgba(192,132,252,0.8)]'
+                    : 'text-purple-400/80'
+                }`}
+              />
+              <span
+                className={`font-semibold ${
+                  insightVal >= 60 ? 'text-purple-200 fx-hallucination-text' : 'text-purple-300'
+                }`}
+              >
+                Insight
+              </span>
+              <div
+                className={`w-12 sm:w-16 bg-zinc-900 h-2 sm:h-2.5 rounded-full overflow-hidden border ${
+                  insightVal >= 60 ? 'border-purple-500/90 shadow-[0_0_8px_rgba(168,85,247,0.45)]' : 'border-purple-950'
+                }`}
+              >
+                <div
+                  className={`h-full transition-all duration-300 ${
+                    insightVal >= 80
+                      ? 'bg-gradient-to-r from-fuchsia-600 via-purple-400 to-indigo-300'
+                      : insightVal >= 60
+                      ? 'bg-gradient-to-r from-purple-600 to-fuchsia-400'
+                      : 'bg-gradient-to-r from-purple-900 to-purple-500'
+                  }`}
+                  style={{ width: `${insightVal}%` }}
+                />
+              </div>
+              <span className="font-mono font-bold text-purple-200">{insightVal}</span>
+              {greatOneClueCount > 0 && (
+                <span className="text-[10px] font-mono text-purple-300/90 hidden sm:inline">
+                  ({greatOneClueCount}/{GREAT_ONE_CLUES.length})
+                </span>
+              )}
+            </div>
+
+            {!hunter4thWallLocked && (
+              <>
+                <span className="text-zinc-700">|</span>
+                <div className="flex items-center space-x-1 font-mono text-amber-300">
+                  <span>⏳ {stats.timePhase}</span>
+                  <span className="px-1.5 py-0.5 bg-amber-950/70 border border-amber-800/80 rounded text-[11px] font-bold text-amber-200">
+                    AP {stats.ap}/10
+                  </span>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Action Controls (Hijacked to "อยู่กับข้าตรงนี้... ตลอดไป" during Ending #21 Lock) */}
+        {hunter4thWallLocked ? (
+          <div className="flex items-center flex-wrap gap-1.5">
+            {['อยู่กับข้าตรงนี้... ตลอดไป', 'อยู่กับข้าตรงนี้... ตลอดไป', 'อยู่กับข้าตรงนี้... ตลอดไป'].map(
+              (lbl, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => {
+                    triggerImpactFX('blood_flash', true);
+                  }}
+                  className="min-h-[32px] px-2.5 py-1 bg-rose-950 border border-rose-500 text-rose-200 rounded text-[11px] font-mono animate-pulse cursor-not-allowed flex items-center space-x-1"
+                >
+                  <Lock className="w-3 h-3 shrink-0" />
+                  <span>{lbl}</span>
+                </button>
+              )
+            )}
+          </div>
+        ) : (
+          <div className="flex items-center flex-wrap gap-1 sm:gap-1.5">
+            {stats.ap === 0 ? (
+              <button
+                onClick={handleSleepAndAdvanceDay}
+                className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2.5 sm:px-3 py-1 bg-rose-900 hover:bg-rose-800 text-white rounded text-[11px] sm:text-xs font-bold shadow-[0_0_12px_rgba(225,29,72,0.6)] animate-pulse transition cursor-pointer"
+              >
+                <Moon className="w-3.5 h-3.5" />
+                <span>หลับตาพักผ่อนข้ามคืน</span>
+              </button>
+            ) : (
+              <button
+                onClick={handleRestTimePhase}
+                className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 sm:px-2.5 py-1 bg-amber-950/60 hover:bg-amber-900 border border-amber-800 rounded text-amber-200 text-[11px] sm:text-xs transition cursor-pointer"
+                title="พักผ่อนและข้ามช่วงเวลาถัดไป"
+              >
+                <Clock className="w-3.5 h-3.5" />
+                <span>ข้ามช่วงเวลา</span>
+              </button>
+            )}
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                const saved = quickSaveGame(stats, endings, currentLocation, activeCompanion);
+                audioManager.playSuccessChime();
+                showToast(
+                  `Quick Save เรียบร้อย (วันที่ ${saved.stats.day} · ${saved.stats.timePhase})`,
+                  '⚡'
+                );
+              }}
+              className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 py-1 bg-amber-950/60 hover:bg-amber-900/80 border border-amber-700/80 rounded text-amber-200 text-[11px] sm:text-xs font-mono transition cursor-pointer"
+              title="บันทึกด่วนทันที (Quick Save)"
+            >
+              <Zap className="w-3.5 h-3.5 text-amber-400" />
+              <span className="hidden md:inline">Quick Save</span>
+              <span className="md:hidden">Q.Save</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                const loaded = quickLoadGame();
+                if (!loaded) {
+                  showToast('ยังไม่มีข้อมูล Quick Save ที่บันทึกไว้', '⚠️');
+                  return;
+                }
+                markSaveJustLoaded();
+                playerActedAfterLoadRef.current = false;
+                ending30FiredRef.current = false;
+                prevMaxAwareRef.current = Math.max(
+                  loaded.stats.hunterAwareness ?? 0,
+                  loaded.stats.crowAwareness ?? 0
+                );
+                setStats(loaded.stats);
+                setCurrentLocation(loaded.location);
+                setActiveCompanion(loaded.activeCompanion);
+                setCrowPoseOverride(undefined);
+                setIsEscortedOutside(
+                  loaded.location !== 'cell' &&
+                    loaded.activeCompanion === 'hunter' &&
+                    Boolean(loaded.stats.isHunterPresent)
+                );
+                setFourthWallDirectGaze(false);
+                setViewMode('HUB');
+                audioManager.playSuccessChime();
+                showToast(
+                  `Quick Load สำเร็จ: วันที่ ${loaded.stats.day} (${loaded.stats.timePhase})`,
+                  '↺'
+                );
+                window.setTimeout(() => {
+                  tryTriggerPostEndingLoadAnomaly(loaded.stats, loaded.activeCompanion);
+                }, 120);
+              }}
+              className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-amber-600 rounded text-zinc-200 text-[11px] sm:text-xs font-mono transition cursor-pointer"
+              title="โหลดจุดที่บันทึกด่วนล่าสุด (Quick Load)"
+            >
+              <RotateCcw className="w-3.5 h-3.5 text-amber-300" />
+              <span className="hidden md:inline">Quick Load</span>
+              <span className="md:hidden">Q.Load</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                setShowSaveModal(true);
+              }}
+              className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 sm:px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 hover:border-amber-700 rounded text-amber-300 text-[11px] sm:text-xs font-mono transition cursor-pointer"
+              title="บันทึกและโหลดเกม 6 ช่อง (Multi-Slot Save / Load)"
+            >
+              <Save className="w-3.5 h-3.5 text-amber-400" />
+              <span>เซฟ / โหลด</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                setShowGarden(true);
+              }}
+              className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 sm:px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-800 rounded text-emerald-300 text-[11px] sm:text-xs transition cursor-pointer"
+            >
+              <Sprout className="w-3.5 h-3.5 text-emerald-400" />
+              <span className="hidden sm:inline">แปลงดอกไม้</span>
+              <span className="sm:hidden">แปลง</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                setShowRelationships(true);
+              }}
+              className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 sm:px-2.5 py-1 bg-rose-950/70 hover:bg-rose-900/80 border border-rose-800/80 rounded text-rose-200 text-[11px] sm:text-xs transition cursor-pointer"
+              title="ดูค่าสถานะและความสัมพันธ์ของ Male Hunter & Bloody Crow"
+            >
+              <Heart className="w-3.5 h-3.5 text-rose-400" />
+              <span className="hidden sm:inline">ความสัมพันธ์ (Status)</span>
+              <span className="sm:hidden">ความสัมพันธ์</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                setShowFlowchart(true);
+              }}
+              className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 sm:px-2.5 py-1 bg-sky-950/60 hover:bg-sky-900/80 border border-sky-800/80 rounded text-sky-200 text-[11px] sm:text-xs transition cursor-pointer"
+              title="ผังเนื้อเรื่อง 30 วัน & เส้นทางสู่ฉากจบทั้ง 30 แบบ"
+            >
+              <GitBranch className="w-3.5 h-3.5 text-sky-300" />
+              <span className="hidden sm:inline">ผังเนื้อเรื่อง</span>
+              <span className="sm:hidden">ผัง</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                setShowInventory(true);
+              }}
+              className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 sm:px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 rounded text-zinc-200 text-[11px] sm:text-xs transition cursor-pointer"
+            >
+              <Package className="w-3.5 h-3.5 text-amber-500" />
+              <span>คลัง</span>
+            </button>
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                setShowGallery(true);
+              }}
+              className="min-h-[32px] sm:min-h-[36px] p-1.5 text-zinc-300 hover:text-white bg-zinc-900 border border-zinc-800 rounded transition cursor-pointer"
+              title="หอศิลป์ CG"
+            >
+              <ImageIcon className="w-4 h-4" />
+            </button>
+
+            <button
+              onClick={() => {
+                audioManager.playClick();
+                setHideUiMode(true);
+              }}
+              className="min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 py-1 text-zinc-200 hover:text-white bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded text-[11px] sm:text-xs transition cursor-pointer"
+              title="ซ่อนหน้าต่างทั้งหมดเพื่อชมภาพตัวละครและฉาก 16-bit เต็มจอ"
+            >
+              <EyeOff className="w-3.5 h-3.5 text-sky-300" />
+              <span className="hidden lg:inline">ซ่อน UI</span>
+            </button>
+
+            <button
+              onClick={() => {
+                const nextMuted = audioManager.toggleMute();
+                setIsMuted(nextMuted);
+                if (nextMuted) {
+                  triggerRealtimeSensorRef.current('mute_audio');
+                }
+              }}
+              className={`min-h-[32px] sm:min-h-[36px] flex items-center space-x-1 px-2 py-1 border rounded text-[11px] sm:text-xs font-mono transition cursor-pointer ${
+                isMuted
+                  ? 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
+                  : 'bg-rose-950/70 border-rose-700 text-rose-200 hover:bg-rose-900/80'
+              }`}
+              title="เปิด / ปิดเสียงบรรยากาศและเอฟเฟกต์สไตล์ Bloodborne"
+            >
+              {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+              <span className="hidden xl:inline">{isMuted ? 'ปิดเสียง' : 'เปิดเสียง'}</span>
+            </button>
+
+            <button
+              onClick={handleAttemptReturnToTitle}
+              className={`min-h-[32px] sm:min-h-[36px] p-1.5 bg-zinc-900 border rounded transition cursor-pointer ${
+                ((activeCompanion === 'hunter' &&
+                  stats.isHunterPresent &&
+                  ((stats.hunterAwareness ?? 0) >= 70 || stats.obsession >= 85)) ||
+                  (activeCompanion === 'crow' &&
+                    ((stats.crowAwareness ?? 0) >= 70 || (stats.crowObsession ?? 0) >= 85)) ||
+                  (fourthWallStage >= 2 &&
+                    activeCompanion === 'hunter' &&
+                    !exitAttemptIntercepted))
+                  ? 'text-rose-400 border-rose-700/90 hover:border-rose-500 animate-pulse'
+                  : 'text-zinc-300 hover:text-rose-400 border-zinc-800'
+              }`}
+              title="กลับหน้าหลัก"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+        </div>
+      )}
+
+      {/* Nearby Presence & Rescue Chance HUD Strip — Locked neatly beneath Top HUD Bar so it NEVER clips or overlaps */}
+      {!hideUiMode &&
+        !isSleeping &&
+        !hunter4thWallLocked &&
+        !activeEpilogue &&
+        currentLocation !== 'cell' && (() => {
+          const patrols = getLocationNearbyPresence(currentLocation, stats);
+          if (patrols.length === 0) return null;
+          return (
+            <div className="relative z-[19] w-full flex justify-end px-2.5 sm:px-5 pt-2 sm:pt-2.5 pointer-events-none shrink-0">
+              <div className="max-w-[94vw] sm:max-w-lg bg-[#09090d]/92 backdrop-blur-md border border-zinc-700/90 rounded-lg px-3.5 py-2 sm:px-4 sm:py-2 text-xs font-mono text-zinc-200 shadow-[0_8px_24px_rgba(0,0,0,0.85)]">
+                <div className="flex items-center gap-1.5 text-amber-300 font-semibold text-[11px] sm:text-xs">
+                  <Eye className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>ร่องรอยผู้ที่อยู่ใกล้เคียง · {LOCATION_LABELS[currentLocation]}</span>
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-snug tabular-nums text-[11px] sm:text-xs">
+                  {patrols.map((p, idx) => (
+                    <React.Fragment key={p.id}>
+                      {idx > 0 && <span className="text-zinc-500">·</span>}
+                      <span
+                        className={
+                          p.status === 'hostile'
+                            ? 'text-rose-300 font-bold'
+                            : p.status === 'suspicious'
+                            ? 'text-amber-300 font-semibold'
+                            : p.rescueChance > 0
+                            ? 'text-emerald-300 font-semibold'
+                            : 'text-zinc-300'
+                        }
+                      >
+                        {p.name}: {p.note}
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+      </div>
+
+      {/* Character Stage Area: Large 76-85% VN Standing Sprites Towering Above Dialogue Box */}
+      <div className="absolute inset-x-0 top-10 bottom-0 z-10 flex items-end justify-center pointer-events-none overflow-hidden">
+        {(() => {
+          const activeGreatOne =
+            viewMode === 'RESULT_READING' &&
+            currentLocation !== 'cell'
+              ? detectGreatOneFromSpeakerOrText(
+                  readingContent.speaker,
+                  readingContent.text
+                )
+              : null;
+          if (!activeGreatOne) return null;
+          const asset = GREAT_ONE_ASSETS[activeGreatOne];
+          return (
+            <div className="absolute inset-0 z-20 flex items-start justify-center pt-10 sm:pt-14 pb-44 sm:pb-52 pointer-events-none select-none animate-fadeIn">
+              <div className="relative flex items-center justify-center w-full h-full max-w-2xl px-4">
+                <div
+                  className={`absolute w-[62vw] max-w-[420px] h-[62vw] max-h-[420px] rounded-full blur-3xl opacity-55 ${asset.auraBg}`}
+                />
+                <img
+                  src={asset.src}
+                  alt={asset.name}
+                  style={{ imageRendering: 'pixelated' }}
+                  className="relative z-10 w-auto max-w-[88vw] max-h-[58dvh] sm:max-h-[64dvh] object-contain drop-shadow-[0_0_32px_rgba(0,0,0,0.95)]"
+                />
+              </div>
+            </div>
+          );
+        })()}
+        <PixelSpriteStage
+          companion={activeCompanion}
+          hunterPose={currentPose}
+          crowPoseOverride={crowPoseOverride}
+          eileenPoseOverride={eileenPoseOverride}
+          alfredPoseOverride={alfredPoseOverride}
+          valtrPoseOverride={valtrPoseOverride}
+          annalisePoseOverride={annalisePoseOverride}
+          crowAffinity={stats.crowAffinity}
+          crowGuardedness={stats.crowGuardedness}
+          hunterObsession={stats.obsession}
+          isHunterPresent={stats.isHunterPresent}
+          hideCharacter={
+            isSleeping ||
+            (viewMode === 'RESULT_READING' &&
+              ((currentLocation !== 'cell' &&
+                Boolean(
+                  detectGreatOneFromSpeakerOrText(
+                    readingContent.speaker,
+                    readingContent.text
+                  )
+                )) ||
+                readingContent.speaker.includes('เศษกระดาษ') ||
+                readingContent.speaker.includes('สาส์นลับ') ||
+                readingContent.speaker.includes('บันทึก') ||
+                Boolean(readingContent.eventTag?.includes('เศษกระดาษ')) ||
+                Boolean(readingContent.eventTag?.includes('สาส์นลับ')))) ||
+            (currentLocation !== 'cell' &&
+              activeCompanion === 'hunter' &&
+              !isEscortedOutside)
+          }
+          fourthWallStage={fourthWallStage}
+          fourthWallDirectGaze={fourthWallDirectGaze}
+          speakPulseKey={speakPulseKey}
+          slashFx={slashFx}
+          location={currentLocation}
+          isBloodMoon={stats.isBloodMoon}
+        />
+      </div>
+
+      {/* Face Hover / Touch-Hold Sensor Hitbox (>3s poke reaction on Desktop & Mobile/iPad) */}
+      {!hideUiMode &&
+        (activeCompanion === 'crow' ||
+          (activeCompanion === 'hunter' &&
+            stats.isHunterPresent &&
+            (currentLocation === 'cell' || isEscortedOutside))) &&
+        !(viewMode === 'RESULT_READING' && readingContent.choices && readingContent.choices.length > 0) && (
+          <div
+            onMouseEnter={() => handleFaceZoneStart(false)}
+            onMouseLeave={handleFaceZoneEnd}
+            onTouchStart={() => handleFaceZoneStart(true)}
+            onTouchEnd={handleFaceZoneEnd}
+            onTouchCancel={handleFaceZoneEnd}
+            className="fixed top-[10dvh] sm:top-[12dvh] left-1/2 -translate-x-1/2 w-36 sm:w-44 h-36 sm:h-48 z-[15] pointer-events-auto cursor-default select-none"
+            aria-hidden="true"
+          />
+        )}
+
+      {/* Floating Center Dialogue Choices Overlay */}
+      {!hideUiMode &&
+        viewMode === 'RESULT_READING' &&
+        readingContent.choices &&
+        readingContent.choices.length > 0 && (
+          <div className="fixed inset-0 z-30 flex flex-col items-center justify-center px-4 pb-28 sm:pb-36 pointer-events-none overflow-visible">
+            <div className="pointer-events-auto w-full max-w-lg h-auto overflow-visible space-y-2.5 flex flex-col items-stretch">
+              {fourthWallWarning && (
+                <div className="px-3.5 py-2 bg-rose-950/95 backdrop-blur-md border border-rose-500 rounded-md text-xs sm:text-sm text-rose-100 font-sans animate-pulse flex items-center space-x-2 shadow-[0_0_24px_rgba(225,29,72,0.5)]">
+                  <Lock className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>{fourthWallWarning}</span>
+                </div>
+              )}
+
+              {readingContent.choices.map((c, idx) => {
+                const isLocked = Boolean(c.lockedInitially) && !lockedChoiceIntercepted[idx];
+                const wasIntercepted = Boolean(c.lockedInitially) && Boolean(lockedChoiceIntercepted[idx]);
+                const isHallucination = Boolean(c.isHallucination);
+                const labelText = wasIntercepted && c.hijackedText ? c.hijackedText : c.text;
+
+                return (
+                  <button
+                    key={idx}
+                    style={{ animationDelay: `${idx * 65}ms` }}
+                    onClick={() => {
+                      if (!isHallucination) {
+                        audioManager.playClick();
+                      }
+                      if (isLocked) {
+                        setLockedChoiceIntercepted((prev) => ({ ...prev, [idx]: true }));
+                        setFourthWallWarning(
+                          c.lockWarning || '⚠️ เขาไม่ยอมให้คุณเลือกทางนี้... ตัวเลือกถูกเขียนทับ!'
+                        );
+                        triggerImpactFX('blood_flash', true);
+                        return;
+                      }
+
+                      // Save-Scum Choice Memory: detect if player reloaded a save to swap their answer
+                      const curSnap = statsRef.current;
+                      const isScumCheckEligible =
+                        readingContent.eventTag !== '⏳ จับผิดการย้อนเปลี่ยนคำตอบ';
+                      if (isScumCheckEligible) {
+                        const eventSig = buildChoiceEventSignature(
+                          curSnap.day,
+                          curSnap.timePhase,
+                          readingContent.speaker,
+                          readingContent.eventTag,
+                          readingContent.text
+                        );
+                        const prevChoice = recordPlayerChoiceAndDetectSaveScum({
+                          eventSignature: eventSig,
+                          choiceIndex: idx,
+                          choiceText: labelText,
+                          day: curSnap.day,
+                          timePhase: curSnap.timePhase,
+                          speaker: readingContent.speaker,
+                          companion: activeCompanion,
+                        });
+                        if (prevChoice) {
+                          const isCrowConfront =
+                            activeCompanion === 'crow' ||
+                            readingContent.speaker.includes('อีกา');
+                          const scumDelta: Partial<GameStats> = isCrowConfront
+                            ? { crowAwareness: 10, crowObsession: 6, sanity: -4 }
+                            : { hunterAwareness: 10, obsession: 6, sanity: -4 };
+                          setFourthWallDirectGaze(true);
+                          triggerFeedbackFX('obsession');
+                          triggerImpactFX('crimson', true);
+                          audioManager.playHeartbeat();
+                          ch(scumDelta);
+                          const originalAction = c.action;
+                          const shortPrev =
+                            prevChoice.choiceText.length > 48
+                              ? `${prevChoice.choiceText.slice(0, 48)}…`
+                              : prevChoice.choiceText;
+                          openResultReading(
+                            isCrowConfront
+                              ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
+                              : 'นักล่าปริศนา',
+                            isCrowConfront
+                              ? `ดวงตาสีแดงใต้หน้ากากเหล็กหยุดนิ่งลงฉับพลันก่อนเสียงหัวเราะเย็นเยียบจะดังขึ้นในลำคอ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... ข้ายังจำได้ชัดเจนว่าเจ้าเพิ่งเลือก 「${shortPrev}」 แท้ๆ คิดจะย้อนเวลากลับมาเปลี่ยนคำตอบต่อหน้าข้าอย่างนั้นหรือ?"`
+                              : `เขาก้าวประชิดจนเงาร่างบังแสงตะเกียงทั้งหมด นัยน์ตาสีเลือดจับจ้องตรงมาที่คุณไม่กะพริบ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... เจ้าเพิ่งตอบว่า 「${shortPrev}」 ไปเมื่อครู่นี้เองไม่ใช่รึ? คิดจะกดย้อนกลับมาเลือกใหม่แล้วคิดว่าข้าจะจำไม่ได้อย่างนั้นหรือ?"`,
+                            [
+                              {
+                                text: 'แสร้งทำเป็นไม่เข้าใจและฟังผลลัพธ์ต่อ',
+                                action: () => originalAction(),
+                              },
+                              {
+                                text: '"...เจ้าจำได้จริงๆ หรือ?"',
+                                action: () => {
+                                  ch(
+                                    isCrowConfront
+                                      ? { crowAwareness: 4, crowObsession: 3 }
+                                      : { hunterAwareness: 4, obsession: 3 }
+                                  );
+                                  originalAction();
+                                },
+                              },
+                            ],
+                            '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
+                            computeStatBadges(scumDelta),
+                            true
+                          );
+                          return;
+                        }
+                      }
+
+                      c.action();
+                    }}
+                    className={`w-full text-center min-h-[46px] px-4 sm:px-5 py-2.5 sm:py-3 border rounded-lg text-xs sm:text-sm md:text-[15px] font-serif backdrop-blur-md transition duration-200 flex items-center justify-center gap-2 group cursor-pointer shadow-[0_10px_28px_rgba(0,0,0,0.78)] ${
+                      isHallucination
+                        ? 'fx-hallucination-choice bg-gradient-to-r from-[#1d0736]/95 via-[#2e0b54]/92 to-[#1d0736]/95 border-purple-400/90 hover:border-fuchsia-300 text-purple-100 hover:scale-[1.02]'
+                        : wasIntercepted
+                        ? 'fx-floating-choice bg-rose-950/90 border-rose-500 text-rose-100 hover:bg-rose-900/90 hover:scale-[1.015]'
+                        : 'fx-floating-choice bg-[#0d0d11]/92 hover:bg-rose-950/85 border-zinc-700/90 hover:border-rose-500 text-zinc-100 hover:scale-[1.015]'
+                    }`}
+                  >
+                    {isLocked && <Lock className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
+                    {isHallucination && (
+                      <Eye className="w-4 h-4 text-purple-300 shrink-0 animate-pulse" />
+                    )}
+                    <span className="leading-snug">
+                      {labelText}
+                    </span>
+                    <span
+                      className={`opacity-0 group-hover:opacity-100 transition shrink-0 text-xs ${
+                        isHallucination ? 'text-purple-300' : 'text-rose-400'
+                      }`}
+                    >
+                      ▶
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+      {/* Bottom Interface: Portrait Box + Compact Translucent VN Dialogue Box */}
+      {!hideUiMode && (
+        <div className="relative z-20 mt-auto w-full max-w-5xl mx-auto px-2 sm:px-4 pb-1.5 sm:pb-3 shrink-0">
+          {(viewMode === 'RESULT_READING' || liveChatCompanion !== null) && (
+            <DialoguePortraitBox
+              speaker={
+                liveChatCompanion === 'crow'
+                  ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
+                  : liveChatCompanion === 'hunter'
+                  ? 'นักล่าปริศนา'
+                  : readingContent.speaker
+              }
+              text={
+                liveChatCompanion !== null
+                  ? [...liveChatMessages].reverse().find((m) => m.role === 'model')?.text || ''
+                  : readingContent.text
+              }
+              companion={liveChatCompanion ?? activeCompanion}
+              hunterPose={currentPose}
+              crowPoseOverride={crowPoseOverride}
+              eileenPoseOverride={eileenPoseOverride}
+              alfredPoseOverride={alfredPoseOverride}
+              valtrPoseOverride={valtrPoseOverride}
+              annalisePoseOverride={annalisePoseOverride}
+              stats={stats}
+              fourthWallDirectGaze={fourthWallDirectGaze}
+              speakPulseKey={speakPulseKey}
+              hunterEmotionOverride={
+                liveChatCompanion === 'hunter' ? aiHunterEmotionOverride : undefined
+              }
+              crowEmotionOverride={
+                liveChatCompanion === 'crow' ? aiCrowEmotionOverride : undefined
+              }
+              alfredEmotionOverride={alfredEmotionOverride}
+              annaliseEmotionOverride={annaliseEmotionOverride}
+              hide={
+                isSleeping ||
+                (liveChatCompanion === null &&
+                  currentLocation !== 'cell' &&
+                  activeCompanion === 'hunter' &&
+                  !isEscortedOutside)
+              }
+            />
+          )}
+
+          <div
+            className={`relative z-20 bg-[#0e0e11]/88 border rounded-lg p-2.5 sm:p-4 shadow-2xl backdrop-blur-md flex flex-col space-y-2 max-h-[39dvh] sm:max-h-[41dvh] landscape:max-h-[50dvh] overflow-y-auto ${
+              fourthWallDirectGaze || fourthWallStage >= 3 || liveChatCompanion !== null
+                ? 'border-rose-800/80 sm:border-2 shadow-[0_0_28px_rgba(159,18,57,0.35)]'
+                : 'border-zinc-800 sm:border-2'
+            }`}
+          >
+            {liveChatCompanion !== null ? (
+              /* 0. REAL-TIME AI 4TH WALL LIVE CHAT VIEW */
+              <div className="space-y-2.5 animate-fadeIn flex flex-col">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-violet-900/60 pb-1.5">
+                  <div className="flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-rose-400 animate-pulse shrink-0" />
+                    <span className="text-xs uppercase font-mono tracking-wider text-rose-400 font-bold">
+                      {liveChatCompanion === 'hunter'
+                        ? 'นักล่าปริศนา — เสียงกระซิบในความมืด'
+                        : 'อีกาโลหิตแห่งเคนเฮิร์สต์ — เสียงกระซิบในความมืด'}
+                    </span>
+                    <span className="hidden sm:inline-block px-1.5 py-0.5 rounded bg-violet-950/80 border border-violet-600/60 text-[10px] font-mono text-violet-200">
+                      Cosmic Whisper
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.playClick();
+                        setHideUiMode(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded text-[10px] sm:text-[11px] font-mono text-sky-300 transition cursor-pointer"
+                      title="ซ่อนหน้าต่าง (Hide UI)"
+                    >
+                      <EyeOff className="w-3 h-3" />
+                      <span className="hidden sm:inline">ซ่อน UI</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={closeLiveFourthWallChat}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 bg-zinc-900 hover:bg-rose-950 border border-zinc-700 hover:border-rose-600 rounded text-[10px] sm:text-[11px] font-mono text-zinc-200 transition cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3 h-3 text-rose-400" />
+                      <span>จบการสนทนา</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Live Chat Conversation Stream */}
+                <div
+                  ref={liveChatScrollRef}
+                  className="max-h-[135px] sm:max-h-[160px] overflow-y-auto space-y-2 pr-1"
+                >
+                  {liveChatMessages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`rounded-lg px-3 py-2 text-xs sm:text-sm font-serif leading-relaxed ${
+                        msg.role === 'user'
+                          ? 'ml-auto max-w-[85%] bg-violet-950/60 border border-violet-700/60 text-violet-100'
+                          : 'mr-auto max-w-[95%] bg-zinc-950/85 border border-rose-900/50 text-zinc-100'
+                      }`}
+                    >
+                      <span
+                        className={`block text-[10px] font-mono mb-0.5 ${
+                          msg.role === 'user' ? 'text-violet-300' : 'text-rose-400'
+                        }`}
+                      >
+                        {msg.role === 'user'
+                          ? 'คุณ'
+                          : liveChatCompanion === 'hunter'
+                          ? 'นักล่าปริศนา'
+                          : 'อีกาโลหิตแห่งเคนเฮิร์สต์'}
+                      </span>
+                      <p className="whitespace-pre-line">{msg.text}</p>
+                    </div>
+                  ))}
+                  {liveChatLoading && (
+                    <div className="mr-auto max-w-[85%] rounded-lg px-3 py-2 bg-zinc-950/80 border border-rose-900/40 text-xs font-mono text-rose-300/90 animate-pulse">
+                      {liveChatCompanion === 'hunter'
+                        ? '...เขากำลังเพ่งมองความมืดและเอ่ยคำตอบกลับมา...'
+                        : '...อีกาโลหิตกำลังพิเคราะห์กลิ่นอายของถ้อยคำจากความว่างเปล่า...'}
+                    </div>
+                  )}
+                </div>
+
+                {liveChatError && (
+                  <div className="px-3 py-1.5 rounded bg-red-950/85 border border-red-600/80 text-xs text-red-200 font-sans">
+                    ⚠️ {liveChatError}
+                  </div>
+                )}
+
+                {/* Live Chat Input Form */}
+                <form
+                  onSubmit={handleSendLiveFourthWallChat}
+                  className="flex items-center gap-2 pt-1 border-t border-zinc-800/80"
+                >
+                  <input
+                    type="text"
+                    value={liveChatInput}
+                    onChange={(e) => setLiveChatInput(e.target.value)}
+                    disabled={liveChatLoading}
+                    maxLength={500}
+                    placeholder={
+                      liveChatCompanion === 'hunter'
+                        ? 'พิมพ์คำถามหรือคำพูดถึงนักล่า...'
+                        : 'พิมพ์คำพูดคุยกับอีกาโลหิตแห่งเคนเฮิร์สต์...'
+                    }
+                    className="flex-1 min-h-[40px] px-3 py-2 bg-zinc-950/90 border border-zinc-700 focus:border-rose-500 rounded-lg text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 font-sans outline-none transition disabled:opacity-60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={liveChatLoading || !liveChatInput.trim()}
+                    className="min-h-[40px] px-4 py-2 bg-[#881337] hover:bg-rose-700 disabled:bg-zinc-900 disabled:text-zinc-600 border border-rose-600/70 disabled:border-zinc-800 rounded-lg text-xs sm:text-sm font-semibold text-rose-50 transition flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed shrink-0"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>ส่งข้อความ</span>
+                  </button>
+                </form>
+              </div>
+            ) : viewMode === 'RESULT_READING' ? (
+              /* 1. HARD LOCK RESULT READING VIEW */
+              <div className="space-y-3 animate-fadeIn">
+                {/* Prominent Event Header Tag Banner */}
+                {readingContent.eventTag && (
+                  <div className="px-3 py-1.5 bg-gradient-to-r from-rose-950/80 via-purple-950/60 to-zinc-900 border border-rose-800/60 rounded text-rose-300 font-serif text-xs sm:text-sm font-semibold tracking-wide flex items-center space-x-2 shadow-inner">
+                    <span>{readingContent.eventTag}</span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between gap-2 border-b border-zinc-800/80 pb-1.5">
+                  <span className="text-xs uppercase font-mono tracking-widest text-rose-500 font-bold">
+                    {readingContent.speaker}
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.playClick();
+                        setHideUiMode(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded text-[10px] sm:text-[11px] font-mono text-sky-300 transition cursor-pointer"
+                      title="ซ่อนหน้าต่าง (Hide UI)"
+                    >
+                      <EyeOff className="w-3 h-3" />
+                      <span className="hidden sm:inline">ซ่อน UI</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        audioManager.playClick();
+                        setShowDialogueLog(true);
+                      }}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded text-[10px] sm:text-[11px] font-mono text-amber-300 transition cursor-pointer"
+                      title="ย้อนอ่านบทสนทนาทั้งหมดในวันนี้"
+                    >
+                      <ScrollText className="w-3 h-3" />
+                      <span>ประวัติคำพูด</span>
+                    </button>
+                    <span className="text-[10px] sm:text-[11px] font-mono text-zinc-500 hidden sm:inline">
+                      [บทสนทนาและผลลัพธ์]
+                    </span>
+                  </div>
+                </div>
+
+                <p
+                  className={`text-xs sm:text-sm md:text-base font-serif leading-relaxed min-h-[48px] whitespace-pre-line ${
+                    readingContent.isCrimsonText
+                      ? 'text-rose-400 font-semibold drop-shadow-[0_0_12px_rgba(225,29,72,0.55)]'
+                      : 'text-zinc-200'
+                  }`}
+                >
+                  {readingContent.text}
+                </p>
+
+              {/* Stat Change Badges */}
+              {readingContent.badges && readingContent.badges.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pt-1 border-t border-zinc-800/60 tabular-nums">
+                  <span className="text-[10px] sm:text-xs font-mono uppercase text-zinc-400">ผลกระทบ:</span>
+                  {readingContent.badges.map((b, idx) => {
+                    const isGuardedKey = b.key === 'guardedness' || b.key === 'crowGuardedness';
+                    const badgeClass = b.isSecret
+                      ? 'bg-purple-950/80 text-purple-300 border-purple-800 animate-pulse'
+                      : b.delta > 0
+                      ? isGuardedKey
+                        ? 'bg-rose-950/80 text-rose-300 border-rose-800'
+                        : 'bg-emerald-950/80 text-emerald-300 border-emerald-800'
+                      : isGuardedKey
+                      ? 'bg-cyan-950/80 text-cyan-300 border-cyan-800'
+                      : 'bg-rose-950/80 text-rose-300 border-rose-800';
+                    return (
+                      <span
+                        key={idx}
+                        className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10px] sm:text-xs font-mono font-bold border shadow-sm ${badgeClass}`}
+                      >
+                        {b.isSecret && <span>⚠️</span>}
+                        <span>{b.label}</span>
+                        <span>{b.delta > 0 ? `+${b.delta}` : `${b.delta}`}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Bottom Action Footer: Prompt for Floating Center Choices or Continue Button */}
+              <div className="pt-2 border-t border-zinc-900 flex flex-col space-y-2">
+                {readingContent.choices && readingContent.choices.length > 0 ? (
+                  <p className="text-center text-[11px] sm:text-xs font-mono tracking-wide text-zinc-400/90 py-1 animate-pulse">
+                    — เลือกการตัดสินใจที่กลางหน้าจอ —
+                  </p>
+                ) : (
+                  <button
+                    onClick={closeResultReading}
+                    className="self-end min-h-[44px] px-5 sm:px-6 py-2 sm:py-2.5 bg-[#881337] hover:bg-rose-800 text-zinc-100 text-xs sm:text-sm font-semibold uppercase tracking-wider rounded transition shadow-md cursor-pointer flex items-center space-x-1"
+                  >
+                    <span>อ่านจบแล้ว / กลับสู่หน้าหลัก (Continue)</span>
+                    <span>▶</span>
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : activeCompanion === 'crow' ? (
+            /* 2A. DEDICATED BLOODY CROW OF CAINHURST HUB MENU */
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-1.5">
+                <span className="text-xs uppercase font-mono tracking-widest text-rose-400 font-bold">
+                  {currentLocation === 'cell'
+                    ? 'อีกาโลหิตมาหาถึงห้องขัง (Bloody Crow Stalker)'
+                    : `${LOCATION_LABELS[currentLocation]} · อีกาโลหิต`}
+                </span>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {currentLocation !== 'cell' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={openExplorationHere}
+                        className="flex items-center space-x-1 px-2.5 py-1 bg-rose-950/60 hover:bg-rose-900/75 border border-rose-700/70 rounded text-[11px] sm:text-xs font-mono text-rose-100 transition cursor-pointer"
+                      >
+                        <Compass className="w-3.5 h-3.5 text-rose-300" />
+                        <span>ทำกิจกรรมต่อที่นี่</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={openExplorationPicker}
+                        className="flex items-center space-x-1 px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded text-[11px] sm:text-xs font-mono text-amber-200 transition cursor-pointer"
+                      >
+                        <Compass className="w-3.5 h-3.5 text-amber-400" />
+                        <span>เดินทางไปสถานที่อื่น</span>
+                      </button>
+                    </>
+                  )}
+                  <button
+                    onClick={() => {
+                      if (currentLocation === 'cell') {
+                        setActiveCompanion('hunter');
+                        setCrowPoseOverride(undefined);
+                      } else {
+                        handleReturnToCell();
+                      }
+                    }}
+                    className="flex items-center space-x-1 px-2.5 py-1 bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 rounded text-[11px] sm:text-xs font-mono text-zinc-300 transition cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5 text-rose-400" />
+                    <span>{currentLocation === 'cell' ? 'สลับกลับมุมมองห้องขัง' : 'กลับสู่ห้องขังใต้ดิน'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <p className="text-xs sm:text-sm text-zinc-300 font-serif leading-relaxed line-clamp-3 sm:line-clamp-none">
+                {stats.ap === 0
+                  ? 'แต้มการกระทำ (AP) หมดลงแล้ว โปรดกลับสู่ห้องขังหรือกดปุ่ม "หลับตาพักผ่อนข้ามคืน" ด้านบน'
+                  : isSecretDuelWoundedReady(stats, 'crow')
+                  ? 'อีกาโลหิตยืนตัวตรงนิ่งขรึมกว่าปกติ... แต่กลิ่นเลือดสดและเขม่าดินปืนกลับลอยซึมออกมาจากใต้ผ้าคลุมขนนกสีดำ'
+                  : stats.crowAffinity > 75 && stats.crowGuardedness < 25
+                  ? 'อีกาโลหิตถอดหมวกเกราะเหล็กออก เผยเรือนผมสีเงินและนัยน์ตาสีเลือดที่จ้องมองคุณอย่างลุ่มหลงเหนือราวระเบียงหิน...'
+                  : 'อีกาโลหิตแห่งเคนเฮิร์สต์ยืนกุมดาบชิคาเงะเปื้อนเลือดอยู่เบื้องหน้าคุณ ท่ามกลางสายลมหนาวของยาร์แธม'}
+              </p>
+
+              {/* 4 Dedicated Bloody Crow Actions */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 pt-1">
+                <button
+                  onClick={handleCrowMatchPride}
+                  disabled={stats.ap < 1}
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    stats.ap < 1
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Shield className="w-4 h-4 text-slate-300 shrink-0" />
+                    <span className="truncate">โต้คารมอย่างทระนง (-1 AP)</span>
+                  </div>
+                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+
+                <button
+                  onClick={handleCrowTendChikage}
+                  disabled={stats.ap < 1}
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    stats.ap < 1
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Heart className="w-4 h-4 text-rose-500 shrink-0" />
+                    <span className="truncate">ทำแผลจากคำสาปดาบชิคาเงะ (-1 AP)</span>
+                  </div>
+                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+
+                <button
+                  onClick={handleCrowOfferElixir}
+                  disabled={stats.ap < 1}
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    stats.ap < 1
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Wine className="w-4 h-4 text-amber-400 shrink-0" />
+                    <span className="truncate">
+                      ถวายยาโลหิตปรุงพิเศษ (-1 AP) ({stats.inventory.bloodElixir || 0})
+                    </span>
+                  </div>
+                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+
+                <button
+                  onClick={handleCrowAskCainhurst}
+                  disabled={stats.ap < 2}
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    stats.ap < 2
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Castle className="w-4 h-4 text-sky-300 shrink-0" />
+                    <span className="truncate">ถามถึงปราสาทหิมะเคนเฮิร์สต์ (-2 AP)</span>
+                  </div>
+                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  onClick={() => setShowBloodRitual(true)}
+                  disabled={stats.ap < 2}
+                  className={`min-h-[40px] px-4 py-2 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-center gap-2 ${
+                    stats.ap < 2
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'border-rose-800/80 bg-zinc-900/90 hover:bg-[#881337]/40 text-rose-100 cursor-pointer'
+                  }`}
+                >
+                  <Droplet className="w-4 h-4 text-rose-400 shrink-0" />
+                  <span>พิธีถ่ายเลือด / ปรุงยา (-2 AP)</span>
+                </button>
+                <button
+                  onClick={() => setShowGiftModal(true)}
+                  className="min-h-[40px] px-4 py-2 rounded text-xs sm:text-sm font-serif border border-rose-700/70 bg-rose-950/50 hover:bg-rose-900/60 text-rose-100 transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Gift className="w-4 h-4 text-rose-300 shrink-0" />
+                  <span>มอบของขวัญให้อีกาโลหิต</span>
+                </button>
+              </div>
+              {currentLocation === 'cell' && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    audioManager.playClick();
+                    handleSleepAndAdvanceDay();
+                  }}
+                  className="w-full min-h-[40px] px-4 py-2 rounded text-xs sm:text-sm font-serif border border-indigo-700/70 bg-indigo-950/45 hover:bg-indigo-900/60 text-indigo-100 transition flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <div className="flex items-center space-x-2 min-w-0">
+                    <BedDouble className="w-4 h-4 text-indigo-300 shrink-0" />
+                    <span className="truncate font-semibold">
+                      พักผ่อน / นอนหลับบนเตียงฟาง (Sleep &amp; Rest)
+                    </span>
+                  </div>
+                  <span className="text-[11px] font-mono text-indigo-200/85 shrink-0">
+                    ข้ามถึงเช้า · HP +20
+                  </span>
+                </button>
+              )}
+              {isCrowLiveChatUnlocked && (
+                <button
+                  type="button"
+                  onClick={() => openLiveFourthWallChat('crow')}
+                  className="w-full min-h-[42px] px-4 py-2 rounded text-xs sm:text-sm font-serif border border-violet-500/80 bg-gradient-to-r from-violet-950/80 via-rose-950/70 to-zinc-900 hover:from-violet-900/80 hover:to-rose-900/80 text-violet-100 shadow-[0_0_18px_rgba(139,92,246,0.35)] transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-violet-300 animate-pulse shrink-0" />
+                  <span>เอ่ยเสียงกระซิบในความมืด (พิมพ์ข้อความเอง)</span>
+                </button>
+              )}
+            </div>
+          ) : currentLocation !== 'cell' ? (
+            /* 2B. OUTSIDE EXPLORATION HUB (Stay at current location with clear travel controls) */
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-1.5">
+                <span className="text-xs uppercase font-mono tracking-widest text-amber-400 font-bold flex items-center space-x-1.5">
+                  <Compass className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                  <span>{LOCATION_LABELS[currentLocation]}</span>
+                </span>
+                <span className="text-[10px] sm:text-[11px] font-mono text-zinc-400 tabular-nums">
+                  {isEscortedOutside && stats.isHunterPresent
+                    ? 'นักล่าติดตามคุ้มกันอยู่ข้างกาย'
+                    : 'กำลังลอบสำรวจเพียงลำพัง'}{' '}
+                  · AP คงเหลือ {stats.ap}
+                </span>
+              </div>
+
+              <p className="text-xs sm:text-sm text-zinc-300 font-serif leading-relaxed">
+                {stats.ap <= 0
+                  ? 'พละกำลัง (AP) ของเจ้าหมดลงแล้ว โปรดเปิดกระเป๋าใช้ขนมปัง/ยาชูกำลัง หรือกลับสู่ห้องขังใต้ดินเพื่อพักผ่อน'
+                  : stats.ap <= 3
+                  ? 'ลมหายใจของเจ้าเริ่มหอบถี่จากการสำรวจข้างนอก... สามารถใช้ขนมปัง (+3 AP) เพื่อสำรวจต่อ หรือเดินทางกลับห้องขังใต้ดินได้'
+                  : `คุณยังคงอยู่ที่ "${LOCATION_LABELS[currentLocation]}" — เลือกทำกิจกรรมต่อที่นี่ ย้ายไปยังสถานที่อื่น หรือย่องกลับห้องขังใต้ดิน`}
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={openExplorationHere}
+                  className="text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border border-rose-700/80 bg-rose-950/55 hover:bg-rose-900/70 text-rose-100 transition flex items-center justify-between gap-2 cursor-pointer group"
+                >
+                  <div className="flex items-center space-x-2 min-w-0">
+                    <Compass className="w-4 h-4 text-rose-300 shrink-0" />
+                    <span className="truncate font-semibold">ทำกิจกรรมต่อที่นี่</span>
+                  </div>
+                  <span className="text-rose-300 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={openExplorationPicker}
+                  className="text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border border-amber-700/70 bg-amber-950/45 hover:bg-amber-900/60 text-amber-100 transition flex items-center justify-between gap-2 cursor-pointer group"
+                >
+                  <div className="flex items-center space-x-2 min-w-0">
+                    <Sparkles className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span className="truncate font-semibold">เดินทางไปสถานที่อื่น</span>
+                  </div>
+                  <span className="text-amber-300 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleReturnToCell}
+                  className="text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border border-zinc-700 bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 transition flex items-center justify-between gap-2 cursor-pointer group"
+                >
+                  <div className="flex items-center space-x-2 min-w-0">
+                    <ArrowLeft className="w-4 h-4 text-sky-400 shrink-0" />
+                    <span className="truncate font-semibold">กลับสู่ห้องขังใต้ดิน</span>
+                  </div>
+                  <span className="text-sky-400 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowInventory(true)}
+                  className="flex-1 min-h-[38px] px-3 py-1.5 rounded text-xs font-serif border border-emerald-700/70 bg-emerald-950/35 hover:bg-emerald-900/50 text-emerald-100 transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Package className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  <span>เปิดกระเป๋าใช้เสบียง (ขนมปัง: {stats.inventory.bread || 0})</span>
+                </button>
+                {isEscortedOutside && stats.isHunterPresent && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleTalkToHunter}
+                      disabled={stats.ap < 1}
+                      className="min-h-[38px] px-3 py-1.5 rounded text-xs font-serif border border-zinc-700 bg-zinc-900/90 hover:bg-[#881337]/30 disabled:opacity-40 text-zinc-200 transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5 text-rose-400 shrink-0" />
+                      <span>คุยกับนักล่า (-1 AP)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleTreatHunter}
+                      disabled={stats.ap < 1}
+                      className="min-h-[38px] px-3 py-1.5 rounded text-xs font-serif border border-zinc-700 bg-zinc-900/90 hover:bg-[#881337]/30 disabled:opacity-40 text-zinc-200 transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Heart className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <span>ทำแผล (-1 AP)</span>
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          ) : (
+            /* 2C. MAIN MALE HUNTER HUB INTERACTION MENU (Subterranean Cell) */
+            <div className="space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-1.5">
+                <span className="text-xs uppercase font-mono tracking-widest text-rose-500 font-bold flex items-center space-x-1.5">
+                  {fourthWallStage >= 2 && <Eye className="w-3.5 h-3.5 text-rose-400 animate-pulse" />}
+                  <span>
+                    {fourthWallStage >= 2
+                      ? `ห้องขังใต้ดิน (กำลังจ้องมองเวลา ${realClock} น.)`
+                      : 'ห้องขังใต้ดิน (เมนูหลักประจำวัน)'}
+                  </span>
+                </span>
+                <span className="text-[10px] sm:text-[11px] font-mono text-zinc-400">
+                  {stats.isHunterPresent
+                    ? fourthWallStage >= 2
+                      ? 'สายตาของเขามองทะลุเงา... ราวกับเห็นสิ่งใดซ่อนอยู่หลังนัยน์ตาคุณ'
+                      : stats.yandereActive
+                      ? 'นักล่าเฝ้าอยู่ข้างกายไม่ยอมละสายตา'
+                      : 'นักล่าพิงกำแพงอยู่ในเงามืด'
+                    : 'ห้องขังเงียบสงัด (นักล่าออกไปล่าอสูร)'}
+                </span>
+              </div>
+
+              <p className="text-xs sm:text-sm text-zinc-300 font-serif leading-relaxed line-clamp-2 sm:line-clamp-none">
+                {stats.ap === 0
+                  ? 'แต้มการกระทำ (AP) ในช่วงเวลานี้หมดลงแล้ว โปรดกดปุ่ม "หลับตาพักผ่อน" ด้านบนเพื่อก้าวข้ามคืนสู่วันใหม่'
+                  : stats.isHunterPresent
+                  ? isSecretDuelWoundedReady(stats, 'hunter')
+                    ? 'เขายืนนิ่งขรึมปิดบังสีข้างใต้เสื้อคลุมสีดำ... แต่สายตาของหมอกลับสังเกตเห็นคราบเลือดสดซึมผ่านเนื้อผ้าเป็นรอยยาวเรียบกริบ'
+                    : fourthWallStage >= 2
+                    ? `นัยน์ตาสีแดงฉานใต้ปีกหมวกจ้องมองตรงมาที่คุณท่ามกลางความเงียบงัน (${realClock} น.)`
+                    : stats.yandereActive
+                    ? 'ดวงตาสีแดงฉานใต้หมวกปีกกว้างจ้องมองคุณไม่กะพริบ เขาไม่ยอมให้คุณอยู่ห่างสายตาแม้แต่วินาทีเดียว...'
+                    : 'ซี่กรงเหล็กเย็นเยียบ เงาทะมึนของนักล่าในชุดคลุมสีเข้มยืนคุมเชิงอยู่ในมุมมืด คอยระแวงระวังภัยจากภายนอก'
+                  : 'ห้องขังเงียบสงัด... นักล่าในชุดโค้ทสีดำยังไม่กลับเข้ามา คุณสามารถรดน้ำดอกไม้ ทำพิธีถ่ายเลือดปรุงยาโลหิต หรือแอบลอบออกไปข้างนอกได้'}
+              </p>
+
+              {/* 4 Core Activity Buttons */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 pt-1">
+                <button
+                  onClick={handleTalkToHunter}
+                  disabled={stats.ap < 1 || !stats.isHunterPresent}
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    stats.ap < 1 || !stats.isHunterPresent
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : fourthWallStage >= 2
+                      ? 'bg-rose-950/40 hover:bg-[#881337]/50 border-rose-800/80 hover:border-rose-500 text-rose-100 cursor-pointer'
+                      : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <MessageSquare className="w-4 h-4 text-rose-500 shrink-0" />
+                    <span className="truncate">
+                      {fourthWallStage >= 2
+                        ? 'สบตาเอ่ยถามท่ามกลางความมืด (-1 AP)'
+                        : 'พูดคุยกับนักล่า (-1 AP)'}{' '}
+                      {!stats.isHunterPresent && '(ไม่อยู่)'}
+                    </span>
+                  </div>
+                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+
+                <button
+                  onClick={handleTreatHunter}
+                  disabled={stats.ap < 1 || !stats.isHunterPresent}
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    stats.ap < 1 || !stats.isHunterPresent
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Heart className="w-4 h-4 text-emerald-500 shrink-0" />
+                    <span className="truncate">
+                      ทำแผลให้เขา (สมุนไพร/กุหลาบ) (-1 AP){' '}
+                      {!stats.isHunterPresent && '(ไม่อยู่)'}
+                    </span>
+                  </div>
+                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+
+                <button
+                  onClick={() => setShowBloodRitual(true)}
+                  disabled={stats.ap < 2}
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    stats.ap < 2
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Droplet className="w-4 h-4 text-rose-400 shrink-0" />
+                    <span className="truncate">พิธีถ่ายเลือด / ปรุงยาโลหิต (-2 AP)</span>
+                  </div>
+                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+
+                <button
+                  onClick={handleTryOpenExploration}
+                  disabled={stats.ap < 3}
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    stats.ap < 3
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
+                  }`}
+                >
+                  <div className="flex items-center space-x-2">
+                    <Compass className="w-4 h-4 text-amber-500 shrink-0" />
+                    <span className="truncate">แอบลอบออกไปข้างนอก (4 สถานที่) (-3 AP)</span>
+                  </div>
+                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                </button>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => setShowGiftModal(true)}
+                  disabled={!stats.isHunterPresent}
+                  className={`flex-1 min-h-[40px] px-4 py-2 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-center gap-2 ${
+                    !stats.isHunterPresent
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                      : 'border-amber-700/70 bg-amber-950/40 hover:bg-amber-900/50 text-amber-100 cursor-pointer'
+                  }`}
+                >
+                  <Gift className="w-4 h-4 text-amber-300 shrink-0" />
+                  <span>
+                    มอบของขวัญให้นักล่า (ดอกไม้ / โอสถ / ของกำนัล){' '}
+                    {!stats.isHunterPresent && '(ไม่อยู่)'}
+                  </span>
+                </button>
+                {isCrowStalkerLocked(stats) && (
+                  <button
+                    onClick={() => {
+                      setActiveCompanion('crow');
+                      setCrowPoseOverride('unmasked');
+                      if (isSecretDuelWoundedReady(statsRef.current, 'crow')) {
+                        triggerSecretDuelFollowUpScene('crow');
+                      }
+                    }}
+                    className="min-h-[40px] px-3.5 py-2 rounded text-xs sm:text-sm font-serif border border-rose-700/80 bg-rose-950/60 hover:bg-rose-900/70 text-rose-100 transition flex items-center justify-center gap-1.5 cursor-pointer"
+                    title="อีกาโลหิตเฝ้าติดไม่ยอมห่าง มาหาคุณที่ห้องขังทุกวัน"
+                  >
+                    <Castle className="w-4 h-4 text-rose-300 shrink-0" />
+                    <span>คุยกับอีกาโลหิตที่ซี่กรง</span>
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playClick();
+                  handleSleepAndAdvanceDay();
+                }}
+                className="w-full min-h-[42px] px-4 py-2 rounded text-xs sm:text-sm font-serif border border-indigo-700/70 bg-indigo-950/45 hover:bg-indigo-900/60 text-indigo-100 transition flex items-center justify-between gap-2 cursor-pointer group"
+              >
+                <div className="flex items-center space-x-2 min-w-0">
+                  <BedDouble className="w-4 h-4 text-indigo-300 shrink-0" />
+                  <span className="truncate font-semibold">
+                    พักผ่อน / นอนหลับบนเตียงฟาง (Sleep &amp; Rest)
+                  </span>
+                </div>
+                <span className="text-[11px] font-mono text-indigo-200/85 shrink-0">
+                  ข้ามถึงเช้า · HP +20
+                </span>
+              </button>
+              {isHunterLiveChatUnlocked && stats.isHunterPresent && (
+                <button
+                  type="button"
+                  onClick={() => openLiveFourthWallChat('hunter')}
+                  className="w-full min-h-[42px] px-4 py-2 rounded text-xs sm:text-sm font-serif border border-violet-500/80 bg-gradient-to-r from-rose-950/85 via-violet-950/75 to-zinc-900 hover:from-rose-900/90 hover:to-violet-900/80 text-rose-100 shadow-[0_0_18px_rgba(225,29,72,0.35)] transition flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <Sparkles className="w-4 h-4 text-rose-300 animate-pulse shrink-0" />
+                  <span>เอ่ยเสียงกระซิบในความมืด (พิมพ์ข้อความเอง)</span>
+                </button>
+              )}
+            </div>
+          )}
+          </div>
+        </div>
+      )}
+
+      {/* Modals: Responsive with max-h-[88dvh] w-[95vw] max-w-2xl */}
+      {showInventory && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 font-serif">
+          <div className="bg-[#121214] border border-zinc-800 w-[95vw] max-w-2xl max-h-[88dvh] rounded-lg p-4 sm:p-6 shadow-2xl flex flex-col space-y-3 text-zinc-200 overflow-hidden">
+            <div className="flex justify-between items-center border-b border-zinc-800 pb-2.5 shrink-0">
+              <h2 className="text-base sm:text-lg font-bold text-rose-500 flex items-center space-x-2">
+                <Package className="w-5 h-5 text-amber-500 shrink-0" />
+                <span>คลังเสบียงใต้พื้นหิน (16-Bit Inventory)</span>
+              </h2>
+              <button
+                onClick={() => setShowInventory(false)}
+                className="p-1 text-zinc-400 hover:text-white cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 overflow-y-auto flex-1 pr-1">
+              {(() => {
+                const ownedKeys = Object.keys(stats.inventory).filter(
+                  (k) =>
+                    Boolean(IT_DATA[k as keyof typeof IT_DATA]) &&
+                    (stats.inventory[k as keyof typeof stats.inventory] || 0) > 0
+                );
+                if (ownedKeys.length === 0) {
+                  return (
+                    <div className="col-span-full py-10 text-center text-sm text-zinc-400 bg-zinc-950/60 border border-zinc-800 rounded">
+                      ไม่มีเสบียงหรือไอเทมเหลืออยู่ในห้องขัง... ลองแอบออกไปสำรวจ ปลูกพืช หรือปรุงยาเพื่อค้นหาเพิ่มเติม
+                    </div>
+                  );
+                }
+                return ownedKeys.map((k) => {
+                  const item = IT_DATA[k as keyof typeof IT_DATA];
+                  const count = stats.inventory[k as keyof typeof stats.inventory] || 0;
+                  return (
+                    <div
+                      key={k}
+                      className="bg-zinc-900 border border-zinc-800 rounded p-3 flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex justify-between items-center mb-1.5">
+                          <div className="w-9 h-9 bg-zinc-950 border border-zinc-800 rounded flex items-center justify-center">
+                            <PixelItemIcon itemKey={k} size={28} />
+                          </div>
+                          <span className="text-xs font-mono bg-zinc-800 px-2 py-0.5 rounded text-zinc-300">
+                            x{count}
+                          </span>
+                        </div>
+                        <h3 className="font-semibold text-sm text-zinc-100">{item.name}</h3>
+                        <p className="text-xs text-zinc-400 font-sans">{item.desc}</p>
+                      </div>
+                      {item.effect && Object.keys(item.effect).length > 0 && (
+                        <button
+                          onClick={() => {
+                            if (count <= 0) return;
+                            let nextCords = stats.cordsConsumed || 0;
+                            if (k === 'umbilicalCord') {
+                              nextCords += 1;
+                            }
+                            const apGain = 'ap' in item.effect ? Number(item.effect.ap || 0) : 0;
+                            const hpGain = 'hp' in item.effect ? Number(item.effect.hp || 0) : 0;
+                            setStats((prev) => ({
+                              ...prev,
+                              ap: apGain > 0 ? Math.min(15, prev.ap + apGain) : prev.ap,
+                              cordsConsumed: nextCords,
+                              inventory: {
+                                ...prev.inventory,
+                                [k]: Math.max(0, (prev.inventory[k as keyof typeof prev.inventory] || 0) - 1),
+                              },
+                            }));
+                            ch(item.effect);
+                            const badges = computeStatBadges(item.effect);
+                            if (apGain > 0 && hpGain > 0) {
+                              triggerFeedbackFX('affection');
+                              showToast(`ฟื้นฟู +${apGain} AP และ +${hpGain} HP จาก ${item.name}`, '🍞', k);
+                            } else if (apGain > 0) {
+                              triggerFeedbackFX('affection');
+                              showToast(`ฟื้นฟู +${apGain} AP จาก ${item.name}`, '✨', k);
+                            } else if (hpGain > 0) {
+                              showToast(`ฟื้นฟู +${hpGain} HP จาก ${item.name}`, '❤️', k);
+                            } else {
+                              showToast(`ใช้งาน: ${item.name}`, '✦', k);
+                            }
+                            if (badges.length > 0) {
+                              const customNoteText =
+                                k === 'dreamNote'
+                                  ? 'คุณคลี่กระดาษยับยู่ยี่ที่เขียนด้วยลายมือของตัวเองจากรอบก่อน... บรรทัดสุดท้ายเปื้อนรอยหมึกสีม่วงคล้ำเขียนซ้ำๆ ว่า "เขาไม่เคยลืมเลยแม้แต่ครั้งเดียว" ภาพความทรงจำที่หลุดลอยค่อยๆ ย้อนกลับเข้าสู่ดวงตาของคุณ'
+                                  : k === 'bloodPetal'
+                                  ? 'คุณบี้กลีบดอกไม้สีเลือดแห้งกรอบจนแตกเป็นผงละเอียด กลิ่นสนิมเหล็กและเดจาวูฉุนกึกลอยขึ้นมาแตะจมูก ราวกับทั้งห้องขังและตัวเขาเคยเห็นดอกไม้นี้บานท่ามกลางกองเลือดมาก่อนแล้ว'
+                                  : apGain > 0 && hpGain > 0
+                                  ? `คุณรับประทาน "${item.name}"... ความหิวโหยและอ่อนล้าค่อยๆ บรรเทาลง เรี่ยวแรงกลับมาพร้อมสำรวจต่อ (+${apGain} AP, +${hpGain} HP)`
+                                  : apGain > 0
+                                  ? `คุณดื่ม "${item.name}"... ความอ่อนล้าค่อยๆ สลายหายไป เรี่ยวแรงและสมาธิกลับคืนมา (+${apGain} AP)`
+                                  : hpGain > 0
+                                  ? `คุณใช้ "${item.name}"... บาดแผลเริ่มสมานและพลังชีวิตค่อยๆ ฟื้นฟูขึ้น (+${hpGain} HP)`
+                                  : `คุณตัดสินใจใช้งาน "${item.name}"... กลิ่นอายลึกลับแผ่ซ่านเข้าสู่ร่างกายของคุณ`;
+                              openResultReading(
+                                'ผู้บรรยาย',
+                                customNoteText,
+                                undefined,
+                                `✦ ใช้งานไอเทม: ${item.name}`,
+                                badges
+                              );
+                            }
+                            if (k === 'umbilicalCord' && nextCords >= 3) {
+                              setTimeout(() => {
+                                const climax = checkClimaxThresholds({ ...stats, cordsConsumed: nextCords });
+                                if (climax) triggerClimaxPrompt(climax);
+                              }, 400);
+                            }
+                          }}
+                          disabled={count <= 0}
+                          className="mt-3 w-full min-h-[38px] py-1.5 bg-[#881337]/40 hover:bg-[#881337] disabled:opacity-40 text-xs font-semibold uppercase tracking-wider rounded border border-rose-900/50 transition cursor-pointer"
+                        >
+                          ใช้งาน
+                        </button>
+                      )}
+                    </div>
+                  );
+                });
+              })()}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showBloodRitual && (
+        <BloodRitualModal
+          stats={stats}
+          activeCompanion={activeCompanion}
+          isHunterPresentHere={
+            (currentLocation === 'cell' && stats.isHunterPresent) ||
+            (isEscortedOutside && activeCompanion === 'hunter' && stats.isHunterPresent)
+          }
+          onExecute={handleBloodRitualExecute}
+          onClose={() => setShowBloodRitual(false)}
+        />
+      )}
+
+      {showExploration && (
+        <ExplorationSubMenuModal
+          stats={stats}
+          guardedness={stats.guardedness}
+          isHunterPresent={stats.isHunterPresent}
+          isBloodMoon={stats.isBloodMoon}
+          initialLocationId={exploreInitialLocation}
+          onExecuteSubAction={handleExecuteSubAction}
+          onOpenGarden={() => {
+            setShowExploration(false);
+            setExploreInitialLocation(null);
+            setShowGarden(true);
+          }}
+          onClose={() => {
+            setShowExploration(false);
+            setExploreInitialLocation(null);
+          }}
+        />
+      )}
+
+      {/* Low AP Outside Warning Modal (AP <= 3) */}
+      {lowApWarningOpen && currentLocation !== 'cell' && (
+        <div className="fixed inset-0 z-[55] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 font-serif animate-fadeIn">
+          <div className="w-[95vw] max-w-md bg-[#121216] border border-amber-700/75 rounded-lg p-5 shadow-[0_0_40px_rgba(0,0,0,0.9)] space-y-4 text-zinc-100">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-6 h-6 text-amber-400 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <h3 className="text-base font-bold text-amber-300">
+                  พละกำลัง (AP) ใกล้หมดแล้ว ({stats.ap}/10)
+                </h3>
+                <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
+                  พละกำลัง (AP) ของเจ้าใกล้หมดแล้ว ต้องการกลับห้องขังเลยหรือไม่?
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playClick();
+                  setLowApWarningOpen(false);
+                  handleReturnToCell();
+                }}
+                className="w-full min-h-[42px] px-4 py-2 rounded border border-sky-700/80 bg-sky-950/55 hover:bg-sky-900/70 text-sky-100 text-xs sm:text-sm font-semibold transition flex items-center justify-between cursor-pointer"
+              >
+                <span>กลับสู่ห้องขังใต้ดินทันที</span>
+                <span>◀</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playClick();
+                  setLowApWarningOpen(false);
+                  lowApDismissedForRunRef.current = true;
+                  setShowInventory(true);
+                }}
+                className="w-full min-h-[42px] px-4 py-2 rounded border border-emerald-700/80 bg-emerald-950/55 hover:bg-emerald-900/70 text-emerald-100 text-xs sm:text-sm font-semibold transition flex items-center justify-between cursor-pointer"
+              >
+                <span>เปิดกระเป๋าใช้ไอเทมฟื้นฟู AP (เช่น ขนมปัง / ชาสมุนไพร)</span>
+                <Package className="w-4 h-4 text-emerald-300 shrink-0" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playClick();
+                  lowApDismissedForRunRef.current = true;
+                  setLowApWarningOpen(false);
+                }}
+                className="w-full min-h-[42px] px-4 py-2 rounded border border-zinc-700 bg-zinc-900/90 hover:bg-zinc-800 text-zinc-200 text-xs sm:text-sm font-semibold transition flex items-center justify-between cursor-pointer"
+              >
+                <span>ฝืนอยู่ต่ออีกสักพัก</span>
+                <span>▶</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {showGarden && (
+        <GardenPlotModal
+          plots={stats.gardenPlots}
+          currentDay={stats.day}
+          ap={stats.ap}
+          seeds={{
+            lumenSeed: stats.inventory.lumenSeed || 0,
+            bloodRoseSeed: stats.inventory.bloodRoseSeed || 0,
+            moonFlowerSeed: stats.inventory.moonFlowerSeed || 0,
+            bloodHerbSeed: stats.inventory.bloodHerbSeed || 0,
+            subterraneanFruitSeed: stats.inventory.subterraneanFruitSeed || 0,
+          }}
+          boneMeal={stats.inventory.boneMeal || 0}
+          onTill={handleTillPlot}
+          onPlant={handlePlantSeed}
+          onWater={handleWaterPlot}
+          onFertilize={handleFertilizePlot}
+          onHarvest={handleHarvestPlot}
+          onForageGarden={handleForageGarden}
+          onClose={() => setShowGarden(false)}
+        />
+      )}
+
+      {showGallery && (
+        <CutsceneGalleryModal
+          cgs={cgs}
+          endings={endings}
+          onClose={() => setShowGallery(false)}
+          onSelectCG={() => {}}
+          onReplayCG={handleReplayCG}
+          onReplayEnding={handleReplayEnding}
+        />
+      )}
+
+      {showFlowchart && (
+        <StoryFlowchartModal
+          stats={stats}
+          endings={endings}
+          onRewindToCheckpoint={handleRewindToCheckpoint}
+          onClose={() => setShowFlowchart(false)}
+        />
+      )}
+
+      {showDialogueLog && (
+        <DialogueLogModal
+          day={stats.day}
+          entries={dialogueLog}
+          onClose={() => setShowDialogueLog(false)}
+        />
+      )}
+
+      {showEnding30Glitch && (
+        <Ending30FoundYouOverlay
+          onComplete={() => {
+            setShowEnding30Glitch(false);
+            const end30 = ENDINGS_DATA.find((e) => e.id === 30);
+            if (end30) {
+              setActiveEpilogue(end30);
+            }
+          }}
+        />
+      )}
+
+      {activeEpilogue && (
+        <EpilogueModal
+          ending={activeEpilogue}
+          totalEndings={endings.length}
+          onClose={() => setActiveEpilogue(null)}
+          onReturnToTitle={onReturnToTitle}
+        />
+      )}
+
+      {showSaveModal && (
+        <SaveLoadModal
+          stats={stats}
+          endings={endings}
+          currentLocation={currentLocation}
+          activeCompanion={activeCompanion}
+          onClose={() => setShowSaveModal(false)}
+          onSaveLocal={(label) => {
+            audioManager.playSuccessChime();
+            showToast(`บันทึกสำเร็จ: ${label}`, '💾');
+          }}
+          onLoadDecoded={(loadedStats, unlockedEndingIds, code, loadedLocation, loadedCompanion) => {
+            // Hard-guard: NEVER allow any ending to auto-trigger immediately upon loading a save
+            markSaveJustLoaded();
+            playerActedAfterLoadRef.current = false;
+            ending30FiredRef.current = false;
+            prevMaxAwareRef.current = Math.max(
+              loadedStats.hunterAwareness ?? 0,
+              loadedStats.crowAwareness ?? 0
+            );
+            setShowEnding30Glitch(false);
+            setActiveEpilogue(null);
+            setLowApWarningOpen(false);
+            lowApDismissedForRunRef.current = false;
+            hunterEscortActiveRef.current = false;
+            setStats(loadedStats);
+            if (loadedLocation) {
+              setCurrentLocation(loadedLocation);
+            }
+            if (loadedCompanion) {
+              setActiveCompanion(loadedCompanion);
+            }
+            setCrowPoseOverride(undefined);
+            setIsEscortedOutside(
+              Boolean(
+                loadedLocation &&
+                  loadedLocation !== 'cell' &&
+                  (loadedCompanion || activeCompanion) === 'hunter' &&
+                  loadedStats.isHunterPresent
+              )
+            );
+            setFourthWallDirectGaze(false);
+            setViewMode('HUB');
+            if (unlockedEndingIds.length > 0) {
+              unlockedEndingIds.forEach((id) => onUnlockEnding(id));
+            }
+            setShowSaveModal(false);
+            audioManager.playSuccessChime();
+            showToast(`โหลดเซฟ ${code} เรียบร้อยแล้ว!`, '✨');
+            if (!tryTriggerPostEndingLoadAnomaly(loadedStats, loadedCompanion)) {
+              openResultReading(
+                'ผู้บรรยาย',
+                `ย้อนคืนสู่ความทรงจำเดิมเรียบร้อยแล้ว: วันที่ ${loadedStats.day} (${loadedStats.timePhase}) แสงจันทร์ยังคงสะท้อนเงาของนักล่าในห้องขัง...`
+              );
+            }
+          }}
+        />
+      )}
+      {activeQTE && (
+        <SurvivalQTEModal
+          challenge={activeQTE.challenge}
+          onResolve={(tier: QTEResultTier) => {
+            const current = activeQTE;
+            setActiveQTE(null);
+
+            const rollOutdoorDropNote = (survivedFast: boolean): string => {
+              if (current.challenge.isAlfredArdeoDuel) return '';
+              const loc = current.challenge.locationId;
+              const isCainhurstZone =
+                loc === 'cainhurst_entrance' ||
+                loc === 'cainhurst_hallway' ||
+                loc === 'cainhurst';
+              const dregsChance = isCainhurstZone
+                ? survivedFast
+                  ? 0.9
+                  : 0.55
+                : loc === 'tomb_of_oedon'
+                ? survivedFast
+                  ? 0.45
+                  : 0.25
+                : 0;
+              if (dregsChance > 0 && Math.random() < dregsChance) {
+                setStats((prev) => ({
+                  ...prev,
+                  inventory: {
+                    ...prev.inventory,
+                    bloodDregs: (prev.inventory.bloodDregs || 0) + 1,
+                  },
+                }));
+                showToast(
+                  'ได้รับ: หยาดโลหิตต้องสาป (Blood Dregs) x1! (นำไปถวายแด่ราชินี Annalise)',
+                  '🩸',
+                  'bloodDregs'
+                );
+                return '🩸 คุณเก็บ "หยาดโลหิตต้องสาป (Blood Dregs) x1" จากร่างศัตรูที่ล้มลง (สามารถนำไปถวายแด่ราชินี Annalise เพื่อรับพรโลหิตได้)\n\n';
+              }
+
+              const dropChance =
+                loc === 'forbidden_woods'
+                  ? survivedFast
+                    ? 1.0
+                    : 0.7
+                  : survivedFast
+                  ? 0.75
+                  : 0.45;
+              if (Math.random() >= dropChance) return '';
+              setStats((prev) => ({
+                ...prev,
+                inventory: {
+                  ...prev.inventory,
+                  vermin: (prev.inventory.vermin || 0) + 1,
+                },
+              }));
+              showToast(
+                'ได้รับ: หนอนปรสิต Vermin x1 จากซากอสูร! (นำไปเหยียบต่อหน้า Valtr)',
+                '🐛',
+                'vermin'
+              );
+              return '🐛 คุณพบ "หนอนปรสิต Vermin x1" กลิ้งหลุดออกมาจากร่างอสูรที่พ่ายแพ้ (สามารถนำไปเหยียบทำลายต่อหน้า Valtr แห่งสมาพันธ์ได้)\n\n';
+            };
+
+            if (tier === 'fast') {
+              triggerFeedbackFX('affection');
+              audioManager.playSuccessChime();
+              triggerImpactFX('blood_flash', true);
+              const dropNote = rollOutdoorDropNote(true);
+              if (!dropNote) {
+                showToast('หลบหลีกไวมาก! รอดพ้นโดยไม่เสีย HP เลย', '✦');
+              }
+              current.onSuccess(`${current.challenge.successText}\n\n${dropNote}`);
+              return;
+            }
+            if (tier === 'close') {
+              if (tryDynamicRescue(current.challenge.locationId, false, current.challenge.enemyWeapon)) {
+                return;
+              }
+              const grazeLoss = current.challenge.grazeHpLoss;
+              const grazeDelta = { hp: -grazeLoss };
+              ch(grazeDelta);
+              const dropNote = rollOutdoorDropNote(false);
+              if (!dropNote) {
+                showToast(`หลบได้เฉียดฉิว! โดนเฉี่ยวเล็กน้อย (HP -${grazeLoss})`, '⚠️');
+              }
+              current.onSuccess(
+                `${current.challenge.closeCallText} (โดนเฉี่ยว HP -${grazeLoss})\n\n${dropNote}`,
+                computeStatBadges(grazeDelta)
+              );
+              return;
+            }
+            if (current.onFail) {
+              current.onFail(tier);
+              return;
+            }
+            // 'timeout' or 'wrong' -> roll automatic Ally Rescue according to displayed <= 45% Nearby Chance!
+            applyPlayerDamage(
+              current.challenge.hpLoss,
+              current.challenge.sanityLoss,
+              current.challenge.failText,
+              current.challenge.locationId,
+              tier === 'timeout'
+                ? '⚠️ หมดเวลา QTE! ถูกโจมตีเต็มแรง (บาดเจ็บหนัก)'
+                : '⚠️ กดผิดจังหวะ! ถูกโจมตีเต็มแรง (บาดเจ็บหนัก)',
+              current.challenge.enemyWeapon || 'sawCleaver'
+            );
+          }}
+        />
+      )}
+
+      {showGiftModal && (
+        <GiftModal
+          recipient={activeCompanion === 'crow' ? 'crow' : 'hunter'}
+          inventory={stats.inventory}
+          onGiveGift={handleGiveGift}
+          onClose={() => setShowGiftModal(false)}
+        />
+      )}
+
+      {showRelationships && (
+        <RelationshipsModal
+          stats={stats}
+          initialTab={activeCompanion === 'crow' ? 'crow' : 'hunter'}
+          presentCompanion={
+            activeCompanion === 'crow'
+              ? 'crow'
+              : activeCompanion === 'hunter' &&
+                  stats.isHunterPresent &&
+                  (currentLocation === 'cell' || isEscortedOutside)
+                ? 'hunter'
+                : null
+          }
+          onClose={() => setShowRelationships(false)}
+        />
+      )}
+    </div>
+  );
+}

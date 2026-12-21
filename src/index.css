@@ -1,0 +1,518 @@
+@import "tailwindcss";
+
+/* --- Dynamic Character Live2D CSS Rigging & Combat Screen FX Animations --- */
+
+/* 1. Dignified One-Shot Speak Bounce (NO scaleX/scaleY distortion, NO rotate!) */
+@keyframes speakBounceOnce {
+  0% { transform: translate3d(0, 0, 0); }
+  35% { transform: translate3d(0, -6px, 0); }
+  70% { transform: translate3d(0, 1px, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+/* 2. Foreground Atmospheric Particles (drifting gently IN FRONT of still characters) */
+@keyframes fgMoonDust {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  20% { opacity: 0.72; }
+  60% { opacity: 0.55; }
+  100% { transform: translate3d(var(--drift-x, 38px), var(--drift-y, -42px), 0); opacity: 0; }
+}
+
+@keyframes fgTorchSpark {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  18% { opacity: 0.92; }
+  75% { opacity: 0.58; }
+  100% { transform: translate3d(var(--drift-x, -26px), var(--drift-y, -110px), 0); opacity: 0; }
+}
+
+@keyframes fgSnowDrift {
+  0% { transform: translate3d(0, -6vh, 0); opacity: 0; }
+  12% { opacity: 0.85; }
+  88% { opacity: 0.78; }
+  100% { transform: translate3d(var(--drift-x, -58px), 96vh, 0); opacity: 0; }
+}
+
+/* 3. Portrait Box Entrance (crisp pop without continuous wobble/stretching) */
+@keyframes portraitPopIn {
+  0% { opacity: 0; transform: translate3d(-8px, 6px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* 4. Floating Center Choices Stagger Pop */
+@keyframes floatingChoiceEnter {
+  0% { opacity: 0; transform: translate3d(0, 14px, 0); }
+  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+@keyframes spriteClashLungeLeft {
+  0% { transform: translateX(0px); }
+  25% { transform: translateX(18px); }
+  55% { transform: translateX(-6px); }
+  100% { transform: translateX(0px); }
+}
+
+@keyframes spriteClashLungeRight {
+  0% { transform: translateX(0px); }
+  25% { transform: translateX(-18px); }
+  55% { transform: translateX(6px); }
+  100% { transform: translateX(0px); }
+}
+
+@keyframes screenShakeFX {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  12% { transform: translate3d(-7px, 4px, 0) rotate(-0.45deg); }
+  25% { transform: translate3d(8px, -5px, 0) rotate(0.45deg); }
+  38% { transform: translate3d(-6px, -3px, 0) rotate(-0.3deg); }
+  52% { transform: translate3d(6px, 4px, 0) rotate(0.3deg); }
+  66% { transform: translate3d(-4px, 2px, 0) rotate(-0.18deg); }
+  80% { transform: translate3d(3px, -2px, 0) rotate(0.12deg); }
+}
+
+@keyframes crimsonSlashSweep {
+  0% {
+    opacity: 0;
+    transform: translate(-18%, -12%) rotate(-26deg) scaleX(0.15);
+  }
+  18% {
+    opacity: 1;
+    transform: translate(0%, 0%) rotate(-26deg) scaleX(1.08);
+  }
+  55% {
+    opacity: 0.92;
+    transform: translate(8%, 4%) rotate(-26deg) scaleX(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(22%, 10%) rotate(-26deg) scaleX(1.25);
+  }
+}
+
+@keyframes crimsonSlashCounter {
+  0% {
+    opacity: 0;
+    transform: translate(16%, -10%) rotate(22deg) scaleX(0.2);
+  }
+  22% {
+    opacity: 0.95;
+    transform: translate(0%, 0%) rotate(22deg) scaleX(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-20%, 12%) rotate(22deg) scaleX(1.2);
+  }
+}
+
+@keyframes sparkBurst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--spark-x, 60px), var(--spark-y, -40px)) scale(0.2);
+  }
+}
+
+@keyframes crimsonImpactFlash {
+  0% { opacity: 0; }
+  15% { opacity: 0.58; }
+  45% { opacity: 0.25; }
+  100% { opacity: 0; }
+}
+
+@keyframes cainhurstSnow {
+  0% { transform: translate3d(0, -8vh, 0); opacity: 0; }
+  15% { opacity: 0.88; }
+  85% { opacity: 0.88; }
+  100% { transform: translate3d(-44px, 108vh, 0); opacity: 0; }
+}
+
+@keyframes bloodDropletDrift {
+  0% { transform: translate3d(0, -6vh, 0) scaleY(1.2); opacity: 0; }
+  18% { opacity: 0.72; }
+  82% { opacity: 0.65; }
+  100% { transform: translate3d(18px, 106vh, 0) scaleY(1.5); opacity: 0; }
+}
+
+@keyframes lumenSporeDrift {
+  0% { transform: translate3d(0, 10vh, 0) scale(0.8); opacity: 0; }
+  22% { opacity: 0.8; }
+  75% { opacity: 0.7; }
+  100% { transform: translate3d(26px, -68vh, 0) scale(1.2); opacity: 0; }
+}
+
+@keyframes climaxBladeEmber {
+  0% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0; }
+  20% { opacity: 0.9; }
+  80% { opacity: 0.6; }
+  100% { transform: translate3d(var(--ember-x, -12px), -90px, 0) scale(0.25); opacity: 0; }
+}
+
+.fx-screen-shake {
+  animation: screenShakeFX 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.fx-speak-bounce {
+  animation: speakBounceOnce 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fx-portrait-enter {
+  animation: portraitPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fx-floating-choice {
+  animation: floatingChoiceEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fx-clash-lunge-left {
+  animation: spriteClashLungeLeft 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fx-clash-lunge-right {
+  animation: spriteClashLungeRight 0.48s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.fx-crimson-flash {
+  animation: crimsonImpactFlash 0.55s ease-out both;
+}
+
+/* 5. Instant Visual Feedback FX (100% Silent) */
+@keyframes petalFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12vh, 0) rotate(0deg) scale(0.75);
+  }
+  18% {
+    opacity: 0.95;
+  }
+  75% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--fx-drift-x, 42px), -54vh, 0) rotate(var(--fx-rot, 210deg)) scale(1.1);
+  }
+}
+
+@keyframes blueMoteFloatUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 8vh, 0) scale(0.5);
+  }
+  20% {
+    opacity: 1;
+  }
+  78% {
+    opacity: 0.82;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--fx-drift-x, -28px), -58vh, 0) scale(1.3);
+  }
+}
+
+@keyframes bloodBurstDrop {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 0, 0) scale(0.55);
+  }
+  14% {
+    opacity: 0.96;
+    transform: translate3d(calc(var(--fx-burst-x, 40px) * 0.45), calc(var(--fx-burst-y, -40px) * 0.55), 0) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--fx-burst-x, 80px), calc(var(--fx-burst-y, -30px) + 120px), 0) scale(0.8);
+  }
+}
+
+@keyframes softScreenShakeFX {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-4px, 2px, 0); }
+  45% { transform: translate3d(4px, -2px, 0); }
+  70% { transform: translate3d(-2px, 1px, 0); }
+}
+
+.fx-soft-shake {
+  animation: softScreenShakeFX 0.34s ease-out both;
+}
+
+@keyframes eldritchTremorFX {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  15% { transform: translate3d(-2px, 1px, 0); }
+  30% { transform: translate3d(2px, -1px, 0); }
+  45% { transform: translate3d(-2px, -1px, 0); }
+  65% { transform: translate3d(2px, 1px, 0); }
+  82% { transform: translate3d(-1px, 0px, 0); }
+}
+
+@keyframes lovecraftVignettePulse {
+  0% { opacity: 0; transform: scale(1.06); }
+  25% { opacity: 0.96; transform: scale(1); }
+  70% { opacity: 0.85; transform: scale(0.99); }
+  100% { opacity: 0; transform: scale(1.03); }
+}
+
+.fx-eldritch-tremor {
+  animation: eldritchTremorFX 0.65s ease-in-out both;
+}
+
+.fx-lovecraft-vignette {
+  animation: lovecraftVignettePulse 1.35s ease-in-out both;
+}
+
+/* 6. 2D Weapon Rigging Keyframes (Compositor-only: transform & opacity) */
+@keyframes weaponSpinContinuous {
+  0% { transform: rotate(0deg) scale(1); }
+  50% { transform: rotate(180deg) scale(1.04); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+@keyframes weaponSwingSlashRight {
+  0% { transform: translate3d(-24px, -18px, 0) rotate(-52deg) scale(0.92); opacity: 0.75; }
+  28% { transform: translate3d(26px, 14px, 0) rotate(28deg) scale(1.1); opacity: 1; }
+  60% { transform: translate3d(14px, 4px, 0) rotate(12deg) scale(1.02); opacity: 1; }
+  100% { transform: translate3d(-12px, -8px, 0) rotate(-32deg) scale(0.95); opacity: 0.92; }
+}
+
+@keyframes weaponSwingSlashLeft {
+  0% { transform: translate3d(24px, -18px, 0) scaleX(-1) rotate(-52deg) scale(0.92); opacity: 0.75; }
+  28% { transform: translate3d(-26px, 14px, 0) scaleX(-1) rotate(28deg) scale(1.1); opacity: 1; }
+  60% { transform: translate3d(-14px, 4px, 0) scaleX(-1) rotate(12deg) scale(1.02); opacity: 1; }
+  100% { transform: translate3d(12px, -8px, 0) scaleX(-1) rotate(-32deg) scale(0.95); opacity: 0.92; }
+}
+
+@keyframes weaponPistolRecoil {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  14% { transform: translate3d(-12px, -6px, 0) rotate(-18deg); }
+  40% { transform: translate3d(-4px, -2px, 0) rotate(-6deg); }
+}
+
+@keyframes weaponMuzzleFlash {
+  0%, 100% { opacity: 0; transform: scale(0.3); }
+  12% { opacity: 1; transform: scale(1.35); }
+  32% { opacity: 0.45; transform: scale(0.85); }
+  55% { opacity: 0; transform: scale(0.2); }
+}
+
+.rig-weapon-spin {
+  animation: weaponSpinContinuous 1.15s linear infinite;
+}
+
+.rig-weapon-swing-right {
+  animation: weaponSwingSlashRight 0.92s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.rig-weapon-swing-left {
+  animation: weaponSwingSlashLeft 0.92s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.rig-weapon-recoil {
+  animation: weaponPistolRecoil 1.05s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.rig-muzzle-flash {
+  animation: weaponMuzzleFlash 1.05s ease-out infinite;
+}
+
+/* 7. Cosmic Insight Hallucination Effects (Insight >= 60) */
+@keyframes insightMistBreathe {
+  0%, 100% {
+    opacity: 0.42;
+    transform: scale(1.0);
+  }
+  50% {
+    opacity: 0.78;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes insightStagePulseShake {
+  0%, 84%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  87% {
+    transform: translate3d(-1.5px, 0.8px, 0);
+  }
+  90% {
+    transform: translate3d(1.6px, -0.7px, 0);
+  }
+  93% {
+    transform: translate3d(-1px, -0.5px, 0);
+  }
+  96% {
+    transform: translate3d(0.8px, 0.5px, 0);
+  }
+}
+
+@keyframes insightChoiceTremble {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) skewX(0deg);
+    box-shadow: 0 0 18px rgba(147, 51, 234, 0.42), inset 0 0 14px rgba(126, 34, 206, 0.25);
+  }
+  20% {
+    transform: translate3d(-1.4px, 0.6px, 0) skewX(-0.5deg);
+  }
+  42% {
+    transform: translate3d(1.6px, -0.8px, 0) skewX(0.45deg);
+    box-shadow: 0 0 28px rgba(192, 132, 252, 0.62), inset 0 0 20px rgba(168, 85, 247, 0.35);
+  }
+  65% {
+    transform: translate3d(-1px, -0.5px, 0) skewX(-0.3deg);
+  }
+  82% {
+    transform: translate3d(1.1px, 0.7px, 0) skewX(0.35deg);
+  }
+}
+
+@keyframes insightTextGlitch {
+  0%, 90%, 100% {
+    text-shadow: 0 0 10px rgba(192, 132, 252, 0.65);
+  }
+  92% {
+    text-shadow: -2px 0 rgba(216, 180, 254, 0.85), 2px 0 rgba(244, 63, 94, 0.6);
+  }
+  95% {
+    text-shadow: 1.5px 0 rgba(168, 85, 247, 0.9), -1.5px 0 rgba(129, 140, 248, 0.7);
+  }
+}
+
+.fx-insight-mist {
+  animation: insightMistBreathe 6.5s ease-in-out infinite;
+}
+
+.fx-insight-mist-intense {
+  animation: insightMistBreathe 3.8s ease-in-out infinite;
+}
+
+.fx-insight-pulse-shake {
+  animation: insightStagePulseShake 7.5s ease-in-out infinite;
+}
+
+.fx-insight-pulse-shake-intense {
+  animation: insightStagePulseShake 4.2s ease-in-out infinite;
+}
+
+.fx-hallucination-choice {
+  box-shadow: 0 0 20px rgba(168, 85, 247, 0.45), inset 0 0 12px rgba(126, 34, 206, 0.22);
+}
+
+.fx-hallucination-text {
+  animation: none;
+}
+
+/* 8. Slender Living Corner Tentacle Strands (Insight >= 30) */
+@keyframes strandSwayBL {
+  0%, 100% {
+    transform: rotate(22deg) scale(1);
+  }
+  45% {
+    transform: rotate(31deg) skewX(-3deg) scale(1.04, 1.02);
+  }
+  75% {
+    transform: rotate(17deg) skewX(2deg) scale(0.98, 1.05);
+  }
+}
+
+@keyframes strandSwayTR {
+  0%, 100% {
+    transform: rotate(205deg) scale(1);
+  }
+  40% {
+    transform: rotate(196deg) skewX(3deg) scale(1.04, 1.03);
+  }
+  72% {
+    transform: rotate(212deg) skewX(-2deg) scale(0.97, 1.04);
+  }
+}
+
+@keyframes strandSwayTL {
+  0%, 100% {
+    transform: rotate(148deg) scale(1);
+  }
+  50% {
+    transform: rotate(157deg) skewX(-3deg) scale(1.03, 1.05);
+  }
+  80% {
+    transform: rotate(142deg) skewX(2deg) scale(0.99, 1.02);
+  }
+}
+
+@keyframes strandSwayBR {
+  0%, 100% {
+    transform: rotate(-28deg) scale(1);
+  }
+  48% {
+    transform: rotate(-36deg) skewX(3deg) scale(1.04, 1.03);
+  }
+  78% {
+    transform: rotate(-21deg) skewX(-2deg) scale(0.98, 1.05);
+  }
+}
+
+.fx-strand-bl {
+  animation: strandSwayBL 7.2s ease-in-out infinite;
+}
+
+.fx-strand-tr {
+  animation: strandSwayTR 8.1s ease-in-out infinite;
+}
+
+.fx-strand-tl {
+  animation: strandSwayTL 6.9s ease-in-out infinite;
+}
+
+.fx-strand-br {
+  animation: strandSwayBR 7.7s ease-in-out infinite;
+}
+
+.fx-strand-fast {
+  animation-duration: 5.1s !important;
+}
+
+@keyframes whisperFadeLife {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0) scale(0.96);
+  }
+  18% {
+    opacity: 0.96;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  74% {
+    opacity: 0.9;
+    transform: translate3d(0, -2px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -8px, 0) scale(0.98);
+  }
+}
+
+.fx-whisper-fade {
+  animation: whisperFadeLife 4.2s ease-in-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rig-weapon-spin,
+  .rig-weapon-swing-right,
+  .rig-weapon-swing-left,
+  .rig-weapon-recoil,
+  .rig-muzzle-flash,
+  .fx-screen-shake,
+  .fx-soft-shake,
+  .fx-eldritch-tremor,
+  .fx-insight-mist,
+  .fx-insight-mist-intense,
+  .fx-insight-pulse-shake,
+  .fx-insight-pulse-shake-intense,
+  .fx-hallucination-choice,
+  .fx-hallucination-text,
+  .fx-strand-bl,
+  .fx-strand-tr,
+  .fx-strand-tl,
+  .fx-strand-br,
+  .fx-whisper-fade {
+    animation: none !important;
+  }
+}

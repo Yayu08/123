@@ -1,0 +1,624 @@
+import React, { useState } from 'react';
+import {
+  X,
+  Flower2,
+  Skull,
+  Castle,
+  Church,
+  ShieldCheck,
+  Footprints,
+  AlertTriangle,
+  Eye,
+  Trees,
+  Moon,
+  Flame,
+  Lock,
+  Crown,
+} from 'lucide-react';
+import { GameStats } from '../types/game';
+import { getLocationNearbyPresence } from '../data/companionEncounters';
+
+interface ExplorationSubMenuModalProps {
+  stats: GameStats;
+  guardedness: number;
+  isHunterPresent: boolean;
+  isBloodMoon: boolean;
+  initialLocationId?: string | null;
+  onExecuteSubAction: (
+    locationId: string,
+    actionId: string,
+    isEscorted: boolean
+  ) => void;
+  onOpenGarden: () => void;
+  onClose: () => void;
+}
+
+export function ExplorationSubMenuModal({
+  stats,
+  guardedness,
+  isHunterPresent,
+  isBloodMoon,
+  initialLocationId = null,
+  onExecuteSubAction,
+  onOpenGarden,
+  onClose,
+}: ExplorationSubMenuModalProps) {
+  const [selectedLocation, setSelectedLocation] = useState<string | null>(initialLocationId);
+  const [useHunterEscort, setUseHunterEscort] = useState<boolean>(false);
+
+  const canEscort = guardedness <= 50 && isHunterPresent;
+
+  const locations = [
+    {
+      id: 'garden',
+      title: 'สวนร้างหลังโบสถ์ (Secret Back Courtyard Garden)',
+      desc: 'สวนลูเมนร้างเงียบสงัดหลังโบสถ์ ปกคลุมด้วยหมอกขาวและซุ้มหินเก่าแก่ — จุดนัดพบลับของ Bloody Crow เพื่อหลบสายตาการลาดตระเวนของ Alfred',
+      risk: 'จุดนัดพบลับ: Bloody Crow',
+      riskColor: 'text-emerald-400',
+      icon: Flower2,
+      subActions: [
+        {
+          id: 'garden_meet_crow',
+          title: '1) เข้าพบอีกาโลหิตแห่งเคนเฮิร์สต์ในซุ้มสวนร้าง (เปิดโหมดสานสัมพันธ์อีกาโลหิต)',
+          detail: 'แอบเข้าพบอีกาโลหิตที่ซ่อนตัวในสวนร้างหลังโบสถ์เพื่อหลบเวรยามของ Alfred พร้อม 4 กิจกรรมสานสัมพันธ์ลับ!',
+        },
+        {
+          id: 'garden_rest',
+          title: '2) นั่งพักรับลมสงบสติอารมณ์',
+          detail: 'นั่งชมหมอกจางๆ และสูดดมกลิ่นหอมของดอกไม้สีขาว ฟื้นฟูสติสัมปชัญญะ (+18 สติ)',
+        },
+        {
+          id: 'garden_find_seeds',
+          title: '3) ค้นหาเมล็ดพันธุ์และต้นกล้าดอกไม้',
+          detail: 'ค้นหาตามซอกหินเพื่อเก็บเมล็ดดอกลูเมนหรือดอกไม้หายาก นำไปปลูกในแปลง',
+        },
+        {
+          id: 'garden_manage_plots',
+          title: '4) ดูแลและรดน้ำแปลงดอกไม้ลับหลังโบสถ์',
+          detail: 'เปิดแปลงปลูกดอกไม้เพื่อหว่านเมล็ด รดน้ำ หรือเก็บเกี่ยวดอกไม้ที่โตเต็มที่',
+        },
+        {
+          id: 'garden_pick_flower',
+          title: '5) แอบเด็ดดอกไม้กลับไปฝากนักล่า',
+          detail: 'เลือกดอกลูเมนสีขาวช่อที่งดงามที่สุด ซ่อนใต้เสื้อคลุมไปมอบให้นักล่าในห้องขัง',
+        },
+      ],
+    },
+    {
+      id: 'alleys',
+      title: 'ตรอกมืดแห่งยาร์นัม (Dark Yharnam Alleys)',
+      desc: 'ถนนหินเปียกชื้นกลางเมืองเก่า พื้นที่สำรวจหาเสบียง สมุนไพร และหลบหลีกทหารยามลาดตระเวนทั่วไป',
+      risk: isBloodMoon ? 'อันตรายสูงสุด (คืนจันทร์เลือด)' : 'อันตรายสูง · ยามลาดตระเวน & เสบียง',
+      riskColor: 'text-rose-500',
+      icon: Skull,
+      subActions: [
+        {
+          id: 'alleys_scavenge',
+          title: '1) คุ้ยหาเสบียงขนมปังและยาสมุนไพรตามซากปรักหักพัง',
+          detail: 'ค้นหาเศษอาหารและสมุนไพรตามซอกตึกโบราณ ระวังทหารยามและอสูรเร่ร่อนตามตรอก',
+        },
+        {
+          id: 'alleys_eavesdrop',
+          title: '2) แอบฟังข่าวสารจากเวรยามและชาวเมือง',
+          detail: 'ซุ่มฟังความเคลื่อนไหวของหน่วยลาดตระเวนทั่วไป รับรู้ข่าวสารและเก็บของตกหล่น',
+        },
+        {
+          id: 'alleys_deep_danger',
+          title: '3) เดินลึกเข้าไปในตรอกอับชื้นและแหล่งกบดานอสูร',
+          detail: 'เสี่ยงชีวิตสำรวจจุดอับชื้น มีโอกาสพบเมล็ดดอกไม้จันทราและลุ้นดรอป Vermin จาก QTE!',
+        },
+      ],
+    },
+    {
+      id: 'cainhurst',
+      title: 'ระเบียงหน้าต่างชั้นบน (Upper Window Balcony)',
+      desc: 'ระเบียงหินสูงใต้หอนาฬิกาสำหรับรับลมหนาวและสอดแนมลานพิธี (ปลอดทั้งอีกาโลหิตและไอลีน — อีกาโลหิตย้ายไปสวนร้างหลังโบสถ์แล้ว)',
+      risk: 'ปานกลาง · ชมจันทร์ & สอดแนม',
+      riskColor: 'text-amber-400',
+      icon: Castle,
+      subActions: [
+        {
+          id: 'balcony_gaze_moon',
+          title: '1) รับลมหนาวชมจันทราและผ่อนคลายจิตใจ',
+          detail: 'ยืนเกาะราวหินมองดูดวงจันทร์และหอนาฬิกาอย่างเงียบสงบ (+10 สติ)',
+        },
+        {
+          id: 'balcony_spy_church',
+          title: '2) แอบสอดแนมเวรยามศาสนจักรและเก็บของตกหล่น',
+          detail: 'ชะโงกมองลานพิธีและเก็บตราสัญลักษณ์เคนเฮิร์สต์หรือน้ำหอมดอกไม้จันทรา (-8 ระแวงศาสนจักร)',
+        },
+        {
+          id: 'balcony_meet_knight',
+          title: '3) ตรวจดูร่องรอยเดิมของอีกาโลหิตบนระเบียง',
+          detail: 'ตรวจดูรอยขนนกและโน้ตสั้นๆ ที่บอกพิกัดจุดนัดพบใหม่ ณ "สวนร้างหลังโบสถ์"',
+        },
+      ],
+    },
+    {
+      id: 'forbidden_woods',
+      title: 'ทางเข้าและด้านในกังหันลมริมป่าต้องห้าม (Forbidden Woods Windmill)',
+      desc: 'กังหันลมไม้โบราณและห้องเฟืองไม้กลางป่าต้องห้าม — ศูนย์บัญชาการหลักของ Valtr และสมาพันธ์ The League',
+      risk: 'ปานกลาง-สูง · จุดหลัก Valtr',
+      riskColor: 'text-emerald-400',
+      icon: Trees,
+      subActions: [
+        {
+          id: 'woods_meet_valtr',
+          title: '1) ก้าวเข้าด้านในห้องเฟืองไม้กังหันลมเพื่อพบ Valtr (ช่วงบ่าย-พลบค่ำ)',
+          detail: 'เหยียบทำลายหนอน Vermin ที่ดรอปจาก QTE หรือแบ่งเลือดหมอในห้องเฟืองไม้แห่งสมาพันธ์ The League',
+        },
+        {
+          id: 'woods_hunt_vermin',
+          title: '2) ออกลาดตระเวนล่าอสูรหน้าทางเข้ากังหันลม (QTE ดรอป Vermin)',
+          detail: 'เผชิญหน้าอสูรป่าต้องห้ามใต้ตะเกียงกังหันลมเพื่อเก็บหนอนปรสิต Vermin และโอสถฟื้นกำลัง',
+        },
+        {
+          id: 'woods_gather_herbs',
+          title: '3) เก็บสมุนไพรสดและผงกระดูกสัตว์อสูรบริเวณทางเข้ากังหันลม',
+          detail: 'ค้นหาสมุนไพรห้ามเลือดและปุ๋ยกระดูก (Bone Meal) ตามพุ่มเฟิร์นริมทางเดินกังหันลม',
+        },
+      ],
+    },
+    {
+      id: 'tomb_of_oedon',
+      title: 'ลานหน้าสุสานโอเดียน (Tomb of Oedon)',
+      desc: 'ลานหินสุสานท่ามกลางหมอกเงินและหลุมศพโบราณ จุดเฝ้าระวังหลักเพียงแห่งเดียวของ Eileen the Crow',
+      risk: 'อันตรายสูง · จุดหลัก Eileen',
+      riskColor: 'text-sky-400',
+      icon: Moon,
+      subActions: [
+        {
+          id: 'tomb_meet_eileen',
+          title: '1) เข้าพบ Eileen the Crow ที่ขั้นบันไดสุสาน (ช่วงพลบค่ำ-รัตติกาล)',
+          detail: 'สนทนา ดูแลแผลด้วยสมุนไพร หรือรับฟังเรื่องราวลับของ Hunter of Hunters ตามระดับความเชื่อใจ',
+        },
+        {
+          id: 'tomb_hunt_mad_hunter',
+          title: '2) เผชิญหน้านักล่าคลั่งโลหิตกลางลานสุสาน (QTE)',
+          detail: 'ทดสอบฝีมือรับมือนักล่าวิปลาสเพื่อชิงผ้าพันแผลลูเมน หินลับอาวุธ และลุ้นดรอปหนอน Vermin',
+        },
+        {
+          id: 'tomb_inspect_graves',
+          title: '3) สำรวจหีบเสบียงข้างป้ายหินและพักสงบสติอารมณ์',
+          detail: 'ค้นหาชาสมุนไพรอุ่นๆ พร้อมชำระล้างความเหนื่อยล้าและไอคำสาปใต้สายลมยามค่ำคืน',
+        },
+      ],
+    },
+    {
+      id: 'grand_cathedral',
+      title: 'แท่นบูชาลับเขตวิหาร & ระเบียงหิน (Cathedral Ward Altar & Balcony)',
+      desc: 'ระเบียงหินมองเห็นกังหันลมป่าต้องห้าม แท่นบูชาสตรี และแท่นบูชาอาจารย์ Logarius — จุดหลักของ Alfred แห่ง Executioners',
+      risk: 'ปานกลาง-สูง · จุดหลัก Alfred',
+      riskColor: 'text-amber-400',
+      icon: Flame,
+      subActions: [
+        {
+          id: 'cathedral_meet_alfred',
+          title: '1) เข้าพบ Alfred ที่แท่นบูชาอาจารย์ Logarius / ระเบียงเขตวิหาร',
+          detail: 'สนทนาคำสอน Executioners และทำแผลให้ Alfred (ระวัง: หากสนิทกับอีกาโลหิตเกิน 45 เขาจะคลั่ง Gold Ardeo!)',
+        },
+        {
+          id: 'cathedral_pray_altar',
+          title: '2) คุกเข่าสวดภาวนาหน้าแท่นบูชาลับสตรีแห่งวิหาร',
+          detail: 'จุดเทียนสวดสงบใจใต้รูปสลักสตรีแห่ง Cathedral Ward ฟื้นฟูสติและลดความสงสัยศาสนจักร (-8)',
+        },
+        {
+          id: 'cathedral_search_vestry',
+          title: '3) ยืนสอดแนมและค้นหีบหินบนระเบียงหินเขตวิหาร',
+          detail: 'ชมวิวกังหันลมป่าต้องห้ามใต้แสงจันทร์และลอบเก็บขวดเลือดศักดิ์สิทธิ์กับน้ำอมฤตดอกลูเมน',
+        },
+      ],
+    },
+    {
+      id: 'church_altar',
+      title: 'หอวิจัยศาสนจักร (Research Hall)',
+      desc: 'หอผู้ป่วยและห้องทดลองลับสีเขียวมืดมน พื้นที่สำรวจกลั่นโอสถ หาสมุนไพร และหลบเวรยามนักบวชศาสนจักรทั่วไป',
+      risk: 'อันตรายสูงมาก · ยามศาสนจักร & โอสถ',
+      riskColor: 'text-purple-400',
+      icon: Church,
+      subActions: [
+        {
+          id: 'church_surrender_blood',
+          title: '1) ยอมให้เจาะเลือดปาฏิหาริย์เพื่อแลกกับอาหารและยารักษา',
+          detail: 'ยอมสูญเสียเลือดบางส่วนให้นักบวชเวรยาม ได้รับขนมปังและสมุนไพรชั้นดี แต่สติลดลง',
+        },
+        {
+          id: 'church_steal_records',
+          title: '2) แอบค้นตู้เก็บเอกสารลับและขวดยาต้องห้าม',
+          detail: 'อาศัยจังหวะยามเผลอค้นหาเอกสารลับและวัตถุโบราณ (มีโอกาสพบสะดือทารกศักดิ์สิทธิ์)',
+        },
+        {
+          id: 'church_brew_elixir',
+          title: '3) ลอบกลั่น "ยาโลหิตปรุงพิเศษ" จากโต๊ะโอสถ',
+          detail: 'สกัดยาโลหิตปรุงพิเศษ (Blood-Herb Elixir) และน้ำอมฤตดอกลูเมนท่ามกลางการตรวจตราของเวรยาม',
+        },
+      ],
+    },
+    {
+      id: 'cainhurst_throne',
+      title: 'ปราสาทเคนเฮิร์สต์ & ห้องบัลลังก์ราชินี (Forsaken Castle Cainhurst)',
+      desc: 'ปราสาทหิมะต้องสาปของตระกูล Vilebloods — ประกอบด้วยโถงบันไดคู่ทางเข้า โถงทางเดินยาว และแท่นบัลลังก์คู่ของราชินี Annalise',
+      risk:
+        stats.crowAffinity >= 45
+          ? 'ปลดล็อกแล้ว · Vilebloods & Annalise'
+          : `ล็อก (ต้องการอีกาโลหิต ≥ 45 · ปัจจุบัน ${stats.crowAffinity}/45)`,
+      riskColor: stats.crowAffinity >= 45 ? 'text-rose-400' : 'text-zinc-500',
+      icon: Crown,
+      locked: stats.crowAffinity < 45,
+      subActions: [
+        {
+          id: 'cainhurst_explore_entrance',
+          title: '1) ก้าวเข้าสู่โถงบันไดคู่ทางเข้าปราสาท (Cainhurst Entrance Hall)',
+          detail: 'สำรวจรูปปั้นหินอ่อนและโถงบันไดคู่พรมแดง เก็บตราสัญลักษณ์เคนเฮิร์สต์และลุ้นดรอป Blood Dregs จาก QTE!',
+        },
+        {
+          id: 'cainhurst_walk_hallway',
+          title: '2) เดินเลียบโถงทางเดินยาวสู่ห้องราชินี (Cainhurst Royal Hallway)',
+          detail: 'เดินผ่านโถงเสาหินและคบเพลิงโบราณเคียงข้างเงาของอีกาโลหิต เสริมความภูมิใจและความลุ่มหลงโลหิต',
+        },
+        {
+          id: 'cainhurst_visit_annalise',
+          title: '3) เข้าเฝ้าราชินี Annalise ณ ห้องบัลลังก์คู่ (Queen Annalise Throne Room)',
+          detail: 'พูดคุยความรู้ต้องห้าม ถวาย Blood Dregs/ขวดเลือดหมอ เพื่อเข้าภาคี Vilebloods & รับพรโลหิต (ระวังความคลั่ง Alfred!)',
+        },
+      ],
+    },
+    {
+      id: 'oedon_chapel',
+      title: 'โบสถ์โอเดียน (Oedon Chapel)',
+      desc: 'สถานที่ปลอดภัยใต้แสงตะเกียงและโถกำยาน พบกับ Oedon Chapel Dweller, Arianna และแม่ชี Adella',
+      risk: 'ปลอดภัย · ระวังแรงหึงหวงจากขวดเลือด',
+      riskColor: 'text-amber-300',
+      icon: Church,
+      subActions: [
+        {
+          id: 'oedon_talk_dweller',
+          title: '1) สนทนากับ Oedon Chapel Dweller ข้างโถกำยาน',
+          detail: 'พักใจใต้แสงไฟอันอบอุ่น ฟื้นฟูสติสัมปชัญญะ (+12) และลดความสงสัยของศาสนจักร (-10)',
+        },
+        {
+          id: 'oedon_arianna_blood',
+          title: '2) รับ "ขวดเลือดพิเศษของ Arianna" (เสี่ยงหึงหวงรุนแรง!)',
+          detail: 'ได้ขวดเลือดหอมกรุ่นของสตรีแห่งโอเดียน (HP +35) แต่ Male Hunter และ Bloody Crow จะได้กลิ่นและหึงหวงอย่างรุนแรงทันที!',
+        },
+        {
+          id: 'oedon_adella_blood',
+          title: '3) รับ "ขวดเลือดของ Adella" แม่ชีแห่งศาสนจักร (เสี่ยงหึงหวง!)',
+          detail: 'ได้ขวดเลือดศักดิ์สิทธิ์ของ Adella (HP +30) และอาจทำให้ทั้งนักล่า อีกาโลหิต และตัว Adella เองเกิดแรงหึงหวง',
+        },
+      ],
+    },
+    {
+      id: 'iosefkas_clinic',
+      title: 'คลินิกของไอโอเซฟกา (Iosefka\'s Clinic)',
+      desc: 'ห้องตรวจเก่าที่มีเตียงผ่าตัดและน้ำเกลือโลหิต — พบกับ Iosefka (ตัวจริงในวันแรกๆ vs ตัวปลอมจาก The Choir เมื่อคืนดำเนินไป)',
+      risk:
+        stats.day >= 11 || stats.isBloodMoon || stats.churchSuspicion >= 45
+          ? '⚠️ The Choir ตัวปลอมเข้ายึดคลินิกแล้ว!'
+          : 'ปานกลาง · คลินิกรักษาคนไข้',
+      riskColor:
+        stats.day >= 11 || stats.isBloodMoon || stats.churchSuspicion >= 45
+          ? 'text-cyan-300'
+          : 'text-emerald-400',
+      icon: ShieldCheck,
+      subActions: [
+        {
+          id: 'clinic_meet_iosefka',
+          title: '1) เข้าพบ Iosefka ณ ห้องตรวจ',
+          detail: 'ตัวจริงจะช่วยมอบยาและลดความเครียด แต่หากเป็นตัวปลอมจาก The Choir นางจะจ้องจับตาเลือดต้านความคลั่งของคุณ!',
+        },
+        {
+          id: 'clinic_search_supplies',
+          title: '2) ตรวจตู้ยาและโต๊ะเครื่องมือแพทย์',
+          detail: 'ค้นหาขวดเลือดศักดิ์สิทธิ์ สมุนไพร และผ้าพันแผลลูเมนที่เหลืออยู่ในคลินิก',
+        },
+        {
+          id: 'clinic_peek_backroom',
+          title: '3) แอบส่องห้องทดลองด้านหลังคลินิก',
+          detail: 'เปิดประตูไม้เข้าไปดูความลับของ Celestial Emissary (สิ่งมีชีวิตสีฟ้าจาก The Choir) — Insight +6, สติ -8',
+        },
+      ],
+    },
+    {
+      id: 'astral_clocktower',
+      title: 'หอวิจัยและหอนาฬิกาดารา (Research Hall & Astral Clocktower)',
+      desc: 'หอนาฬิกายักษ์ที่แสงจันทร์ส่องผ่านหน้าปัดกระจก — พบ Saint Adeline และ Lady Maria ญาติสายเลือดเคนเฮิร์สต์',
+      risk: 'สูง · เควสต์ Adeline & Lady Maria',
+      riskColor: 'text-sky-300',
+      icon: Moon,
+      subActions: [
+        {
+          id: 'clocktower_saint_adeline',
+          title: '1) ดูแล Saint Adeline และมอบ Brain Fluid',
+          detail: `ตามหาและมอบของเหลวสมองดารา (Brain Fluid ในคลัง: ${stats.inventory.brainFluid || 0}) เพื่อรับความรู้และเศษเสี้ยวแห่งดวงดาว`,
+        },
+        {
+          id: 'clocktower_lady_maria',
+          title: '2) เข้าพบ Lady Maria เบื้องหน้าหน้าปัดนาฬิกาดารา',
+          detail: 'ญาติสายเลือดเคนเฮิร์สต์จะเตือนสติเรื่องคำสาปโลหิตของ Bloody Crow และช่วยชะล้างคำสาป (-12) พร้อมฟื้นสติ (+10)',
+        },
+        {
+          id: 'clocktower_search_fluid',
+          title: '3) ค้นหากล่องยาและ Brain Fluid ในหอวิจัยชั้นบน',
+          detail: 'เก็บ Brain Fluid x1 หรือโอสถกล่อมประสาทที่หลงเหลืออยู่ใต้เงาหน้าปัดนาฬิกา',
+        },
+      ],
+    },
+    {
+      id: 'altar_of_despair',
+      title: 'แท่นบูชาแห่งความสิ้นหวัง (Altar of Despair)',
+      desc: 'ทางลับใต้ดินศาสนจักรที่ส่องแสงลงมายังร่างของ Ebrietas, Daughter of the Cosmos และเสียงคำรามสะท้อนจากมหาวิหารใหญ่',
+      risk:
+        (stats.insight ?? 0) >= 45
+          ? 'ปลดล็อกแล้ว · Great One & Vicar Amelia'
+          : `ล็อก (ต้องการ Insight ≥ 45 · ปัจจุบัน ${stats.insight ?? 0}/45)`,
+      riskColor: (stats.insight ?? 0) >= 45 ? 'text-cyan-300' : 'text-zinc-500',
+      icon: Eye,
+      locked: (stats.insight ?? 0) < 45,
+      subActions: [
+        {
+          id: 'altar_meet_ebrietas',
+          title: '1) สบตาและสื่อสารกับ Ebrietas, Daughter of the Cosmos',
+          detail: 'เปิดรับความจริงเบื้องหลังดวงดาวและเลือดศักดิ์สิทธิ์ (Insight +8, สติ -12) — หาก ??? ≥ 60 นางจะคุยกับผู้เล่นโดยตรง!',
+        },
+        {
+          id: 'altar_offer_curse',
+          title: '2) ถวายร่องรอยคำสาป ณ วงน้ำศักดิ์สิทธิ์หน้าแท่นบูชา',
+          detail: 'ให้ดวงดาวชะล้างคำสาปโลหิตอสูรและคำสาปเคนเฮิร์สต์ (ลด Toxic/Crow Curse) พร้อมรับพรจักรวาล',
+        },
+        {
+          id: 'altar_amelia_cathedral',
+          title: '3) ตามเสียงสวดกรีดร้องขึ้นสู่มหาวิหารใหญ่ (อีเวนต์ Vicar Amelia)',
+          detail:
+            stats.churchSuspicion >= 60
+              ? '⚠️ ความระแวงศาสนจักร ≥ 60 — Vicar Amelia กำลังกลายร่างเป็นอสูรสีขาวกลางมหาวิหาร!'
+              : 'เงี่ยหูฟังความเคลื่อนไหวของ Vicar Amelia กลางมหาวิหารใหญ่ (กลายร่างเต็มขั้นเมื่อความระแวง ≥ 60)',
+        },
+      ],
+    },
+  ];
+
+  const currentLocationObj = locations.find((l) => l.id === selectedLocation);
+
+  const handleActionClick = (actionId: string) => {
+    if (actionId === 'garden_manage_plots') {
+      onOpenGarden();
+      return;
+    }
+    if (selectedLocation) {
+      onExecuteSubAction(selectedLocation, actionId, useHunterEscort);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-serif">
+      <div className="bg-[#121214] border border-zinc-800 w-[95vw] max-w-2xl sm:max-w-3xl max-h-[88dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200">
+        {/* Header */}
+        <div className="flex items-center justify-between p-3 sm:p-4 border-b border-zinc-800 bg-zinc-900/80 shrink-0">
+          <div className="flex items-center space-x-2 text-rose-500">
+            <Footprints className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
+            <h2 className="text-sm sm:text-base font-bold tracking-wider truncate">
+              แอบลอบออกไปข้างนอก (Forbidden Exploration)
+            </h2>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1 text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {/* Hunter Escort Toggle Banner */}
+        <div className="px-3 sm:px-6 py-2 sm:py-3 bg-zinc-950/80 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div className="flex items-center space-x-2">
+            <ShieldCheck
+              className={`w-4 h-4 shrink-0 ${canEscort ? 'text-emerald-400' : 'text-zinc-600'}`}
+            />
+            <span className={canEscort ? 'text-zinc-200 font-semibold text-[11px] sm:text-xs' : 'text-zinc-500 text-[11px] sm:text-xs'}>
+              {canEscort
+                ? 'ชวนนักล่าพาแอบออกไปข้างนอก (ความระแวง <= 50 ปลดล็อกแล้ว!)'
+                : 'ชวนนักล่าพาแอบออกไป (ต้องมีความระแวง <= 50)'}
+            </span>
+          </div>
+
+          {canEscort && (
+            <label className="flex items-center space-x-1.5 cursor-pointer bg-zinc-900 px-2.5 py-1 rounded border border-zinc-800 hover:border-emerald-700 transition">
+              <input
+                type="checkbox"
+                checked={useHunterEscort}
+                onChange={(e) => setUseHunterEscort(e.target.checked)}
+                className="accent-emerald-500"
+              />
+              <span className="text-[11px] sm:text-xs text-emerald-300 font-semibold">
+                {useHunterEscort ? 'ให้นักล่าคุ้มกัน (อันตราย 0%) ✓' : 'เปิดให้นักล่าคุ้มกัน'}
+              </span>
+            </label>
+          )}
+        </div>
+
+        {/* Blood moon warning if active */}
+        {isBloodMoon && (
+          <div className="px-3 sm:px-6 py-1.5 sm:py-2 bg-rose-950/60 border-b border-rose-900/60 flex items-center space-x-2 text-xs text-rose-300 font-mono shrink-0">
+            <AlertTriangle className="w-4 h-4 text-rose-500 animate-pulse shrink-0" />
+            <span className="text-[11px] sm:text-xs">คืนพระจันทร์สีเลือดกำลังลุกโชน! อสูรดุร้ายขึ้นเป็นทวีคูณ</span>
+          </div>
+        )}
+
+        {/* Content Body */}
+        <div className="p-3 sm:p-6 overflow-y-auto flex-1">
+          {!selectedLocation ? (
+            /* 1. Location Selection View */
+            <div className="space-y-4">
+              <p className="text-xs text-zinc-400 text-center font-sans">
+                เลือกสถานที่นอกห้องขังที่ต้องการแอบลอบออกไปสำรวจ:
+              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {locations.map((loc) => {
+                  const Icon = loc.icon;
+                  const nearby = getLocationNearbyPresence(loc.id, stats);
+                  const isLocked = Boolean((loc as { locked?: boolean }).locked);
+                  return (
+                    <div
+                      key={loc.id}
+                      onClick={() => {
+                        if (!isLocked) setSelectedLocation(loc.id);
+                      }}
+                      className={`p-5 border rounded-lg flex flex-col justify-between transition group ${
+                        isLocked
+                          ? 'bg-zinc-950/75 border-zinc-800/70 opacity-75 cursor-not-allowed'
+                          : 'bg-zinc-900/70 border-zinc-800 hover:border-rose-900/60 cursor-pointer'
+                      }`}
+                    >
+                      <div className="space-y-2">
+                        <div
+                          className={`flex items-center space-x-2 ${
+                            isLocked
+                              ? 'text-zinc-400'
+                              : 'text-zinc-100 group-hover:text-rose-400'
+                          }`}
+                        >
+                          {isLocked ? (
+                            <Lock className="w-5 h-5 text-zinc-500 shrink-0" />
+                          ) : (
+                            <Icon className="w-5 h-5 text-rose-500 shrink-0" />
+                          )}
+                          <h3 className="font-semibold text-sm">{loc.title}</h3>
+                        </div>
+                        <p className="text-xs text-zinc-400 font-sans leading-relaxed">
+                          {loc.desc}
+                        </p>
+                        {nearby.length > 0 && (
+                          <div className="pt-2 border-t border-zinc-800/50 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums">
+                            <span className="inline-flex items-center gap-1 text-zinc-500">
+                              <Eye className="w-3 h-3 shrink-0" />
+                              ผู้ที่อยู่ใกล้เคียง:
+                            </span>
+                            {nearby.map((entry, idx) => {
+                              const toneClass =
+                                entry.status === 'hostile'
+                                  ? 'text-rose-400 font-semibold'
+                                  : entry.status === 'suspicious'
+                                  ? 'text-amber-300'
+                                  : entry.status === 'ready'
+                                  ? 'text-emerald-300'
+                                  : 'text-zinc-400';
+                              return (
+                                <React.Fragment key={entry.id}>
+                                  {idx > 0 && <span className="text-zinc-600">·</span>}
+                                  <span className={toneClass}>
+                                    {entry.name} ({entry.note})
+                                  </span>
+                                </React.Fragment>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      <div className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-800/80 pt-3 text-xs font-mono">
+                        <span className={`${loc.riskColor} min-w-0 truncate`}>{loc.risk}</span>
+                        {isLocked ? (
+                          <span className="inline-flex items-center gap-1 text-zinc-500 whitespace-nowrap shrink-0">
+                            <Lock className="w-3.5 h-3.5" />
+                            ยังไม่ปลดล็อก
+                          </span>
+                        ) : (
+                          <span className="text-rose-400 group-hover:translate-x-1 transition whitespace-nowrap shrink-0">
+                            เข้าสำรวจ ▶
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            /* 2. Sub-Actions Inside Chosen Location */
+            <div className="space-y-5">
+              <div className="border-b border-zinc-800 pb-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center space-x-2 min-w-0">
+                    {currentLocationObj && <currentLocationObj.icon className="w-5 h-5 text-rose-500 shrink-0" />}
+                    <h3 className="text-base font-bold text-zinc-100 truncate">
+                      {currentLocationObj?.title}
+                    </h3>
+                  </div>
+                  <button
+                    onClick={() => setSelectedLocation(null)}
+                    className="text-xs text-zinc-400 hover:text-white px-2.5 py-1 bg-zinc-900 rounded border border-zinc-800 transition cursor-pointer shrink-0"
+                  >
+                    ◀ เลือกสถานที่อื่น
+                  </button>
+                </div>
+                {currentLocationObj && (() => {
+                  const nearby = getLocationNearbyPresence(currentLocationObj.id, stats);
+                  if (nearby.length === 0) return null;
+                  return (
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums text-zinc-400">
+                      <span className="inline-flex items-center gap-1 text-zinc-500">
+                        <Eye className="w-3 h-3 shrink-0" />
+                        ร่องรอยผู้ที่อยู่ใกล้เคียง (ช่วยสูงสุด 45%):
+                      </span>
+                      {nearby.map((entry, idx) => {
+                        const toneClass =
+                          entry.status === 'hostile'
+                            ? 'text-rose-400 font-semibold'
+                            : entry.status === 'suspicious'
+                            ? 'text-amber-300'
+                            : entry.status === 'ready'
+                            ? 'text-emerald-300'
+                            : 'text-zinc-400';
+                        return (
+                          <React.Fragment key={entry.id}>
+                            {idx > 0 && <span className="text-zinc-600">·</span>}
+                            <span className={toneClass}>
+                              {entry.name} · {entry.note}
+                            </span>
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
+              </div>
+
+              <div className="space-y-3">
+                <p className="text-xs text-zinc-400 font-sans">
+                  เลือกกิจกรรมที่คุณต้องการกระทำในสถานที่แห่งนี้:
+                </p>
+
+                <div className="grid grid-cols-1 gap-3">
+                  {currentLocationObj?.subActions.map((sub) => (
+                    <button
+                      key={sub.id}
+                      onClick={() => handleActionClick(sub.id)}
+                      className="w-full text-left p-4 bg-zinc-900/80 hover:bg-[#881337]/30 border border-zinc-800 hover:border-rose-900/60 rounded-lg transition duration-200 flex flex-col space-y-1.5 cursor-pointer group"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="font-semibold text-sm text-zinc-200 group-hover:text-rose-300">
+                          {sub.title}
+                        </span>
+                        <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition whitespace-nowrap shrink-0">
+                          ลงมือกระทำ ▶
+                        </span>
+                      </div>
+                      <p className="text-xs text-zinc-400 font-sans leading-relaxed">
+                        {sub.detail}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="p-4 bg-zinc-900/80 border-t border-zinc-800 text-center text-xs text-zinc-500 font-mono">
+          การแอบออกไปข้างนอกใช้ 3 AP ต่อครั้ง หากชวนนักล่าไปด้วยจะลดความเสี่ยงอันตรายลงเป็น 0%
+        </div>
+      </div>
+    </div>
+  );
+}

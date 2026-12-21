@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>บทเพลงโลหิตใต้เงาจันทรา</title>
+<meta name="claude:search" content="Thai gothic dark-romance visual novel. You play a captive doctor with miracle blood, slowly winning over a cold masked Hunter. Hand-drawn SVG Hunter in six poses, slow-burn stats, sealed yandere route, poetry minigame, 10 endings, CG gallery, music box score. Inspired by Bloodborne, Doki Doki Literature Club.">
+<style>
+:root{--rose:#881337;--mut:#a1a1aa;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:#09090b;color:#f4f4f5;font-family:'Noto Serif Thai','Sarabun',Georgia,serif}
+button{font:inherit;color:inherit;cursor:pointer}
+#app{height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;position:relative}
+header{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 10px;background:#0d0d10;border-bottom:1px solid #27272a;font-size:11px}
+#sb{display:flex;flex-wrap:wrap;gap:4px 10px;flex:1}
+.bar{display:flex;align-items:center;gap:4px;color:var(--mut)}.bar u{width:46px;height:5px;background:#27272a;display:block}.bar s{display:block;height:100%}.bar i{font-style:normal}
+header button,#ctl input{background:#18181b;border:1px solid #3f3f46;border-radius:4px;padding:3px 8px;font-size:11px}
+#ctl{display:flex;gap:6px;align-items:center}#ctl input{width:64px;padding:0}
+#st{position:relative;overflow:hidden;display:flex;justify-content:center;background:radial-gradient(circle at 50% 40%,#3b1a22,#09090b 75%)}
+#hn{height:100%;display:flex;justify-content:center}.h{height:100%;width:auto;filter:drop-shadow(0 8px 20px #000)}
+.s-fog{background:linear-gradient(#134e4a,#042f2e)!important}
+.s-yandere{background:radial-gradient(circle at 50% 35%,#b91c1c,#2a0508 80%)!important}
+.s-beast{background:radial-gradient(circle at 60% 30%,#dc2626,#1a0204 75%)!important}
+.s-yandere .h{transform:scale(1.22) translateY(7%)}
+.bars{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 46px,#0a0a0acc 46px 52px)}
+.s-fog .bars,.s-yandere .bars,.s-beast .bars{display:none}
+.br{transform-origin:200px 600px;animation:br 4s ease-in-out infinite}@keyframes br{50%{transform:scale(1.012,1.02)}}
+.eye{transform-box:fill-box;transform-origin:center;animation:bl 5s infinite}@keyframes bl{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+@media(prefers-reduced-motion:reduce){.br,.eye{animation:none}}
+#pn{background:#101013ee;border-top:1px solid var(--rose);padding:8px 12px;max-height:46vh;overflow:auto}
+#nm{color:#fb7185;font-size:12px;margin-bottom:2px}#tx{font-size:14px;line-height:1.65;white-space:pre-line;margin-bottom:8px}
+#cs{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:6px}
+#cs button,.mb button.p{background:#1c1017;border:1px solid #4c0519;border-radius:4px;padding:7px 10px;text-align:left;font-size:13px}
+#cs button:hover,.mb button.p:hover{background:var(--rose)}
+#ti{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:16px;background:radial-gradient(circle at 50% 40%,#5b1426,#09090b 80%)}
+#tb{position:absolute;inset:0;opacity:.35;display:flex;justify-content:center;z-index:-1}
+#ti h1{font-size:clamp(28px,7vw,60px);margin:6px 0;text-shadow:0 4px 14px #881337}#ti p{max-width:520px;color:var(--mut);font-size:13px;line-height:1.6}
+#ti .r{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:10px}#ti button{background:#18181bcc;border:1px solid #52525b;border-radius:4px;padding:8px 14px;font-size:13px}#ti button.go{background:var(--rose);border-color:#be123c}
+#md{position:fixed;inset:0;z-index:9;background:#000d;display:none;align-items:center;justify-content:center;padding:12px}
+.mb{background:#121214;border:1px solid #3f3f46;border-radius:8px;max-width:760px;width:100%;max-height:88vh;overflow:auto;padding:14px}
+.mb h2{margin:0 0 8px;font-size:17px;color:#fb7185}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px}
+.c{background:#18181b;border:1px solid #27272a;border-radius:6px;padding:8px;font-size:12px;color:#d4d4d8}.c b{color:#fff;display:block;font-size:13px}.c .pv{height:110px;overflow:hidden;background:#09090b;border-radius:4px;margin-bottom:6px;display:flex;justify-content:center}
+.c.lk{opacity:.45}.wd{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.wd button{background:#18181b;border:1px solid #3f3f46;border-radius:4px;padding:6px 10px}.wd button[disabled]{opacity:.4}
+.cgf{position:fixed;inset:0;z-index:12;display:flex;justify-content:center;background:#000}.cgf .h{height:100%}.cgf p{position:absolute;bottom:12px;left:0;right:0;text-align:center;font-size:15px;text-shadow:0 2px 6px #000;margin:0}
+.cgf button{position:absolute;top:10px;right:10px;z-index:2;background:#000a;border:1px solid #71717a;border-radius:4px;padding:4px 10px}
+</style></head><body>
+<div id="app">
+<header><b id="dy"></b><div id="sb"></div><span id="ctl"><button id="bi">🎒 คลัง</button><button id="be">ฉากจบ</button><button id="bg">CG</button><button id="bm">♪</button><input id="vl" type="range" min="0" max="100" value="50" aria-label="ระดับเสียง"><button id="bt">หน้าหลัก</button></span></header>
+<div id="st"><div id="hn"></div><div class="bars"></div></div>
+<div id="pn"><div id="nm"></div><div id="tx"></div><div id="cs"></div></div>
+<div id="ti"><div id="tb"></div><small style="color:#be123c;letter-spacing:.2em">BLOOD &amp; LUMENFLOWER</small><h1>บทเพลงโลหิตใต้เงาจันทรา</h1><p>คุณคือแพทย์ผู้ครอบครองโลหิตปาฏิหาริย์ ถูกขังในวิหารมืด ค่ำคืนหนึ่งนักล่าผู้เย็นชาผลักประตูเข้ามา... ความสัมพันธ์ของพวกคุณจะค่อยๆ เปลี่ยนไปในทางใด ขึ้นอยู่กับทุกการตัดสินใจ</p><div class="r"><button class="go" id="go">เริ่มต้นการเดินทาง</button><button id="tg">หอศิลป์ CG</button><button id="te">บันทึกฉากจบทั้ง 10</button></div></div>
+</div><div id="md"></div>
+<script>
+const $=q=>document.querySelector(q);
+let S=null,U=(()=>{try{return JSON.parse(localStorage.getItem('bvn'))||{e:[],c:[]}}catch(e){return{e:[],c:[]}}})();
+const save=()=>{try{localStorage.setItem('bvn',JSON.stringify(U))}catch(e){}};
+const PH=['เช้า','บ่าย','ค่ำ'],pick=a=>a[Math.random()*a.length|0];
+/* ---------- Hunter SVG ---------- */
+function hunter(p){
+const R=p=='yandere'||p=='beast',ec=R?'#ef4444':p=='soft'?'#e4e4e7':'#b8b2c4',ry=p=='soft'?3:4;
+const hd=p=='conflict'?'rotate(-9 200 150)':p=='soft'?'rotate(11 200 150)':p=='yandere'?'translate(0 8)':'';
+const coat='M50 600 L85 240 Q110 190 200 185 Q290 190 315 240 L350 600Z';
+const chain=[0,1,2,3,4].map(i=>`<circle cx="${150+i*25}" cy="${214+Math.sin(i*.8+.2)*9}" r="6" fill="none" stroke="#d4d4d8" stroke-width="2.5"/>`).join('');
+return `<svg viewBox="0 0 400 600" class="h"><defs><pattern id="hx" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(40)"><line y2="5" stroke="#000" stroke-width="1.3" opacity=".6"/></pattern></defs>
+${p=='fog'?'<circle cx="320" cy="95" r="75" fill="#fb7185" opacity=".85"/><rect x="0" y="380" width="400" height="30" fill="#99f6e4" opacity=".12"/><rect x="0" y="470" width="400" height="40" fill="#99f6e4" opacity=".1"/>':''}
+<g class="br">
+${p=='guard'?'<path d="M95 255 L62 170 L108 138 L135 160 L120 225Z" fill="#17171c" stroke="#000" stroke-width="3"/><path d="M80 150 L236 146" stroke="#d4d4d8" stroke-width="12"/><path d="M228 142 L378 62 L394 100 L262 200Z" fill="#52525b" stroke="#d4d4d8" stroke-width="2"/><path d="M250 156 L258 136 L270 154 L280 128 L292 148 L302 120 L314 140 L326 112 L338 132" stroke="#e4e4e7" stroke-width="3" fill="none"/><path d="M300 150 Q318 168 308 184" stroke="#991b1b" stroke-width="6" fill="none"/>':''}
+<path d="${coat}" fill="#1b1b22" stroke="#000" stroke-width="3"/><path d="M200 190 L330 600 L350 600 L315 240Z" fill="#7d78a0" opacity=".35"/><path d="${coat}" fill="url(#hx)"/>
+<path d="M120 235 L290 420 M285 235 L120 420" stroke="#3a3a44" stroke-width="12"/><rect x="180" y="300" width="24" height="14" fill="#a1a1aa" stroke="#000"/><rect x="150" y="268" width="20" height="12" fill="#a1a1aa" stroke="#000"/>
+${p!='guard'&&p!='conflict'?'<path d="M85 240 L38 450 L85 478 L122 300Z M315 240 L362 450 L315 478 L278 300Z" fill="#15151a" stroke="#000" stroke-width="3"/><path d="M85 240 L38 450 L85 478 L122 300Z M315 240 L362 450 L315 478 L278 300Z" fill="url(#hx)"/>':''}
+${p=='guard'?'<path d="M315 240 L362 450 L315 478 L278 300Z" fill="#15151a" stroke="#000" stroke-width="3"/>':''}
+${p=='conflict'?'<path d="M85 240 L92 405 L205 385 L150 262Z M315 240 L308 405 L210 385 L250 262Z" fill="#15151a" stroke="#000" stroke-width="3"/><path d="M92 395 L200 378 L206 412 L98 440Z" fill="#a1a1aa" stroke="#000" stroke-width="2"/><ellipse cx="206" cy="362" rx="36" ry="27" fill="#2a2a30" stroke="#000" stroke-width="3"/><ellipse cx="206" cy="354" rx="23" ry="16" fill="#b91c1c"/><path d="M190 374 L188 450 M216 376 L219 480" stroke="#7f1d1d" stroke-width="5"/>':''}
+${p!='guard'?chain:''}
+<g transform="${hd}">
+<path d="M140 175 Q200 215 260 175 L250 215 Q200 235 150 215Z" fill="#0b0b0e" stroke="#000" stroke-width="2"/>
+<ellipse cx="200" cy="152" rx="40" ry="38" fill="#cfc8d6"/><ellipse cx="200" cy="152" rx="40" ry="38" fill="url(#hx)"/>
+${p=='beast'?'<path d="M158 164 L168 222 L184 178 L196 232 L208 180 L222 228 L234 178 L246 218 L244 164Z" fill="#e4e4e7" stroke="#000" stroke-width="2"/><path d="M166 172 L172 198 L180 172 M190 176 L196 208 L202 176 M214 176 L221 206 L228 176" fill="#7f1d1d"/>':'<path d="M158 156 Q200 172 242 156 L246 200 Q200 220 154 200Z" fill="#0b0b0e" stroke="#000" stroke-width="2"/>'}
+<g class="eye" style="${R?'filter:drop-shadow(0 0 7px #ef4444)':''}"><ellipse cx="183" cy="150" rx="9" ry="${ry}" fill="${ec}"/><ellipse cx="219" cy="150" rx="9" ry="${ry}" fill="${ec}"/></g>
+<path d="M105 140 Q115 62 200 58 Q285 62 295 140 Q250 108 200 112 Q150 108 105 140Z" fill="#17171c" stroke="#000" stroke-width="3"/><path d="M105 140 Q250 108 295 140 L270 124 Q200 100 130 124Z" fill="url(#hx)"/>
+<path d="M132 90 L112 28 L158 72 M268 86 L292 24 L246 68 M200 60 L196 18 L214 58" fill="#17171c" stroke="#000" stroke-width="3"/><path d="M120 138 Q200 104 280 138 L275 146 Q200 124 125 146Z" fill="#050507"/>
+${p=='yandere'?'<path d="M138 125 Q122 162 150 208 L208 192 Q202 150 186 116Z" fill="#2b0d12" stroke="#7f1d1d" stroke-width="3"/><path d="M155 150 L152 188 M170 140 L168 192 M185 134 L184 190" stroke="#000" stroke-width="2"/><path d="M150 208 L147 270 M176 198 L177 245 M162 205 L160 330" stroke="#991b1b" stroke-width="5"/>':''}
+</g>
+${p=='beast'?'<path d="M300 300 Q340 450 330 600 M322 280 Q372 440 366 600 M344 268 Q394 430 396 590" stroke="#e4e4e7" stroke-width="5" fill="none"/>':''}
+</g></svg>`}
+/* ---------- Data ---------- */
+const CGS={guard:['แรกพบหลังซี่กรง','นักล่าแบกซอว์คลีฟเวอร์ ยืนตระหง่านเหนือเงาคบเพลิง'],conflict:['กำหัวใจไว้ในมือ','เขาก้มหน้า กำก้อนเลือดแน่นไว้ที่อก'],soft:['แววตาที่อ่อนลง','เขาเอียงหน้ามองใกล้ชิด โซ่คล้องคอสั่นไหวเบาๆ'],fog:['หมอกใต้จันทร์','เขายืนนิ่งท่ามกลางหมอกสีเขียวหม่น'],yandere:['มือเปื้อนเลือดใต้จันทร์แดง','ดวงตาแดงก่ำเรืองแสงจากหลังนิ้วมือ'],beast:['ใบหน้าที่ฉีกขาด','ผ้าปิดหน้าฉีกขาด เผยเขี้ยวของอสูร']};
+const ENDS=[
+['หนีสู่รุ่งอรุณ','Dawn Escape','ทั้งสองฝ่าวงล้อมศาสนจักรออกจากวิหารในคืนจันทร์ดับ','แสงแรกแตะใบหน้าเขาเป็นครั้งแรก... และเขาไม่หลบมันอีก'],
+['รีดโลหิตสิ้นลม','Drained','ศาสนจักรสูบโลหิตปาฏิหาริย์จนหยดสุดท้าย','ระฆังยังดังต่อไป แต่ไม่มีใครในวิหารจำชื่อหมอผู้นั้นได้'],
+['จมสู่ความวิปลาส','Insight','จิตของคุณแตกสลายท่ามกลางเสียงกระซิบ','ห้องขังเงียบงัน เหลือเพียงเสียงหัวเราะเบาๆ ที่ไม่มีเจ้าของ'],
+['คมดาบสุดท้าย','Last Blade','นักล่ากางร่างบังคุณจากการบุกครั้งสุดท้าย','ซอว์คลีฟเวอร์ถูกวางไว้ข้างกรงที่เปิดอยู่ ใต้ดอกไม้ที่เขาไม่เคยบอกชื่อ'],
+['กรงทองของเขา','Golden Cage','เขาพาคุณไปเก็บไว้ในที่ที่ไม่มีใครหาพบ','"ข้าจะไม่ปล่อยเจ้าไปไหนอีก" และประตูก็ถูกลงกลอนตลอดกาล'],
+['อสูรโลหิตคลั่ง','Beast Within','ผ้าปิดหน้าฉีกขาด สิ่งที่เคยเป็นนักล่าไม่เหลืออยู่อีก','ในซากวิหาร มีเพียงเสียงหอนใต้จันทร์สีเลือด'],
+['จากลาในเงามืด','Cold Farewell','เขาเดินจากไปโดยไม่หันกลับมามอง','บนพื้นห้องขัง ขนมปังชิ้นสุดท้ายยังวางอยู่ที่เดิม'],
+['สหายแห่งค่ำคืน','Companions','ไม่ใช่รักหวานซึ้ง แต่เป็นที่พักพิงของกันและกัน','พวกเขาเรียนรู้ที่จะนั่งเงียบๆ ข้างกัน และนั่นก็เพียงพอ'],
+['เทพบรรพกาลเรียกขาน','Ascension','บทกวีโลหิตของคุณเปิดประตูสู่สิ่งที่ไม่ควรเรียก','ท้องฟ้าฉีกออก และหมอผู้นั้นก็ยิ้มรับแสงที่ไม่มีชื่อ'],
+['บุปผาดารา (True)','Lumenflower','ความรักที่ไม่ครอบครอง เขาเรียนรู้ที่จะปล่อยมือ และคุณเลือกที่จะอยู่','ดอกบุปผาดาราบานในห้องขังที่ไม่มีกลอนอีกต่อไป']];
+const WORDS=[['เลือด',5],['จันทรา',4],['กรงขัง',3],['ดอกไม้',6],['เงา',3],['ระฆัง',2],['หมอก',2],['น้ำตา',6],['เขี้ยว',-2],['ความว่างเปล่า',-3]];
+const IT={bread:['🍞','ขนมปังแข็ง','ลดความระแวงเล็กน้อย',{g:-3,f:2}],herb:['🌿','สมุนไพรห้ามเลือด','ใช้ทำแผลให้นักล่า',{i:3,g:-3}],lumen:['🌸','บุปผาดารา','ฟื้นสติ +15',{san:15}],locket:['🎐','กล่องดนตรีเล็ก','ของขวัญที่ทำให้เขาใจอ่อน',{i:6,g:-4}]};
+const C=['"อย่าเข้าใกล้ข้า... หมอกระจอกอย่างเจ้าไม่มีค่าพอให้ข้าต้องเสียเวลา"','"เจ้าพูดมากเกินไป ข้ามาที่นี่เพื่อหลบภัย ไม่ได้มาเพื่อเป็นเพื่อน"','"หึ... ถ้าจะสงสารข้า เก็บไว้สงสารตัวเองเถอะ"'];
+const M=['"...ทำไมเจ้าถึงไม่กลัวข้าเสียที? น่ารำคาญ... แต่ก็ไม่ได้เกลียด"','"ข้าไม่ได้ห่วงเจ้าหรอก แค่... ไม่อยากให้เจ้าตายก่อนทำแผลให้เสร็จ"','"อย่าเข้าใจผิด ที่ข้ายังอยู่ตรงนี้เพราะทางออกถูกปิดเท่านั้น"'];
+const W=['"เจ้าเล่าเรื่องของเจ้าให้ข้าฟังอีกได้ไหม... ข้าชอบเสียงของเจ้า"','"อยู่ตรงนี้... ข้าหลับได้ลึกขึ้นเมื่อมีเจ้าอยู่ใกล้ๆ"','"ถ้าข้าไม่ใช่นักล่า เจ้าจะยังมองข้าแบบนี้ไหม?"'];
+const Y=['"เจ้าอยู่ตรงนี้ ดีแล้ว... ห้ามไปไหนทั้งนั้น ห้ามมองใครอื่น"','"ข้านับลมหายใจเจ้าทั้งคืน ถ้ามันหยุด ข้าจะหยุดตามเจ้าไป"','"ใครแตะต้องเจ้า ข้าจะฉีกมันให้เป็นชิ้นๆ... เจ้าไม่ต้องกลัว"'];
+/* ---------- Core ---------- */
+function ch(o){for(const k in o)S[k]=(S[k]||0)+o[k];const cap=S.day<=4?30:S.f>=65?100:60;S.i=Math.min(S.i,cap);for(const k of['g','f','i','san','sus','ob','tx'])S[k]=Math.max(0,Math.min(100,S[k]))}
+function pz(){if(S.yan)return S.ob>=70||S.tx>=60?'beast':'yandere';if(S.g>60)return'guard';if(S.ph==2&&S.g>35)return'fog';return S.g>35?'conflict':'soft'}
+function stats(){if(!S){$('#sb').innerHTML='';$('#dy').textContent='';return}
+const b=(n,v,c)=>`<div class="bar"><i>${n}</i><u><s style="width:${v}%;background:${c}"></s></u></div>`;
+$('#sb').innerHTML=b('ระแวง',S.g,'#a1a1aa')+b('คุ้นชิน',S.f,'#d97706')+b('ผูกพัน',S.i,'#e11d48')+b('สติ',S.san,'#38bdf8')+b('ศาสนจักร',S.sus,'#7c3aed')+(S.i>60?b('หมกมุ่น',S.ob,'#991b1b')+b('พิษ',S.tx,'#7f1d1d'):'<div class="bar"><i>[ถูกปิดผนึก - ???%]</i></div>');
+$('#dy').textContent=`วัน ${Math.min(S.day,12)}/12 · ${PH[S.ph]}`}
+function show(sp,t,pose,cs){
+if(!U.c.includes(pose)){U.c.push(pose);save()}
+$('#st').className='s-'+pose;$('#hn').innerHTML=hunter(pose);$('#nm').textContent=sp;$('#tx').textContent=t;
+const box=$('#cs');box.innerHTML='';(cs||[]).forEach(([l,f])=>{const b=document.createElement('button');b.textContent=l;b.onclick=()=>{click();f()};box.append(b)});stats()}
+const nx=f=>[['ต่อไป ▶',f]];
+function intro(){S={day:1,ph:0,g:100,f:0,i:0,san:100,sus:0,ob:0,tx:0,yan:false,poem:0,vanished:false,raid:0,inv:{bread:2,herb:2,lumen:1,locket:0}};
+show('ผู้บรรยาย','คุณคือแพทย์ต่างถิ่นผู้ครอบครอง "โลหิตปาฏิหาริย์" ที่รักษาอาการวิปลาสของเหล่านักล่าได้ ศาสนจักรจึงจับคุณขังในห้องใต้ดินเพื่อรีดโลหิต... จนกระทั่งค่ำคืนหนึ่ง','guard',nx(()=>show('ผู้บรรยาย','เสียงฝีเท้าหนักลากผ่านทางเดินหิน ชายร่างสูง 190 ซม. หมวกปีกกว้างบังหน้า เสื้อโค้ทหนังเปื้อนเลือด ผลักประตูเหล็กเข้ามาขณะหนีการล่าของอสูร','guard',nx(m3))))}
+const RP=[['ยื่นขนมปังแข็งผ่านซี่กรงพร้อมรอยยิ้ม (เมตตา)',{g:-8,f:5,i:3},'soft','"...ขนมปังแห้งๆ นี่ให้ข้าเหรอ? อยู่ในกรงแท้ๆ แต่กลับห่วงคนอื่น... แปลกคนชะมัด ข้าเก็บไว้ก็ได้"'],
+['"ท่านบาดเจ็บใช่ไหม? ให้ฉันช่วยทำแผลสิ" (กล้าหาญ)',{g:-5,f:6,i:4},'soft','"จะรักษาข้ารึ? ทั้งที่ข้าถือมีดเปื้อนเลือดอยู่ตรงนี้... เจ้าช่างไม่รู้จักรอดตายเสียเลย"'],
+['นิ่งเงียบ สังเกตบาดแผลด้วยสายตาแพทย์ (ขรึม)',{g:-3,f:4,i:2},'conflict','"สายตาแบบนั้น... มองออกสินะว่าข้าเพิ่งผ่านศึกหนัก หึ ช่างเป็นหมอที่นิ่งเกินวัย"'],
+['ถอยชิดกำแพง "อย่าเข้ามาใกล้ฉัน!" (หวาดระแวง)',{g:2,san:-2},'guard','"กลัวข้ารึ? ถูกแล้ว โลกนอกกรงนี้โหดร้ายกว่าที่เจ้าคิดหลายร้อยเท่า"']];
+function m3(){show('นักล่าปริศนา','"...มีคนถูกขังอยู่ที่นี่ด้วยงั้นรึ? พวกนักบวชสารเลวคงซ่อนแกไว้สูบเลือดจนหมดตัวสินะ น่าสมเพช"','guard',RP.map((r,k)=>[r[0],()=>{ch(r[1]);show('นักล่าปริศนา',r[3],r[2],nx(hub))}]))}
+function hub(){if(S.i>60&&!S.vanished)return vanish();
+show('ห้องขังใต้ดิน',`วัน ${S.day} · ${PH[S.ph]}\n${S.yan?'เขานั่งเฝ้าข้างคุณ ไม่ยอมให้ห่างสายตา':'ซี่กรงเย็นเฉียบ นักล่ายืนพิงกำแพงอยู่ในเงามืด'}`,pz(),[['💬 พูดคุยกับนักล่า',talk],[`🩹 ทำแผลให้เขา (สมุนไพร x${S.inv.herb})`,treat],['🪶 แต่งบทกวีโลหิต',poem],['🌫 พักและฟังเสียงนอกกรง',rest]])}
+function vanish(){S.vanished=true;S.yan=true;ch({ob:40,tx:25,san:-10});
+show('ผู้บรรยาย','เช้าวันหนึ่ง คุณตื่นในห้องที่ไม่ใช่ห้องขัง... นักล่านั่งอยู่ข้างเตียงโดยไม่กะพริบตา\n"ข้าพาเจ้ามาเอง จะไม่มีใครแตะต้องเจ้าอีก ไม่มีใครเลย"','yandere',nx(hub))}
+function talk(){ch({f:6,g:-5,i:2});if(S.yan)ch({ob:4,tx:2,san:-2});show('นักล่าปริศนา',pick(S.yan?Y:S.g>60?C:S.g>35?M:W),pz(),nx(advance))}
+function treat(){if(S.inv.herb<1)return show('ผู้บรรยาย','ไม่มีสมุนไพรเหลือแล้ว ลองพักและค้นซอกหินดูก่อน',pz(),nx(hub));
+S.inv.herb--;ch({f:4,g:-6,i:5,sus:3});if(S.yan)ch({ob:-5,tx:-3});
+show('นักล่าปริศนา',S.g>60?'"...ไม่ต้องยุ่งกับข้า... แต่ก็ได้ ทำไปเถอะ"':'"มือเจ้าอุ่นกว่าที่ข้าคิด... อย่าเพิ่งหยุดนะ"',pz(),nx(advance))}
+function rest(){ch({san:4});
+if(S.day==3&&S.g>70&&!S.raid){S.raid=1;return show('นักบวชศาสนจักร','ระฆังดังสนั่น! นักบวชถือคบเพลิงและเข็มฉีดโลหิตบุกมาหน้าห้องขังเพื่อรีดเลือดครั้งใหญ่!','conflict',[['อ้อนวอนให้นักล่าปกป้อง',()=>{ch({i:5,sus:10});advance()}],['ยอมให้พวกเขาเจาะเลือด',()=>{ch({san:-10,sus:5});advance()}]])}
+const e=pick([['ผู้บรรยาย','เสียงอสูรคำรามเหนือเพดานหิน นักล่ายืนคุมเชิงหน้ากรงไม่ไปไหน',{san:-2,g:-2}],['อัศวินโลหิตแห่งเคนเฮิร์สต์','เงาหนึ่งลอบมองผ่านช่องหน้าต่าง หัวเราะเยาะ "เจ้านักล่าโง่นั่นคิดจะปกป้องขยะในกรงรึ..."',{sus:8,san:-3}],['ผู้บรรยาย','หมอกเทาเลื้อยผ่านซี่กรง เสียงกระซิบของเทพบรรพกาลแว่วเข้าหู',{san:-6}],['นักล่าปริศนา','"กินขนมปังนี่ซะ อย่าเพิ่งผอมโซตายเสียก่อน ข้ายังต้องการให้เจ้าทำแผลอีกหลายคืน"',{g:-3,f:3}]]);
+ch(e[2]);let t=e[1];if(Math.random()<.4){const k=pick(Object.keys(IT));S.inv[k]++;t+=`\n(พบ ${IT[k][1]} ใต้แผ่นหิน)`}
+show(e[0],t,pz(),nx(advance))}
+function poem(){let sel=[],sc=0;const draw=()=>{modal(`<h2>🪶 บทกวีโลหิต</h2><p style="font-size:13px;color:#a1a1aa">เลือกคำ 5 คำให้ก้องกับใจของนักล่า (${sel.length}/5)</p><div class="wd">${WORDS.map(w=>`<button data-w="${w[0]}" ${sel.includes(w[0])||sel.length>=5?'disabled':''}>${w[0]}</button>`).join('')}</div><p style="min-height:28px;color:#fda4af">${sel.join(' · ')||'ยังไม่ได้เลือก...'}</p><button class="p" id="pf" ${sel.length<5?'disabled':''} style="background:#881337;border:0;border-radius:4px;padding:8px 12px">ส่งมอบบทกวีให้นักล่า</button>`);
+document.querySelectorAll('.wd button').forEach(b=>b.onclick=()=>{click();const w=WORDS.find(x=>x[0]==b.dataset.w);sel.push(w[0]);sc+=w[1];draw()});
+$('#pf').onclick=()=>{cm();bell();S.poem+=Math.max(sc,0);ch({i:Math.max(0,sc/3|0),f:2,san:-4});if(S.yan)ch({ob:sc>12?-4:5});
+show('นักล่าปริศนา',sc>12?'เขาอ่านบทกวีเงียบๆ นิ้วที่เปื้อนเลือดสั่นเล็กน้อย "...เขียนได้... ไม่เลวเลย"':'เขาอ่านแล้วขมวดคิ้ว "ถ้อยคำเยือกเย็นนัก... แต่ข้าจะเก็บไว้"',pz(),nx(advance))}};draw()}
+function advance(){S.ph++;if(S.ph>2){S.ph=0;S.day++}if(S.yan)ch({ob:3,tx:2});
+if(S.san<=0)return end(3);if(S.sus>=100)return end(2);if(S.day>12)return finale();hub()}
+function finale(){const{f,i,san,sus,ob,tx,yan,poem}=S;
+end(yan&&ob<45&&san>=40?10:yan&&tx>=60&&san<40?6:yan&&ob>=45?5:poem>=22&&san<50?9:sus>=70&&i>=40?4:!yan&&i>=50&&sus<50&&san>=50?1:f>=50&&i<50?8:7)}
+function end(n){const e=ENDS[n-1],p=[,'soft','conflict','beast','conflict','yandere','beast','guard','soft','fog','soft'][n];
+if(!U.e.includes(n)){U.e.push(n);save()}show('ฉากจบที่ '+n+' · '+e[0],e[2]+'\n\n"'+e[3]+'"',p,[['กลับหน้าหลัก',toTitle]]);$('#sb').innerHTML=''}
+/* ---------- Menus ---------- */
+function modal(h){$('#md').innerHTML=`<div class="mb">${h}<div style="text-align:right;margin-top:8px"><button onclick="cm()" style="background:#27272a;border:0;border-radius:4px;padding:5px 12px">ปิด</button></div></div>`;$('#md').style.display='flex'}
+function cm(){$('#md').style.display='none'}
+function inv(){if(!S)return;modal(`<h2>🎒 คลังเสบียงใต้พื้นหิน</h2><div class="g">${Object.keys(IT).map(k=>`<div class="c"><b>${IT[k][0]} ${IT[k][1]} x${S.inv[k]}</b>${IT[k][2]}<br><button class="p" data-k="${k}" ${S.inv[k]<1?'disabled':''} style="margin-top:6px;background:#1c1017;border:1px solid #4c0519;border-radius:4px;padding:4px 8px">ใช้งาน</button></div>`).join('')}</div>`);
+document.querySelectorAll('[data-k]').forEach(b=>b.onclick=()=>{const k=b.dataset.k;S.inv[k]--;ch(IT[k][3]);stats();inv()})}
+function gal(){modal(`<h2>หอศิลป์ CG</h2><div class="g">${Object.keys(CGS).map(k=>U.c.includes(k)?`<div class="c" style="cursor:pointer" data-c="${k}"><div class="pv s-${k}" style="background:#2a0f16">${hunter(k)}</div><b>${CGS[k][0]}</b>${CGS[k][1]}</div>`:`<div class="c lk"><div class="pv"></div><b>?????</b>ปลดล็อกโดยดำเนินเรื่อง</div>`).join('')}</div>`);
+document.querySelectorAll('[data-c]').forEach(c=>c.onclick=()=>{const k=c.dataset.c,d=document.createElement('div');d.className='cgf s-'+k;d.innerHTML=hunter(k)+(k=='fog'||k=='yandere'||k=='beast'?'':'<div class="bars"></div>')+`<p>${CGS[k][0]}</p><button>ปิด</button>`;d.querySelector('button').onclick=()=>d.remove();document.body.append(d)})}
+function endl(){modal(`<h2>บันทึกฉากจบทั้ง 10</h2><div class="g">${ENDS.map((e,k)=>U.e.includes(k+1)?`<div class="c"><b>${k+1}. ${e[0]}</b><i>${e[1]}</i><br>${e[2]}<br><em style="color:#fda4af">"${e[3]}"</em></div>`:`<div class="c lk"><b>${k+1}. ?????</b>?????????????????</div>`).join('')}</div>`)}
+function toTitle(){S=null;stats();$('#ti').style.display='flex';$('#tb').innerHTML=hunter('conflict');$('#cs').innerHTML=''}
+/* ---------- Audio: music box + soft rain ---------- */
+let AC,mg,vol=.5,mute=false,ix=0,nt=0;
+const MEL=[69,72,76,74,72,71,69,68,0,64,69,72,71,69,68,64,0,67,71,74,72,71,69,71,68,64,69,0,0,0];
+function note(m,t,v){const f=440*2**((m-69)/12);[[1,.5],[2,.18],[3.01,.06]].forEach(([h,a])=>{const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f*h;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(a*v,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+1.8/h**.4);o.connect(g);g.connect(mg);o.start(t);o.stop(t+2)})}
+function audio(){if(AC){AC.resume();return}try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){return}
+mg=AC.createGain();mg.gain.value=vol*.6;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=4500;mg.connect(lp);lp.connect(AC.destination);
+const b=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+const n=AC.createBufferSource();n.buffer=b;n.loop=true;const hp=AC.createBiquadFilter();hp.type='highpass';hp.frequency.value=1800;const rl=AC.createBiquadFilter();rl.type='lowpass';rl.frequency.value=7000;const rg=AC.createGain();rg.gain.value=.05;n.connect(hp);hp.connect(rl);rl.connect(rg);rg.connect(mg);n.start();
+nt=AC.currentTime+.2;setInterval(()=>{while(nt<AC.currentTime+.6){const m=MEL[ix%MEL.length];if(m)note(m,nt,ix%3?.75:1);nt+=.46;ix++}},200)}
+function click(){if(!AC||mute)return;const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=880;g.gain.setValueAtTime(.05*vol,AC.currentTime);g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+.12);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+.13)}
+function bell(){if(AC&&!mute)[523.25,659.25,784].forEach((m,k)=>note(Math.round(69+12*Math.log2(m/440)),AC.currentTime+k*.12,1.2))}
+$('#vl').oninput=e=>{vol=e.target.value/100;audio();if(!mute)mg.gain.value=vol*.6};
+$('#bm').onclick=()=>{audio();mute=!mute;mg.gain.value=mute?0:vol*.6;$('#bm').textContent=mute?'🔇':'♪'};
+$('#go').onclick=()=>{audio();bell();$('#ti').style.display='none';intro()};
+$('#tg').onclick=gal;$('#te').onclick=endl;$('#bg').onclick=gal;$('#be').onclick=endl;$('#bi').onclick=inv;$('#bt').onclick=toTitle;
+toTitle();
+</script></body></html>
