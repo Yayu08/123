@@ -553,6 +553,7 @@ export function VisualNovelEngine({
   } | null>(null);
   const lastAlfredScoutPhaseRef = React.useRef<string>('');
   const pendingOutsideAlfredCheckRef = React.useRef<boolean>(false);
+  const pendingResearchHallEscortRef = React.useRef<boolean>(false);
   const outsideAlfredRetreatedRef = React.useRef<boolean>(false);
   const [showGarden, setShowGarden] = useState<boolean>(false);
   const [showGallery, setShowGallery] = useState<boolean>(false);
@@ -2174,8 +2175,21 @@ export function VisualNovelEngine({
       return;
     }
 
-    // Grant Silver Whistle (Hunter intimacy >= 45) or Sinister Bell (Crow guardedness <= 45, affinity >= 50, intimacy >= 50)
+    // Trigger deferred Research Hall blood-extraction escort right after waking up and pressing Continue
     const snapNow = statsRef.current;
+    if (
+      wasReading &&
+      pendingResearchHallEscortRef.current &&
+      !activeQTE &&
+      !activeEpilogue &&
+      !showEnding30Glitch
+    ) {
+      pendingResearchHallEscortRef.current = false;
+      triggerResearchHallEscortEvent(snapNow);
+      return;
+    }
+
+    // Grant Silver Whistle (Hunter intimacy >= 45) or Sinister Bell (Crow guardedness <= 45, affinity >= 50, intimacy >= 50)
     if (wasReading && !activeQTE && !activeEpilogue && !showEnding30Glitch) {
       if (
         !snapNow.storyFlags?.silver_whistle_granted &&
@@ -2751,13 +2765,17 @@ export function VisualNovelEngine({
         showToast(toastText, toastIcon || '⚗️', rewardItem?.key);
       }
 
-      ch(delta);
+      const enforcedDelta: Partial<GameStats> = {
+        ...delta,
+        hp: -10,
+      };
+      ch(enforcedDelta);
       openResultReading(
         'นักล่าปริศนา',
         outcomeText,
         undefined,
         '🩸 กลับจากหอวิจัย (Research Hall) · แรงอาฆาตต่อศาสนจักรปะทุ',
-        [...extraRestBadges, ...computeStatBadges(delta)],
+        [...extraRestBadges, ...computeStatBadges(enforcedDelta)],
         true
       );
     };
@@ -2768,14 +2786,14 @@ export function VisualNovelEngine({
 
     openResultReading(
       'นักล่าปริศนา · หอวิจัย (Research Hall)',
-      `${transitionPrefix}เสียงโซ่ตรวนและฝีเท้าหนักแน่นของนักบวชศาสนจักรหยุดลงหน้ากรงขังในยามรุ่งสาง — ถึงกำหนดรอบการเก็บตัวอย่างโลหิตแล้ว นักล่าในชุดโค้ทสีดำจำใจต้องก้าวเข้ามาคุมตัวคุณเดินไต่บันไดหินสูงขึ้นไปยัง "หอวิจัย (Research Hall)" เพื่อให้เหล่านักบวชและนักวิจัยกลุ่ม The Choir สกัดเลือดต้านความคลั่งไปทดลอง\n\nกลิ่นคาวเลือดผสมไอสารเคมีเย็นเยียบลอยคละคลุ้งไปทั่วห้องโถงสูง เตียงผ่าตัดเรียงรายด้วยผู้ป่วยที่ถูกพันธนาการและหลอดแก้วบรรจุของเหลวเรืองแสงน่าสยดสยอง ${adelineLine}\n\nมือสวมถุงมือของนักล่าบีบกรามแน่นจนเส้นเลือดปูดโปน เขาจำต้องยืนคุมเชิงมองคุณถูกพาขึ้นแท่นเก็บเลือดด้วยแววตาโกรธแค้นที่แทบกลั้นไม่อยู่...\n\n"...อดทนไว้ครู่เดียวนะ เจ้าหมอ ถ้าพวกมันกล้าลงเข็มลึกเกินไปแม้แต่นิดเดียว ข้าจะเชือดพวกมันให้หมดทั้งหอวิจัยนี่เลย"`,
+      `${transitionPrefix}หลังจากที่คุณตื่นขึ้นในเช้าวันใหม่ได้ไม่นาน เสียงโซ่ตรวนและฝีเท้าหนักแน่นของนักบวชและทหารศาสนจักรก็ดังก้องลงมาหยุดหน้ากรงขัง — พวกมันไขกุญแจกรงเพื่อคุมตัวคุณขึ้นไปยัง "หอวิจัย (Research Hall)" ตามกำหนดรอบการเก็บตัวอย่างโลหิต โดยมีนักล่าในชุดโค้ทสีดำจำใจต้องเดินคุมเชิงตามขึ้นไปด้วย เพื่อให้เหล่านักบวชและนักวิจัยกลุ่ม The Choir สกัดเลือดต้านความคลั่งไปทดลอง\n\nกลิ่นคาวเลือดผสมไอสารเคมีเย็นเยียบลอยคละคลุ้งไปทั่วห้องโถงสูง เตียงผ่าตัดเรียงรายด้วยผู้ป่วยที่ถูกพันธนาการและหลอดแก้วบรรจุของเหลวเรืองแสงน่าสยดสยอง ${adelineLine}\n\nมือสวมถุงมือของนักล่าบีบกรามแน่นจนเส้นเลือดปูดโปน เขาจำต้องยืนคุมเชิงมองคุณถูกพาขึ้นแท่นเก็บเลือดด้วยแววตาโกรธแค้นที่แทบกลั้นไม่อยู่...\n\n"...อดทนไว้ครู่เดียวนะ เจ้าหมอ ถ้าพวกมันกล้าลงเข็มลึกเกินไปแม้แต่นิดเดียว ข้าจะเชือดพวกมันให้หมดทั้งหอวิจัยนี่เลย"`,
       [
         {
-          text: '🩸 อดทนให้สกัดเลือดโดยดี (HP -12, ลดความระแวงศาสนจักร, ได้เสบียง)',
+          text: '🩸 อดทนให้สกัดเลือดโดยดี (HP -10, ลดความระแวงศาสนจักร, ได้เสบียง)',
           action: () =>
             finishEscortBackToCell(
               {
-                hp: -12,
+                hp: -10,
                 sanity: -4,
                 churchSuspicion: -8,
                 obsession: 10,
@@ -2790,11 +2808,11 @@ export function VisualNovelEngine({
             ),
         },
         {
-          text: '👁️ แอบสังเกตการณ์เพื่อเก็บค่า Insight/เบาะแส (+8 Insight, เบาะแส The Choir)',
+          text: '👁️ แอบสังเกตการณ์เพื่อเก็บค่า Insight/เบาะแส (HP -10, +8 Insight, เบาะแส The Choir)',
           action: () =>
             finishEscortBackToCell(
               {
-                hp: -8,
+                hp: -10,
                 insight: 8,
                 sanity: -6,
                 churchSuspicion: 4,
@@ -2810,7 +2828,7 @@ export function VisualNovelEngine({
             ),
         },
         {
-          text: '⚗️ แอบหยิบไอเทมวิจัยติดมือ (ได้ไอเทมวิจัย + ยาระงับประสาท)',
+          text: '⚗️ แอบหยิบไอเทมวิจัยติดมือ (HP -10, ได้ไอเทมวิจัย + ยาระงับประสาท)',
           action: () => {
             const needBrainFluid =
               !statsRef.current.storyFlags?.adeline_quest_done &&
@@ -2823,7 +2841,7 @@ export function VisualNovelEngine({
               : 'ยาโลหิตปรุงพิเศษ (Blood Elixir)';
             finishEscortBackToCell(
               {
-                hp: -8,
+                hp: -10,
                 churchSuspicion: 8,
                 obsession: 12,
                 sanity: -4,
@@ -2840,6 +2858,7 @@ export function VisualNovelEngine({
       ],
       '🩸 อีเวนต์บังคับ: คุมตัวถ่ายเลือดที่หอวิจัย (Research Hall)',
       extraRestBadges,
+      true,
       true
     );
   };
@@ -3093,15 +3112,8 @@ export function VisualNovelEngine({
       }
 
       if (climaxTriggered) {
+        pendingResearchHallEscortRef.current = false;
         triggerClimaxPrompt(climaxTriggered, nextStats);
-      } else if (researchHallTriggered) {
-        triggerResearchHallEscortEvent(
-          nextStats,
-          wasOutsideOrWithCrow
-            ? `คุณลอบกลับมานอนพักในห้องขังจนฟื้นกำลัง (HP +20, สติ +6)... ทว่าเมื่อรุ่งสางวันที่ ${nextDay} มาถึง\n\n`
-            : `เช้าวันที่ ${nextDay} (HP +20, สติ +6, เซฟอัตโนมัติ: ${savedCodeStr || '-'})\n\n`,
-          restBadges
-        );
       } else if (deliveredLetter) {
         const letter = deliveredLetter as SecretLetter;
         const isCrow = letter.sender === 'crow';
@@ -3161,6 +3173,9 @@ export function VisualNovelEngine({
           badges
         );
       } else {
+        if (researchHallTriggered) {
+          pendingResearchHallEscortRef.current = true;
+        }
         const duelMorningWhisper =
           nextStats.secretDuelWounded && nextDay > (nextStats.secretDuelWoundedDay ?? 0)
             ? '\n\nกลิ่นโลหิตสดและดินปืนจางๆ ลอยปนมากับลมหนาวรุ่งสาง... แปลกนัก ทั้งที่เมื่อคืนไม่มีเสียงคำรามของอสูรในตรอกใกล้เคียง'
@@ -3240,13 +3255,15 @@ export function VisualNovelEngine({
     }
 
     if (climaxTriggered) {
+      pendingResearchHallEscortRef.current = false;
       triggerClimaxPrompt(climaxTriggered, nextStats);
     } else if (researchHallTriggered) {
-      triggerResearchHallEscortEvent(
-        nextStats,
+      pendingResearchHallEscortRef.current = true;
+      openResultReading(
+        'ผู้บรรยาย',
         wasOutsideOrWithCrow
-          ? `คุณรีบลอบกลับลงมายังห้องขังใต้ดินจนเวลาผ่านเข้าสู่เช้าวันที่ ${nextStats.day}...\n\n`
-          : `รุ่งสางวันที่ ${nextStats.day} มาเยือน...\n\n`
+          ? `คุณรีบลอบกลับเข้าสู่ห้องขังใต้ดินเพื่อไม่ให้พวกศาสนจักรจับได้ ก่อนจะพักผ่อนจนตื่นขึ้นในเช้าวันที่ ${nextStats.day} (${nextPhaseName})`
+          : `คุณนั่งพักผ่อนสงบจิตใจในห้องขังใต้ดิน จนลืมตาตื่นขึ้นในเช้าวันที่ ${nextStats.day} (${nextPhaseName})...`
       );
     } else if (secretEventTriggered) {
       triggerSecretMilestoneEvent(secretEventTriggered);
