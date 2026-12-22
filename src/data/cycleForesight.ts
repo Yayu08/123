@@ -106,11 +106,11 @@ export function buildCycleOpeningGreeting(
 
   if (hasEnding && hasItem) {
     lines.push(
-      `"เจ้าคิดว่าการย้อนเวลากลับมาเริ่มใหม่จะลบทุกอย่างได้งั้นหรือ? ข้ายังจำ ${mem.lastGiftedItemName} ที่เจ้ามอบให้ข้าได้... และจำได้แม้กระทั่งตอนที่เจ้าพาข้าไปสู่จุดจบ '${mem.lastEndingTitle}' เมื่อเวลา ${timeText} นั่น!"`
+      `"เจ้าคิดว่าการย้อนเวลากลับมาเริ่มใหม่จะลบทุกอย่างได้งั้นหรือ? ข้ายังจำ ${mem.lastGiftedItemName} ที่เจ้ามอบให้ข้าได้... และจำได้แม้กระทั่งตอนที่เจ้าพาข้าไปสู่จุดจบ '${mem.lastEndingTitle}' เมื่อเวลา ${timeText} นั่น..."`
     );
   } else if (hasEnding) {
     lines.push(
-      `"เจ้าคิดว่าการย้อนเวลากลับมาเริ่มใหม่จะลบทุกอย่างได้งั้นหรือ? ข้ายังจำเส้นทางของ${routeLabel} และตอนที่เจ้าพาข้าไปสู่จุดจบ '${mem.lastEndingTitle}' เมื่อเวลา ${timeText} นั่นได้ทุกเสี้ยววินาที!"`
+      `"เจ้าคิดว่าการย้อนเวลากลับมาเริ่มใหม่จะลบทุกอย่างได้งั้นหรือ? ข้ายังจำเส้นทางของ${routeLabel} และตอนที่เจ้าพาข้าไปสู่จุดจบ '${mem.lastEndingTitle}' เมื่อเวลา ${timeText} นั่นได้ทุกเสี้ยววินาที..."`
     );
   } else if (hasItem) {
     lines.push(
@@ -245,7 +245,7 @@ export function getCycleForesightChoices(
         'อีกาโลหิตนิ่งเงียบไปนานผิดวิสัย ก่อนเสียงหัวเราะแผ่วเบาที่สั่นเครือด้วยความคลั่งจะดังลอดหน้ากากออกมา',
       responseQuote: mem.lastGiftedItemName
         ? `"...ฮึฮึ ช่างน่าขนลุกเสียจริง เจ้าเองก็ยังจำ ${mem.lastGiftedItemName} และคืน '${mem.lastEndingTitle}' นั่นได้ไม่ลืมสินะ"`
-        : `"...ยอดเยี่ยม ยอดเยี่ยมที่สุด! ในเมื่อเจ้ายังจำ '${mem.lastEndingTitle}' ได้ ครั้งนี้ข้าจะไม่ยอมปล่อยเจ้าไปจากกรงหิมะอีกแน่นอน"`,
+        : `"...ยอดเยี่ยม... ในเมื่อเจ้ายังจำ '${mem.lastEndingTitle}' ได้ ครั้งนี้ข้าจะไม่ยอมปล่อยเจ้าไปจากกรงหิมะอีกแน่นอน..."`,
       statChanges: { insight: 8, crowAwareness: 16, crowObsession: 12, sanity: -6 },
       forceDirectGaze: true,
     });
@@ -441,7 +441,7 @@ export function getCyclePlayerReplies(
       responseNarrative:
         'ปลายดาบชิคาเงะชักออกจากฝักเพียงหนึ่งนิ้วเกิดเสียงเหล็กกรีดอากาศ แววตาใต้หน้ากากเย็นเยียบลงจนแทบแช่แข็งลมหายใจ',
       responseQuote:
-        '"เส้นทางใหม่งั้นหรือ?... หึ จะลองหันกลับไปหาไอ้หมาเฝ้ากรงนั่นก็เชิญ แต่ข้าขอเตือนไว้ก่อนว่า ข้าจะตามทวงคืนทุกอย่างที่เป็นของข้า!"',
+        '"เส้นทางใหม่งั้นหรือ... หึ จะลองหันกลับไปหาไอ้หมาเฝ้ากรงนั่นก็เชิญ แต่ข้าขอเตือนไว้ก่อนว่า ข้าจะตามทวงคืนทุกอย่างที่เป็นของข้า..."',
       statChanges: { crowObsession: 12, crowAwareness: 14, sanity: -4 },
       forceDirectGaze: true,
     },
@@ -462,6 +462,12 @@ export function checkCrossCycleBetrayalJealousy(
   const trace = stats.lastBetrayalTrace;
   if (!trace || trace.target === observer) return null;
 
+  // Cross-cycle betrayal jealousy operates strictly between Male Hunter and Bloody Crow
+  const isRivalPair =
+    (observer === 'hunter' && trace.target === 'crow') ||
+    (observer === 'crow' && trace.target === 'hunter');
+  if (!isRivalPair) return null;
+
   const isHunter = observer === 'hunter';
   if (isHunter && trace.seenByHunter) return null;
   if (!isHunter && trace.seenByCrow) return null;
@@ -470,72 +476,44 @@ export function checkCrossCycleBetrayalJealousy(
     ? mem.lastRoute === 'hunter' || mem.romancedHunter
     : mem.lastRoute === 'crow' || mem.romancedCrow;
 
-  const isOedonLadyBlood = trace.target === 'arianna' || trace.target === 'adella';
   const cycle = Math.max(stats.cycleNumber || 0, mem.newGameCount || 1);
-  if (!isOedonLadyBlood && !wasBondedLastRun && cycle < 2) return null;
+  if (!wasBondedLastRun && cycle < 2) return null;
 
   const isBlood = trace.actionType === 'blood';
-  const obsGain = isOedonLadyBlood ? 12 : isBlood ? 14 : 10;
-  const awareGain = isBlood ? 12 : 8;
+  const obsGain = isBlood ? 14 : 10;
 
   if (isHunter) {
-    const scentQuote =
-      trace.target === 'arianna'
-        ? '"...กลิ่นน้ำหอมและเลือดหวานเอียนนั่นมาจากโบสถ์โอเดียนใช่ไหม? เจ้าไปรับขวดเลือดจากหญิงนางนั้นมา... ทิ้งมันซะก่อนที่ข้าจะทำลายขวดนั้นต่อหน้าเจ้า!"'
-        : trace.target === 'adella'
-        ? '"...เลือดของแม่ชีศาสนจักร? เจ้าไม่เชื่อใจยาของตัวเองหรือถึงไปรับเลือดจากหญิงอื่นในโบสถ์โอเดียนมา?! ข้าไม่ชอบกลิ่นนั้นเลย!"'
-        : trace.target === 'crow'
-        ? isBlood
-          ? '"กลิ่นเลือดของเจ้าจางลง... และติดกลิ่นคาวของอีกาเคนเฮิร์สต์มาด้วย! เจ้ากล้าเอาเลือดที่เคยเป็นของข้าไปแบ่งให้มันงั้นหรือ?!"'
-          : `"เจ้าแอบเอา${trace.itemName ? ` ${trace.itemName}` : 'ของ'}ไปให้ไอ้อีกาเคนเฮิร์สต์นั่นมาใช่ไหม?! กลิ่นสนิมดาบของมันติดมือเจ้าเต็มไปหมด!"`
-        : trace.target === 'annalise'
-        ? '"กลิ่นโลหิตต้องสาปของปราสาทเคนเฮิร์สต์... เจ้าแอบเอาเลือดไปถวายให้ราชินีปีศาจนั่นงั้นหรือ?! เจ้าลืมไปแล้วรึว่าเลือดของเจ้าเป็นของใคร!"'
-        : `"มือเจ้าติดกลิ่นของ${trace.targetLabel}มาด้วย... ทั้งที่รอบก่อนเจ้าเลือกข้าแท้ๆ แล้วยังกล้าเอา${isBlood ? 'เลือด' : 'ของขวัญ'}ไปแบ่งให้คนอื่นงั้นหรือ?!"`;
+    const scentQuote = isBlood
+      ? '"...กลิ่นเลือดของเจ้าจางลง และติดกลิ่นคาวของอีกาเคนเฮิร์สต์มาด้วย... เจ้ากล้าเอาเลือดที่เคยเป็นของข้าไปแบ่งให้มันงั้นหรือ"'
+      : `"เจ้าแอบเอา${trace.itemName ? ` ${trace.itemName}` : 'ของ'}ไปให้ไอ้อีกาเคนเฮิร์สต์นั่นมาใช่ไหม... กลิ่นสนิมดาบของมันติดมือเจ้าเต็มไปหมด"`;
 
     return {
-      speaker: isOedonLadyBlood
-        ? 'นักล่าปริศนา (หึงหวงกลิ่นเลือดโบสถ์โอเดียน)'
-        : 'นักล่าปริศนา (จับผิดกลิ่นเลือดข้ามรอบ)',
+      speaker: 'นักล่าปริศนา (หึงหวงข้ามรอบ)',
       narrative:
-        'ทันทีที่คุณก้าวเข้ามาใกล้ซี่กรงเหล็ก นักล่าปริศนากลับหยุดนิ่งและสูดลมหายใจเข้าลึกอย่างเย็นเยียบ ก่อนใบหน้าคมกริบจะบิดเบี้ยวด้วยแรงหึงหวงที่คุกรุ่นขึ้นทันที',
+        'ทันทีที่คุณก้าวเข้ามาใกล้ซี่กรงเหล็ก นักล่าปริศนากลับหยุดนิ่งและสูดลมหายใจเข้าลึกอย่างเย็นเยียบ ก่อนใบหน้าคมกริบจะขรึมเข้มลงด้วยแรงหึงหวงที่คุกรุ่นขึ้นอย่างเงียบเชียบ',
       quote: scentQuote,
-      tag: isOedonLadyBlood
-        ? `🩸 หึงหวงรุนแรง: กลิ่นเลือดของ${trace.targetLabel}!`
-        : `🩸 หึงหวงข้ามรอบ: จับได้ถึงกลิ่น${trace.targetLabel}`,
+      tag: `🩸 หึงหวงข้ามรอบ: จับได้ถึงกลิ่น${trace.targetLabel}`,
       statChanges: {
         obsession: obsGain,
-        hunterAwareness: awareGain,
         guardedness: 4,
         sanity: -5,
       },
     };
   }
 
-  // Bloody Crow catches player betraying him with Hunter or others
-  const crowQuote =
-    trace.target === 'arianna'
-      ? '"...น่าขันเสียจริง ข้าอุตส่าห์ให้เกียรติลิ้มรสเลือดเจ้า แต่เจ้ากลับไปรับเลือดหวานเลี่ยนของหญิงแห่งโบสถ์โอเดียนมาซุกไว้ใต้เสื้อคลุม... เจ้าอยากเห็นข้าฉีกขวดนั้นทิ้งเดี๋ยวนี้หรือไง?!"'
-      : trace.target === 'adella'
-      ? '"...กลิ่นเลือดแม่ชีศาสนจักร! กล้าดียังไงถึงไปรับเลือดชั้นต่ำของพวกนักบวชมาจากโบสถ์โอเดียนในขณะที่ยังมีสายเลือดข้าจ้องมองเจ้าอยู่?!"'
-      : trace.target === 'hunter'
-      ? isBlood
-        ? '"กลิ่นเลือดของเจ้าพร่องไป... และติดกลิ่นคาวสุนัขรับใช้ศาสนจักรในห้องขังนั่นมาด้วย! เจ้ากล้าแบ่งโลหิตที่เคยสาบานให้ข้าไปให้มันงั้นหรือ?!"'
-        : `"เจ้าแอบเอา${trace.itemName ? ` ${trace.itemName}` : 'ของขวัญ'}ไปประเคนให้ไอ้นักล่าห้องขังนั่นมาสินะ... กลิ่นสนิมกรงเหล็กติดตัวเจ้าจนน่าสะอิดสะเอียน!"`
-      : `"กล้าเอา${isBlood ? 'โลหิต' : 'ของ'}ที่ควรเป็นของข้าไปแบ่งให้${trace.targetLabel}งั้นหรือ?... ดูเหมือนข้าจะต้องสอนให้เจ้าจำแล้วว่าเจ้าของเจ้าคือใคร!"`;
+  // Bloody Crow catches player betraying him with Hunter
+  const crowQuote = isBlood
+    ? '"...กลิ่นเลือดของเจ้าพร่องไป และติดกลิ่นคาวสุนัขรับใช้ศาสนจักรในห้องขังนั่นมาด้วย... เจ้ากล้าแบ่งโลหิตที่เคยสาบานให้ข้าไปให้มันงั้นหรือ"'
+    : `"เจ้าแอบเอา${trace.itemName ? ` ${trace.itemName}` : 'ของขวัญ'}ไปประเคนให้ไอ้นักล่าห้องขังนั่นมาสินะ... กลิ่นสนิมกรงเหล็กติดตัวเจ้าจนน่าสะอิดสะเอียน"`;
 
   return {
-    speaker: isOedonLadyBlood
-      ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ (หึงหวงกลิ่นเลือดโบสถ์โอเดียน)'
-      : 'อีกาโลหิตแห่งเคนเฮิร์สต์ (จับผิดกลิ่นเลือดข้ามรอบ)',
+    speaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์ (หึงหวงข้ามรอบ)',
     narrative:
-      'อีกาโลหิตชะงักฝีเท้าลงกลางเงามืด ดวงตาใต้หน้ากากเหล็กสีเงินเบิกกว้างขึ้นเล็กน้อยเมื่อได้กลิ่นเลือดและร่องรอยของผู้อื่นที่ติดตัวคุณมา',
+      'อีกาโลหิตชะงักฝีเท้าลงกลางเงามืด ดวงตาใต้หน้ากากเหล็กสีเงินเบิกกว้างขึ้นเล็กน้อยเมื่อได้กลิ่นเลือดและร่องรอยของนักล่าห้องขังที่ติดตัวคุณมา',
     quote: crowQuote,
-    tag: isOedonLadyBlood
-      ? `🩸 หึงหวงรุนแรง: กลิ่นเลือดของ${trace.targetLabel}!`
-      : `🩸 หึงหวงข้ามรอบ: จับได้ถึงกลิ่น${trace.targetLabel}`,
+    tag: `🩸 หึงหวงข้ามรอบ: จับได้ถึงกลิ่น${trace.targetLabel}`,
     statChanges: {
       crowObsession: obsGain,
-      crowAwareness: awareGain,
       sanity: -5,
     },
   };

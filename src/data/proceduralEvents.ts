@@ -11,6 +11,7 @@ export interface ProceduralEvent {
     familiarity?: number;
     intimacy?: number;
     sanity?: number;
+    insight?: number;
     churchSuspicion?: number;
     obsession?: number;
     toxic?: number;
@@ -424,7 +425,7 @@ export const PROCEDURAL_EVENTS_POOL: ProceduralEvent[] = [
     narrative:
       'รอยแยกบนพื้นหินใต้เตียงนอนของคุณมีเสียงครางเบาๆ ราวกับภาษาของสิ่งมีชีวิตจากห้วงมิติคอสมิก ร่างกายคุณสั่นสะท้านด้วยพลังแห่งปัญญาที่บิดเบี้ยว',
     hunterQuote:
-      '"อย่าไปฟังเสียงพวกมัน! ปิดหูไว้ซะ เจ้าหมอ! ความลับของจักรวาลไม่ใช่สิ่งที่มนุษย์ควรรู้จัก!"',
+      '"...อย่าไปฟังเสียงพวกมัน ปิดหูไว้ซะ เจ้าหมอ... ความลับของจักรวาลไม่ใช่สิ่งที่มนุษย์ควรรู้จัก..."',
     statChanges: { sanity: -8, obsession: 4 },
   },
   {
@@ -542,8 +543,101 @@ export const PROCEDURAL_EVENTS_POOL: ProceduralEvent[] = [
   },
 ];
 
+// Empty-cell inner-monologue & environmental events when Male Hunter is out hunting (!stats.isHunterPresent)
+export const EMPTY_CELL_DOCTOR_EVENTS: ProceduralEvent[] = [
+  {
+    id: '#E01',
+    tag: '✦ ห้องขังว่างเปล่า: ตรวจเข็มเงินและสมุนไพรลำพัง',
+    speaker: 'หมอ (รำพึงในใจ)',
+    narrative:
+      'ห้องขังใต้ดินเงียบสนิทไร้เงาของนักล่า... มีเพียงเสียงหยดน้ำกระทบพื้นหินเป็นจังหวะ คุณนั่งเช็ดเข็มเงินและคัดแยกสมุนไพรห้ามเลือดที่ซ่อนไว้ใต้แผ่นหินอย่างเงียบเชียบ\n\n"ในเมื่อเขาออกไปกวาดล้างอสูรข้างนอกแล้ว... ช่วงเวลานี้แหละที่เราพอจะได้พักหายใจและจัดเตรียมยาไว้ให้พร้อม"',
+    statChanges: { sanity: 4, herb: 1 },
+  },
+  {
+    id: '#E02',
+    tag: '✦ ห้องขังว่างเปล่า: เสียงฝีเท้าทหารยามศาสนจักรเหนือเพดาน',
+    speaker: 'หมอ (รำพึงในใจ)',
+    narrative:
+      'เสียงรองเท้าบูทหนักๆ และเสียงสวดพึมพำของนักบวชลาดตระเวนดังขึ้นบนทางเดินหินด้านบน คุณรีบดับตะเกียงน้ำมันและนั่งนิ่งชิดผนังในความมืด จนกระทั่งฝีเท้านั้นเดินห่างออกไป\n\n"พวกศาสนจักรยังคงเดินตรวจตราเข้มงวด... ดีที่ห้องขังนี้มืดพอจะซ่อนร่องรอยการปรุงยาของเราไว้ได้"',
+    statChanges: { churchSuspicion: -3, sanity: -2 },
+  },
+  {
+    id: '#E03',
+    tag: '✦ ห้องขังว่างเปล่า: แสงจันทร์ลอดซี่กรงเหล็ก',
+    speaker: 'หมอ (รำพึงในใจ)',
+    narrative:
+      'ลำแสงสีเงินเยือกเย็นสาดผ่านช่องหน้าต่างแคบๆ ลงมาต้องกลีบดอกไม้แห้งบนโต๊ะไม้ กลิ่นหอมจางๆ ช่วยให้ใจที่ตึงเครียดค่อยๆ สงบลงท่ามกลางราตรีอันยาวนาน\n\n"ไม่รู้ว่าป่านนี้ข้างนอกนั่น... การล่าจะจบลงหรือยังนะ"',
+    statChanges: { sanity: 5 },
+  },
+  {
+    id: '#E04',
+    tag: '✦ ห้องขังว่างเปล่า: รอยขีดบนผนังหินเก่า',
+    speaker: 'หมอ (รำพึงในใจ)',
+    narrative:
+      'ปลายนิ้วของคุณลูบไปตามรอยขีดนับวันบนผนังหินชื้นเย็นที่ผู้ถูกจองจำคนก่อนๆ ทิ้งไว้ บางรอยลากเป็นรูปดวงตาและอักขระประหลาดของหอวิจัย\n\n"คนที่เคยถูกขังที่นี่ก่อนหน้าเรา... พวกเขาเห็นอะไรกันแน่ในความฝันของยาร์นัม"',
+    statChanges: { insight: 2, sanity: -3 },
+  },
+  {
+    id: '#E05',
+    tag: '✦ ห้องขังว่างเปล่า: เสียงระฆังมหาวิหารยามดึก',
+    speaker: 'หมอ (รำพึงในใจ)',
+    narrative:
+      'เสียงระฆังทองเหลืองขนาดใหญ่จากมหาวิหารก้องกังวานสะเทือนลงมาถึงชั้นใต้ดิน เสียงสัตว์ร้ายคำรามตอบรับจากตรอกไกลๆ ก่อนทุกอย่างจะจมสู่ความเงียบงันอีกครั้ง\n\n"คืนแห่งการล่ายังอีกยาวไกล... เราต้องประคองสติและพลังชีวิตให้รอดพ้นคืนนี้ไปให้ได้"',
+    statChanges: { sanity: -2, insight: 1 },
+  },
+  {
+    id: '#E06',
+    tag: '✦ ห้องขังว่างเปล่า: เศษขนมปังสำรองใต้เตียงฟาง',
+    speaker: 'หมอ (รำพึงในใจ)',
+    narrative:
+      'ขณะจัดระเบียบฟูกฟางในห้องขังที่ว่างเปล่า คุณพบห่อผ้าลินินที่แอบซ่อนขนมปังแห้งเอาไว้จากมื้อก่อน แม้จะแข็งกระด้างแต่ก็ยังพอกินประทังความเหนื่อยล้าได้\n\n"เก็บไว้เผื่อฉุกเฉินตอนที่ต้องแอบออกไปสำรวจข้างนอกดีกว่า"',
+    statChanges: { sanity: 3, bread: 1 },
+  },
+  {
+    id: '#E07',
+    tag: '✦ ห้องขังว่างเปล่า: เสียงลมหายใจของเมืองยาร์นัม',
+    speaker: 'ผู้บรรยาย',
+    narrative:
+      'ห้องขังใต้ดินว่างเปล่าไร้ผู้คุม... ลมหนาวพัดกลิ่นควันปืนและกำยานโบสถ์ลอดเข้ามาจางๆ คุณใช้เวลาอันเงียบสงัดนี้ทบทวนบันทึกทางการแพทย์และประคองสติให้มั่นคง',
+    statChanges: { sanity: 4 },
+  },
+];
+
 // Fallback procedural event generator for remaining events
 export function getRandomProceduralEvent(stats: GameStats): ProceduralEvent {
+  // Strictly NEVER spawn Hunter dialogue/actions when Male Hunter is away on a hunt
+  if (!stats.isHunterPresent) {
+    if (Math.random() < 0.72 && EMPTY_CELL_DOCTOR_EVENTS.length > 0) {
+      return EMPTY_CELL_DOCTOR_EVENTS[
+        Math.floor(Math.random() * EMPTY_CELL_DOCTOR_EVENTS.length)
+      ];
+    }
+    const eventNum = Math.floor(Math.random() * 70) + 20;
+    const padNum = String(eventNum).padStart(3, '0');
+    const emptyThemes = [
+      {
+        title: 'ความเงียบสงัดในห้องขังไร้ผู้คุม',
+        narrative:
+          'นักล่ายังคงออกไปกวาดล้างอสูรในยาร์นัม... คุณนั่งพักพิงผนังหินเย็นๆ ตรวจดูอุปกรณ์แพทย์และประคองสติในความมืดสลัวเพียงลำพัง',
+        stat: { sanity: 4 },
+      },
+      {
+        title: 'ควันไฟและเสียงระฆังจากเมืองเก่า',
+        narrative:
+          'กลิ่นเขม่าดินปืนลอยอ่อนๆ มาตามช่องลม คุณคอยระแวดระวังเสียงฝีเท้าบนโถงบันไดศาสนจักรด้วยตัวเองอย่างเงียบเชียบ',
+        stat: { churchSuspicion: -2, sanity: 2 },
+      },
+    ];
+    const pickedEmpty = emptyThemes[Math.floor(Math.random() * emptyThemes.length)];
+    return {
+      id: `#E${padNum}`,
+      tag: `✦ ห้องขังว่างเปล่า #${padNum}: ${pickedEmpty.title}`,
+      speaker: 'หมอ (รำพึงในใจ)',
+      narrative: pickedEmpty.narrative,
+      statChanges: pickedEmpty.stat,
+    };
+  }
+
   const validEvents = PROCEDURAL_EVENTS_POOL.filter(
     (ev) => !ev.condition || ev.condition(stats)
   );

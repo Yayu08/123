@@ -24,6 +24,9 @@ interface ExplorationSubMenuModalProps {
   isHunterPresent: boolean;
   isBloodMoon: boolean;
   initialLocationId?: string | null;
+  travelMode?: 'sneak_out' | 'stay_here' | 'switch_location';
+  lockedOutsideNpcLabel?: string | null;
+  onTravelOnly?: (locationId: string, isEscorted: boolean) => void;
   onExecuteSubAction: (
     locationId: string,
     actionId: string,
@@ -39,6 +42,9 @@ export function ExplorationSubMenuModal({
   isHunterPresent,
   isBloodMoon,
   initialLocationId = null,
+  travelMode = 'sneak_out',
+  lockedOutsideNpcLabel = null,
+  onTravelOnly,
   onExecuteSubAction,
   onOpenGarden,
   onClose,
@@ -47,6 +53,7 @@ export function ExplorationSubMenuModal({
   const [useHunterEscort, setUseHunterEscort] = useState<boolean>(false);
 
   const canEscort = guardedness <= 50 && isHunterPresent;
+  const isSwitchLocation = travelMode === 'switch_location';
 
   const locations = [
     {
@@ -232,6 +239,11 @@ export function ExplorationSubMenuModal({
           title: '3) ลอบกลั่น "ยาโลหิตปรุงพิเศษ" จากโต๊ะโอสถ',
           detail: 'สกัดยาโลหิตปรุงพิเศษ (Blood-Herb Elixir) และน้ำอมฤตดอกลูเมนท่ามกลางการตรวจตราของเวรยาม',
         },
+        {
+          id: 'church_confront_choir',
+          title: '4) ลอบสังเกตการประชุมลับของเจ้าหน้าที่ระดับสูง The Choir',
+          detail: 'แอบฟังแผนการสร้าง Great One เทียมและระวังการดักจู่โจมชิงโลหิตต้านความคลั่ง!',
+        },
       ],
     },
     {
@@ -286,36 +298,46 @@ export function ExplorationSubMenuModal({
           title: '3) รับ "ขวดเลือดของ Adella" แม่ชีแห่งศาสนจักร (เสี่ยงหึงหวง!)',
           detail: 'ได้ขวดเลือดศักดิ์สิทธิ์ของ Adella (HP +30) และอาจทำให้ทั้งนักล่า อีกาโลหิต และตัว Adella เองเกิดแรงหึงหวง',
         },
+        {
+          id: 'oedon_trade_apothecary',
+          title: '4) เปิดโต๊ะแลกเปลี่ยนเวชภัณฑ์ (Apothecary Trade · 0 AP)',
+          detail: `ใช้ Blood Echoes (คงเหลือ ${stats.bloodEchoes ?? 0}) ซื้อยาและเสบียง หรือขายวัตถุดิบที่เก็บมาได้`,
+        },
       ],
     },
     {
       id: 'iosefkas_clinic',
       title: 'คลินิกของไอโอเซฟกา (Iosefka\'s Clinic)',
-      desc: 'ห้องตรวจเก่าที่มีเตียงผ่าตัดและน้ำเกลือโลหิต — พบกับ Iosefka (ตัวจริงในวันแรกๆ vs ตัวปลอมจาก The Choir เมื่อคืนดำเนินไป)',
+      desc: 'ห้องตรวจเก่าที่มีเตียงผ่าตัดและขวดน้ำเกลือโลหิต — กลิ่นแอลกอฮอล์สะอาดและแสงตะเกียงคอยต้อนรับผู้รอดชีวิตจากคืนแห่งการล่า',
       risk:
-        stats.day >= 11 || stats.isBloodMoon || stats.churchSuspicion >= 45
-          ? '⚠️ The Choir ตัวปลอมเข้ายึดคลินิกแล้ว!'
+        stats.day >= 7 || stats.isBloodMoon
+          ? '⚠️ บรรยากาศผิดปกติ · กลิ่นอาย The Choir'
           : 'ปานกลาง · คลินิกรักษาคนไข้',
       riskColor:
-        stats.day >= 11 || stats.isBloodMoon || stats.churchSuspicion >= 45
+        stats.day >= 7 || stats.isBloodMoon
           ? 'text-cyan-300'
           : 'text-emerald-400',
       icon: ShieldCheck,
       subActions: [
         {
           id: 'clinic_meet_iosefka',
-          title: '1) เข้าพบ Iosefka ณ ห้องตรวจ',
-          detail: 'ตัวจริงจะช่วยมอบยาและลดความเครียด แต่หากเป็นตัวปลอมจาก The Choir นางจะจ้องจับตาเลือดต้านความคลั่งของคุณ!',
+          title: '1) เคาะประตูเข้าพบ Iosefka ณ ห้องตรวจ',
+          detail: 'พูดคุยกับแพทย์หญิงประจำคลินิกเพื่อรับเวชภัณฑ์หรือสังเกตความผิดปกติภายในห้องตรวจ',
+        },
+        {
+          id: 'clinic_trade_apothecary',
+          title: '2) เคาน์เตอร์แลกเปลี่ยนยาและวัตถุดิบ (Apothecary Trade · 0 AP)',
+          detail: `ใช้ Blood Echoes (คงเหลือ ${stats.bloodEchoes ?? 0}) ซื้อเวชภัณฑ์รักษา หรือขายสมุนไพรและดอกไม้ในกระเป๋า`,
         },
         {
           id: 'clinic_search_supplies',
-          title: '2) ตรวจตู้ยาและโต๊ะเครื่องมือแพทย์',
+          title: '3) ตรวจตู้ยาและโต๊ะเครื่องมือแพทย์',
           detail: 'ค้นหาขวดเลือดศักดิ์สิทธิ์ สมุนไพร และผ้าพันแผลลูเมนที่เหลืออยู่ในคลินิก',
         },
         {
           id: 'clinic_peek_backroom',
-          title: '3) แอบส่องห้องทดลองด้านหลังคลินิก',
-          detail: 'เปิดประตูไม้เข้าไปดูความลับของ Celestial Emissary (สิ่งมีชีวิตสีฟ้าจาก The Choir) — Insight +6, สติ -8',
+          title: '4) แอบส่องห้องทดลองด้านหลังคลินิก',
+          detail: 'แง้มประตูไม้ดูห้องลับด้านหลังคลินิก (ระวังการดักซุ่มของเจ้าหน้าที่ The Choir!) — Insight +6, สติ -8',
         },
       ],
     },
@@ -391,19 +413,33 @@ export function ExplorationSubMenuModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-serif">
-      <div className="bg-[#121214] border border-zinc-800 w-[95vw] max-w-2xl sm:max-w-3xl max-h-[88dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-serif"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#121214] border border-zinc-800 w-[95vw] max-w-2xl sm:max-w-3xl max-h-[85dvh] sm:max-h-[88dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200"
+      >
         {/* Header */}
-        <div className="flex items-center justify-between p-3 sm:p-4 border-b border-zinc-800 bg-zinc-900/80 shrink-0">
-          <div className="flex items-center space-x-2 text-rose-500">
+        <div className="sticky top-0 z-50 flex items-center justify-between p-3 sm:p-4 border-b border-zinc-800 bg-zinc-900/95 backdrop-blur-md shrink-0">
+          <div className="flex items-center space-x-2 text-rose-500 min-w-0">
             <Footprints className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             <h2 className="text-sm sm:text-base font-bold tracking-wider truncate">
-              แอบลอบออกไปข้างนอก (Forbidden Exploration)
+              {isSwitchLocation
+                ? 'เดินทางเปลี่ยนสถานที่ภายนอก (0 AP)'
+                : travelMode === 'stay_here'
+                ? 'ทำกิจกรรมต่อในสถานที่ปัจจุบัน'
+                : 'แอบลอบออกไปข้างนอก (Forbidden Exploration)'}
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+            aria-label="ปิดหน้าต่างสำรวจ"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-400 hover:text-zinc-100 transition cursor-pointer shrink-0 -mr-1.5"
           >
             <X className="w-5 h-5" />
           </button>
@@ -446,12 +482,14 @@ export function ExplorationSubMenuModal({
         )}
 
         {/* Content Body */}
-        <div className="p-3 sm:p-6 overflow-y-auto flex-1">
+        <div className="p-3 sm:p-6 overflow-y-auto flex-1 min-h-0">
           {!selectedLocation ? (
             /* 1. Location Selection View */
             <div className="space-y-4">
               <p className="text-xs text-zinc-400 text-center font-sans">
-                เลือกสถานที่นอกห้องขังที่ต้องการแอบลอบออกไปสำรวจ:
+                {isSwitchLocation
+                  ? 'คุณอยู่ด้านนอกอยู่แล้ว — เลือก "ย้ายมาที่นี่ (0 AP)" เพื่อเดินทางทันทีโดยไม่เสีย AP หรือเลือกเข้าสำรวจกิจกรรม:'
+                  : 'เลือกสถานที่นอกห้องขังที่ต้องการแอบลอบออกไปสำรวจ:'}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {locations.map((loc) => {
@@ -515,7 +553,7 @@ export function ExplorationSubMenuModal({
                           </div>
                         )}
                       </div>
-                      <div className="mt-4 flex items-center justify-between gap-3 border-t border-zinc-800/80 pt-3 text-xs font-mono">
+                      <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3 text-xs font-mono">
                         <span className={`${loc.riskColor} min-w-0 truncate`}>{loc.risk}</span>
                         {isLocked ? (
                           <span className="inline-flex items-center gap-1 text-zinc-500 whitespace-nowrap shrink-0">
@@ -523,9 +561,23 @@ export function ExplorationSubMenuModal({
                             ยังไม่ปลดล็อก
                           </span>
                         ) : (
-                          <span className="text-rose-400 group-hover:translate-x-1 transition whitespace-nowrap shrink-0">
-                            เข้าสำรวจ ▶
-                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {isSwitchLocation && onTravelOnly && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onTravelOnly(loc.id, useHunterEscort);
+                                }}
+                                className="px-2.5 py-1 rounded bg-amber-950/75 hover:bg-amber-900/90 border border-amber-700/80 text-amber-200 text-[11px] font-semibold transition cursor-pointer whitespace-nowrap"
+                              >
+                                ย้ายมาที่นี่ (0 AP)
+                              </button>
+                            )}
+                            <span className="text-rose-400 group-hover:translate-x-1 transition whitespace-nowrap shrink-0">
+                              เข้าสำรวจ ▶
+                            </span>
+                          </div>
                         )}
                       </div>
                     </div>
@@ -544,13 +596,30 @@ export function ExplorationSubMenuModal({
                       {currentLocationObj?.title}
                     </h3>
                   </div>
-                  <button
-                    onClick={() => setSelectedLocation(null)}
-                    className="text-xs text-zinc-400 hover:text-white px-2.5 py-1 bg-zinc-900 rounded border border-zinc-800 transition cursor-pointer shrink-0"
-                  >
-                    ◀ เลือกสถานที่อื่น
-                  </button>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isSwitchLocation && onTravelOnly && currentLocationObj && (
+                      <button
+                        type="button"
+                        onClick={() => onTravelOnly(currentLocationObj.id, useHunterEscort)}
+                        className="text-xs text-amber-200 hover:text-white px-2.5 py-1 bg-amber-950/70 hover:bg-amber-900/80 rounded border border-amber-700/80 transition cursor-pointer shrink-0"
+                      >
+                        ย้ายมาที่นี่เลย (0 AP)
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setSelectedLocation(null)}
+                      className="text-xs text-zinc-400 hover:text-white px-2.5 py-1 bg-zinc-900 rounded border border-zinc-800 transition cursor-pointer shrink-0"
+                    >
+                      ◀ เลือกสถานที่อื่น
+                    </button>
+                  </div>
                 </div>
+                {lockedOutsideNpcLabel && travelMode === 'stay_here' && (
+                  <div className="text-[11px] font-mono text-emerald-300/95 bg-emerald-950/35 border border-emerald-800/50 rounded px-2.5 py-1 inline-flex items-center gap-1.5">
+                    <span>✦ ล็อกตัวละครในพื้นที่:</span>
+                    <span className="font-semibold">{lockedOutsideNpcLabel}</span>
+                  </div>
+                )}
                 {currentLocationObj && (() => {
                   const nearby = getLocationNearbyPresence(currentLocationObj.id, stats);
                   if (nearby.length === 0) return null;
@@ -616,7 +685,7 @@ export function ExplorationSubMenuModal({
 
         {/* Footer */}
         <div className="p-4 bg-zinc-900/80 border-t border-zinc-800 text-center text-xs text-zinc-500 font-mono">
-          การแอบออกไปข้างนอกใช้ 3 AP ต่อครั้ง หากชวนนักล่าไปด้วยจะลดความเสี่ยงอันตรายลงเป็น 0%
+          การแอบออกจากห้องขังใช้ 3 AP · เดินทางไปสถานที่อื่นขณะอยู่ข้างนอกใช้ 0 AP (หากชวนนักล่าไปด้วยอันตราย 0%)
         </div>
       </div>
     </div>

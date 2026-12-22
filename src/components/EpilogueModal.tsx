@@ -306,8 +306,16 @@ export function EpilogueModal({
   })();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 backdrop-blur-lg p-2 sm:p-4 animate-fadeIn font-serif">
-      <div className="relative bg-[#121214] border border-rose-900/60 w-[95vw] max-w-2xl sm:max-w-3xl h-[86dvh] max-h-[88dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget && !hideText) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/92 backdrop-blur-lg p-2 sm:p-4 animate-fadeIn font-serif"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative bg-[#121214] border border-rose-900/60 w-[95vw] max-w-2xl sm:max-w-3xl h-[85dvh] max-h-[85dvh] sm:h-[86dvh] sm:max-h-[88dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200"
+      >
         {/* Cutscene Background + Close-up Character Sprite Layer */}
         <div
           onClick={() => {
@@ -449,7 +457,7 @@ export function EpilogueModal({
             <button
               type="button"
               onClick={() => setHideText(false)}
-              className="px-3 py-1.5 bg-zinc-950/85 hover:bg-zinc-900 border border-rose-700/70 text-rose-200 text-xs font-mono rounded flex items-center gap-1.5 shadow-lg transition cursor-pointer"
+              className="min-h-[44px] px-3 py-1.5 bg-zinc-950/85 hover:bg-zinc-900 border border-rose-700/70 text-rose-200 text-xs font-mono rounded flex items-center gap-1.5 shadow-lg transition cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5" />
               <span>แสดงข้อความ (Show Text)</span>
@@ -457,7 +465,7 @@ export function EpilogueModal({
             <button
               type="button"
               onClick={onClose}
-              className="p-1.5 bg-zinc-950/85 hover:bg-zinc-900 border border-zinc-700 text-zinc-300 hover:text-white rounded transition cursor-pointer"
+              className="min-h-[44px] min-w-[44px] flex items-center justify-center bg-zinc-950/85 hover:bg-zinc-900 border border-zinc-700 text-zinc-300 hover:text-white rounded transition cursor-pointer"
               aria-label="ปิดหน้าต่างฉากจบ"
             >
               <X className="w-4 h-4" />
@@ -466,7 +474,7 @@ export function EpilogueModal({
         ) : (
           <>
             {/* Modal Header */}
-            <div className="relative z-10 flex items-center justify-between gap-2 p-3 sm:p-4 border-b border-zinc-800/80 bg-rose-950/45 shrink-0 backdrop-blur-sm">
+            <div className="sticky top-0 z-50 flex items-center justify-between gap-2 p-2.5 sm:p-4 border-b border-zinc-800/80 bg-rose-950/80 shrink-0 backdrop-blur-md">
               <div className="flex items-center space-x-2 text-rose-400 min-w-0">
                 <Award className="w-5 h-5 sm:w-6 sm:h-6 animate-pulse shrink-0" />
                 <span className="text-[11px] sm:text-xs uppercase font-mono tracking-widest truncate">
@@ -474,19 +482,21 @@ export function EpilogueModal({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => setHideText(true)}
-                  className="px-2.5 py-1 bg-zinc-900/85 hover:bg-zinc-800 border border-zinc-700 hover:border-rose-600/70 text-zinc-200 text-[11px] sm:text-xs font-mono rounded flex items-center gap-1.5 transition cursor-pointer"
+                  className="min-h-[44px] px-2.5 py-1 bg-zinc-900/85 hover:bg-zinc-800 border border-zinc-700 hover:border-rose-600/70 text-zinc-200 text-[11px] sm:text-xs font-mono rounded flex items-center gap-1.5 transition cursor-pointer"
                 >
                   <EyeOff className="w-3.5 h-3.5 text-rose-400" />
-                  <span>ดูภาพคัตซีน (Hide Text)</span>
+                  <span className="hidden sm:inline">ดูภาพคัตซีน (Hide Text)</span>
+                  <span className="sm:hidden">ซ่อนข้อความ</span>
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="p-1 text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+                  aria-label="ปิดหน้าต่างฉากจบ"
+                  className="min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-400 hover:text-zinc-100 transition cursor-pointer -mr-1"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -494,8 +504,8 @@ export function EpilogueModal({
             </div>
 
             {/* Ending Content Body */}
-            <div className="relative z-10 p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-6 overflow-y-auto flex-1 flex flex-col justify-end">
-              <div className="text-center space-y-1.5 bg-black/55 border border-zinc-800/60 rounded-lg px-4 py-3 backdrop-blur-xs">
+            <div className="relative z-10 p-4 sm:p-6 md:p-8 space-y-4 sm:space-y-6 overflow-y-auto flex-1 min-h-0 flex flex-col">
+              <div className="mt-auto text-center space-y-1.5 bg-black/55 border border-zinc-800/60 rounded-lg px-4 py-3 backdrop-blur-xs">
                 <h1 className="text-xl sm:text-2xl md:text-3xl font-bold tracking-wide text-rose-400 drop-shadow-[0_2px_10px_rgba(225,29,72,0.55)]">
                   {ending.title}
                 </h1>

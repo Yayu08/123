@@ -209,16 +209,29 @@ export function CutsceneGalleryModal({
   const unlockedEndingsCount = endings.filter((e) => e.unlocked).length;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-serif">
-      <div className="bg-[#121214] border border-zinc-800 w-[95vw] max-w-2xl sm:max-w-4xl max-h-[88dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200">
-        <div className="flex items-center justify-between p-3 sm:p-4 border-b border-zinc-800 bg-zinc-900/80 shrink-0">
-          <div className="flex items-center space-x-2 text-rose-500">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-serif"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#121214] border border-zinc-800 w-[95vw] max-w-2xl sm:max-w-4xl max-h-[85dvh] sm:max-h-[88dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200"
+      >
+        <div className="sticky top-0 z-50 flex items-center justify-between p-3 sm:p-4 border-b border-zinc-800 bg-zinc-900/95 backdrop-blur-md shrink-0">
+          <div className="flex items-center space-x-2 text-rose-500 min-w-0">
             <Image className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             <h2 className="text-sm sm:text-base font-bold tracking-wider truncate">
               หอศิลป์ความทรงจำ & ฉากจบ (CG {unlockedCount}/{cgs.length} · Endings {unlockedEndingsCount}/{endings.length})
             </h2>
           </div>
-          <button onClick={onClose} className="p-1 text-zinc-400 hover:text-zinc-100 transition cursor-pointer">
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="ปิดหอศิลป์ความทรงจำ"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-400 hover:text-zinc-100 transition cursor-pointer shrink-0 -mr-1.5"
+          >
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -228,7 +241,7 @@ export function CutsceneGalleryModal({
           <button
             type="button"
             onClick={() => setActiveTab('cg')}
-            className={`py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${
+            className={`min-h-[44px] py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${
               activeTab === 'cg'
                 ? 'border-rose-500 text-rose-300 bg-rose-950/25'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -240,7 +253,7 @@ export function CutsceneGalleryModal({
           <button
             type="button"
             onClick={() => setActiveTab('endings')}
-            className={`py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${
+            className={`min-h-[44px] py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 border-b-2 transition cursor-pointer ${
               activeTab === 'endings'
                 ? 'border-amber-500 text-amber-300 bg-amber-950/25'
                 : 'border-transparent text-zinc-400 hover:text-zinc-200'
@@ -252,7 +265,7 @@ export function CutsceneGalleryModal({
         </div>
 
         {activeTab === 'cg' ? (
-          <div className="p-3 sm:p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 overflow-y-auto flex-1">
+          <div className="p-3 sm:p-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 overflow-y-auto flex-1 min-h-0">
             {cgs.map((cg) => (
               <div
                 key={cg.id}
@@ -326,7 +339,7 @@ export function CutsceneGalleryModal({
             ))}
           </div>
         ) : (
-          <div className="p-3 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto flex-1">
+          <div className="p-3 sm:p-6 grid grid-cols-1 sm:grid-cols-2 gap-3 overflow-y-auto flex-1 min-h-0">
             {endings.map((ending) => (
               <div
                 key={ending.id}
@@ -379,43 +392,47 @@ export function CutsceneGalleryModal({
       {/* Fullscreen Single-Pose CG Lightbox Preview */}
       {previewCG && (
         <div
-          className="fixed inset-0 z-[60] bg-black/92 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 animate-fadeIn"
+          className="fixed inset-0 z-[60] bg-black/92 backdrop-blur-md flex items-center justify-center p-2 sm:p-6 animate-fadeIn"
           onClick={() => setPreviewCG(null)}
         >
           <div
-            className="bg-[#0e0e11] border border-rose-900/70 rounded-lg max-w-3xl w-full overflow-hidden shadow-2xl flex flex-col"
+            className="bg-[#0e0e11] border border-rose-900/70 rounded-lg max-w-3xl w-full max-h-[85dvh] sm:max-h-[90dvh] overflow-hidden shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-4 py-3 border-b border-zinc-800 bg-zinc-950">
-              <h3 className="text-sm sm:text-base font-bold text-rose-400">{previewCG.title}</h3>
+            <div className="sticky top-0 z-50 flex items-center justify-between px-4 py-2.5 border-b border-zinc-800 bg-zinc-950/95 backdrop-blur-md shrink-0">
+              <h3 className="text-sm sm:text-base font-bold text-rose-400 truncate pr-2">{previewCG.title}</h3>
               <button
+                type="button"
                 onClick={() => setPreviewCG(null)}
-                className="p-1 text-zinc-400 hover:text-white cursor-pointer"
+                aria-label="ปิดภาพตัวอย่าง"
+                className="min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer shrink-0 -mr-1.5"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="relative w-full h-[52dvh] sm:h-[60dvh] bg-black overflow-hidden">
-              {renderCGStage(previewCG, true)}
-            </div>
-            <div className="p-4 bg-zinc-950 border-t border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
-                {previewCG.description}
-              </p>
-              {onReplayCG && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    const target = previewCG;
-                    setPreviewCG(null);
-                    onReplayCG(target);
-                  }}
-                  className="shrink-0 px-4 py-2 text-xs font-bold bg-rose-900 hover:bg-rose-800 border border-rose-500/70 text-white rounded flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Play className="w-3.5 h-3.5 fill-current" />
-                  <span>เล่นฉากนี้ซ้ำ</span>
-                </button>
-              )}
+            <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">
+              <div className="relative w-full h-[46dvh] sm:h-[58dvh] shrink-0 bg-black overflow-hidden">
+                {renderCGStage(previewCG, true)}
+              </div>
+              <div className="p-4 bg-zinc-950 border-t border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
+                  {previewCG.description}
+                </p>
+                {onReplayCG && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = previewCG;
+                      setPreviewCG(null);
+                      onReplayCG(target);
+                    }}
+                    className="shrink-0 min-h-[44px] px-4 py-2 text-xs font-bold bg-rose-900 hover:bg-rose-800 border border-rose-500/70 text-white rounded flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Play className="w-3.5 h-3.5 fill-current" />
+                    <span>เล่นฉากนี้ซ้ำ</span>
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>

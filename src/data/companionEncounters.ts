@@ -11,6 +11,11 @@ import {
   ValtrPose,
   WeaponId,
 } from '../types/game';
+import {
+  getEileenDailyTopic,
+  getAlfredDailyTopic,
+  getValtrDailyTopic,
+} from './routineDialogues';
 
 export interface CompanionChoiceOption {
   text: string;
@@ -35,6 +40,7 @@ export interface CompanionChoiceOption {
   nextCrowPose?: CrowPose;
   nextActiveCompanion?: CompanionId;
   triggerAlfredDuelsQTE?: boolean;
+  forceReturnToCell?: boolean;
   triggerClashOnPick?: boolean;
   clashWeaponRight?: WeaponId;
   clashWeaponLeft?: WeaponId;
@@ -71,8 +77,10 @@ export function shouldAlfredGoGoldArdeo(stats: GameStats): boolean {
     stats.alfredGoldArdeoActive ||
       stats.crowAffinity >= 45 ||
       (stats.crowIntimacy ?? 5) >= 45 ||
+      (stats.crowCurse ?? 15) >= 40 ||
       stats.storyFlags?.sworn_vileblood_consort ||
       stats.storyFlags?.chose_crow_over_hunter ||
+      stats.storyFlags?.vileblood_covenant_joined ||
       (stats.day >= 14 && stats.crowAffinity >= 25)
   );
 }
@@ -84,7 +92,8 @@ export function getAlfredSuspicionTier(stats: GameStats): AlfredSuspicionTier {
   if (
     stats.crowAffinity >= 25 ||
     (stats.crowIntimacy ?? 5) >= 28 ||
-    (stats.crowCurse ?? 15) >= 40
+    (stats.crowCurse ?? 15) >= 32 ||
+    Boolean(stats.hunterSmellBellCainhurstPending)
   ) {
     return 'suspicious';
   }
@@ -212,35 +221,37 @@ export function getLocationNearbyPresence(
         trust: 0,
         rescueChance: 0,
         status: 'watching',
-        note: 'ลาดตระเวนทั่วไป · แหล่งหาเสบียงและสมุนไพร (ไม่มีตัวละครสมทบ)',
+        note: 'ลาดตระเวนทั่วไป · แหล่งหาเสบียงและสมุนไพร (ปลอดสายตา Executioners)',
       },
     ];
   }
 
   if (locationId === 'cainhurst') {
-    return [
-      {
-        id: 'alfred',
-        name: 'เวรยามศาสนจักร',
-        faction: 'Healing Church',
-        trust: 0,
-        rescueChance: 0,
-        status: 'watching',
-        note: 'ลาดตระเวนระเบียงบน · อีกาโลหิตย้ายไปสวนร้างหลังโบสถ์แล้ว',
-      },
-    ];
+    return [];
   }
 
   if (locationId === 'church_altar') {
     return [
       {
         id: 'hunter',
-        name: 'นักบวชและทหารยามหอวิจัย',
+        name: 'นักบวชและนักวิจัย The Choir',
         faction: 'Healing Church',
         trust: 0,
         rescueChance: 0,
         status: 'watching',
-        note: 'ลาดตระเวนทั่วไป · แหล่งกลั่นโอสถและสมุนไพร (ระวังความสงสัย)',
+        note: 'ลาดตระเวนหอวิจัย · แหล่งกลั่นโอสถและสมุนไพร (ระวังความสงสัย)',
+      },
+      {
+        id: 'alfred',
+        name: alfredTier === 'gold_ardeo' ? 'อัลเฟรด (Gold Ardeo)' : 'อัลเฟรด (Executioners)',
+        faction: 'Executioners',
+        trust: alfredTrust,
+        rescueChance: 0,
+        status: alfredTier === 'gold_ardeo' ? 'hostile' : 'watching',
+        note:
+          alfredTier === 'gold_ardeo'
+            ? 'เพชฌฆาตคลั่งศาสนา Gold Ardeo กำลังไล่ล่าผู้มีกลิ่นเลือดเคนเฮิร์สต์ในเขตวิหาร!'
+            : 'เดินตรวจตราเขตวิหารและหอวิจัย — พบผู้ถูกขังนอกห้องขังจะคุมตัวกลับทันที',
       },
     ];
   }
@@ -316,18 +327,17 @@ export function getLocationNearbyPresence(
   }
 
   if (locationId === 'iosefkas_clinic') {
-    const isImposter =
-      stats.day >= 11 || stats.isBloodMoon || stats.churchSuspicion >= 45;
+    const isImposter = stats.day >= 7 || stats.isBloodMoon;
     return [
       {
         id: 'alfred',
-        name: isImposter ? 'Iosefka (The Choir)' : 'Iosefka (ตัวจริง)',
-        faction: isImposter ? 'The Choir' : 'Clinic Doctor',
+        name: 'Iosefka',
+        faction: isImposter ? 'Iosefka\'s Clinic · ผิดปกติ' : 'Iosefka\'s Clinic',
         trust: 0,
         rescueChance: 0,
         status: isImposter ? 'suspicious' : 'ready',
         note: isImposter
-          ? 'แอบทดลองเปลี่ยนคนเป็นเอเลี่ยนสีฟ้าและตามล่าเลือดต้านความคลั่ง'
+          ? 'บรรยากาศในคลินิกเปลี่ยนไปอย่างประหลาด... กลิ่นสารเคมีและเงาผู้คนด้านหลังประตูดูน่าสงสัย'
           : 'ยังคงช่วยเหลือคนไข้อย่างสุภาพหลังบานประตูไม้',
       },
     ];
@@ -364,40 +374,18 @@ export function getLocationNearbyPresence(
     ];
   }
 
-  // Subterranean Cell: Alfred conducts Healing Church prison patrol rounds
-  const hunterHidingInShadows =
-    (stats.intimacy >= 45 ||
-      stats.obsession >= 40 ||
-      stats.yandereActive ||
-      stats.guardedness <= 45) &&
-    stats.isHunterPresent;
-
-  if (alfredTier === 'gold_ardeo') {
-    return [
-      {
-        id: 'alfred',
-        name: 'อัลเฟรด (Gold Ardeo)',
-        faction: 'Executioners',
-        trust: 0,
-        rescueChance: 0,
-        status: 'hostile',
-        note: 'เดินตรวจคุกใต้ดินด้วยกงล้อคลั่ง — เสี่ยงปะทะทุกย่างก้าว!',
-      },
-    ];
-  }
+  // Subterranean Cell: Healing Church wardens & Male Hunter ONLY (Alfred operates strictly outside as undercover scout)
   return [
     {
-      id: 'alfred',
-      name: 'อัลเฟรด (Alfred · ตรวจตราคุก)',
-      faction: 'Executioners',
-      trust: alfredTrust,
-      rescueChance: calculateAllyRescueChance(alfredTrust),
-      status: alfredTier === 'suspicious' ? 'suspicious' : alfredTrust >= 30 ? 'ready' : 'watching',
-      note: hunterHidingInShadows
-        ? 'เดินตรวจคุกใต้ดิน (Male Hunter ต้องซ่อนตัวในเงามืดไม่ให้ถูกจับได้!)'
-        : stats.isHunterPresent
-        ? 'เดินตรวจคุกใต้ดิน (Male Hunter อ้างสิทธิ์คุมขังเพื่อเลี่ยงปะทะ)'
-        : `เดินตรวจตราหน้าห้องขัง · ความเชื่อใจ ${alfredTrust}/30`,
+      id: 'hunter',
+      name: stats.isHunterPresent ? 'นักล่าประจำห้องขัง' : 'ทหารยามศาสนจักร',
+      faction: 'Healing Church Dungeon',
+      trust: 0,
+      rescueChance: 0,
+      status: 'watching',
+      note: stats.isHunterPresent
+        ? 'ผู้คุมห้องขังคอยเฝ้าจับตาอยู่หน้าซี่กรงเหล็ก (อัลเฟรดเฝ้าสอดแนมอยู่โลกภายนอก)'
+        : 'ทหารยามศาสนจักรเดินเฝ้าทางเดินใต้ดิน — ระวังการแอบหนีออกไปด้านนอก',
     },
   ];
 }
@@ -578,6 +566,17 @@ export function rollEileenEncounter(
           },
   });
 
+  // Daily rotating patrol / injury / rumor question
+  const eileenTopic = getEileenDailyTopic(stats);
+  choices.push({
+    text: eileenTopic.choiceText,
+    outcomeSpeaker: eileenTopic.outcomeSpeaker,
+    outcomeText: eileenTopic.outcomeText,
+    eventTag: eileenTopic.eventTag,
+    statChanges: eileenTopic.statChanges,
+    nextEileenPose: 'crossed',
+  });
+
   const locTag =
     location === 'tomb_of_oedon'
       ? '🦅 สุสานโอเดียน: ไอลีน (Hunter of Hunters · 165 ซม.)'
@@ -683,258 +682,114 @@ export function createEileenCrowClashWoundedEncounter(
 }
 
 /**
- * Alfred (185 cm) — Executioners ally who collapses completely into
- * blood-soaked Gold Ardeo enemy if Bloody Crow closeness is too high.
- * Trust pacing: +4/+5 free dialogue, +8 item-assisted (+4 if suspicious).
- * Mini-Quest tiers: 0-29 polite formal distance -> 30-69 sworn brother -> 70+ Master Logarius secret.
+ * Detects whether the player carries or exhibits clear evidence of involvement
+ * with Bloody Crow / Cainhurst Vilebloods while outside.
+ */
+export function hasBloodyCrowEvidence(
+  stats: GameStats,
+  activeCompanion: CompanionId = 'hunter',
+  location?: LocationType | string
+): boolean {
+  const inv = stats.inventory;
+  const hasCrowItems =
+    (inv.cainhurstCrest || 0) > 0 ||
+    (inv.bloodDregs || 0) > 0 ||
+    (inv.royalBloodElixir || 0) > 0;
+  const hasCrowFlags = Boolean(
+    stats.storyFlags?.vileblood_covenant_joined ||
+      stats.storyFlags?.sworn_vileblood_consort ||
+      stats.storyFlags?.accepted_cainhurst_blood_seal ||
+      stats.storyFlags?.touched_crow_mask ||
+      stats.storyFlags?.chose_crow_over_hunter
+  );
+  const atCainhurst =
+    location === 'cainhurst_entrance' ||
+    location === 'cainhurst_hallway' ||
+    location === 'cainhurst_throne';
+  return (
+    activeCompanion === 'crow' ||
+    atCainhurst ||
+    hasCrowItems ||
+    hasCrowFlags ||
+    Boolean(stats.hunterSmellBellCainhurstPending) ||
+    stats.crowAffinity >= 25 ||
+    (stats.crowIntimacy ?? 5) >= 28 ||
+    (stats.crowCurse ?? 15) >= 35 ||
+    shouldAlfredGoGoldArdeo(stats)
+  );
+}
+
+/**
+ * Alfred (185 cm) — Undercover Healing Church scout & Executioner operating strictly OUTSIDE.
+ * Watches both the player and Male Hunter from outside; greets politely while probing/interrogating.
+ * Immediately switches into Gold Ardeo Executioner pursuit/attack mode if he catches Bloody Crow evidence.
  */
 export function rollAlfredEncounter(
   stats: GameStats,
-  location: 'cell' | 'church_altar' | 'grand_cathedral',
-  activeCompanion: CompanionId = 'hunter'
+  location: LocationType | 'church_altar' | 'grand_cathedral' = 'grand_cathedral',
+  activeCompanion: CompanionId = 'hunter',
+  isUndercoverOutside = false
 ): SupportingCompanionEncounter {
   const tier = getAlfredSuspicionTier(stats);
   const trust = stats.alfredTrust ?? 0;
   const stage = getCompanionTrustStage(trust);
+  const caughtCrowEvidence = hasBloodyCrowEvidence(stats, activeCompanion, location);
+  const inv = stats.inventory;
 
-  // Special Healing Church Prison Patrol Logic inside Underground Cell
-  if (location === 'cell') {
-    const isCrowInCell =
-      activeCompanion === 'crow' ||
-      (stats.crowAffinity >= 90 &&
-        stats.crowGuardedness <= 15 &&
-        !(stats.intimacy >= 90 && stats.guardedness <= 15));
+  const evidenceReason =
+    activeCompanion === 'crow'
+      ? 'เงาผ้าคลุมขนนกอีกาและกลิ่นโลหิตชิคาเงะที่เพิ่งแยกจากคุณเมื่อครู่'
+      : (inv.cainhurstCrest || 0) > 0
+      ? 'ตราสัญลักษณ์เงินแห่งเคนเฮิร์สต์ที่สะท้อนแสงจันทร์จากกระเป๋าเสื้อคลุมของคุณ'
+      : (inv.bloodDregs || 0) > 0 || (inv.royalBloodElixir || 0) > 0
+      ? 'กลิ่นคาวโลหิตต้องสาป Blood Dregs ของพวกไวล์บลัดที่ซึมออกจากขวดแก้วใต้เสื้อคลุม'
+      : 'กลิ่นหิมะเคนเฮิร์สต์และโลหิตต้องสาปของอีกาโลหิตที่ติดตัวคุณอย่างชัดเจน';
 
-    // 1. Alfred walks in on Bloody Crow inside the underground prison -> IMMEDIATE CLASH!
-    if (isCrowInCell) {
-      const rightWep: WeaponId = tier === 'gold_ardeo' ? 'logariusWheel' : 'kirkhammerSword';
-      return {
-        companion: 'alfred',
-        speaker:
-          tier === 'gold_ardeo'
-            ? 'อัลเฟรด (Gold Ardeo) VS อีกาโลหิต!'
-            : 'อัลเฟรด (Executioner) VS อีกาโลหิต!',
-        eventTag: '⚔️ ปะทะกลางคุกใต้ดิน! Alfred ตรวจพบ Bloody Crow หน้าห้องขัง!',
-        alfredPose: tier === 'gold_ardeo' ? 'ardeo_blood' : 'ardeo_ready',
-        isAlfredGoldArdeo: tier === 'gold_ardeo',
-        autoClashWeapons: { left: 'chikage', right: rightWep },
-        narrative:
-          'ระหว่างรอบเดินตรวจตราคุกใต้ดินของศาสนจักร เสียงรองเท้าบูทของอัลเฟรดหยุดกึกตรงบันไดหิน! แสงตะเกียงสาดต้องผ้าคลุมขนนกอีกาและดาบชิคาเงะของ "อีกาโลหิตแห่งเคนเฮิร์สต์" ที่แอบเข้ามาหาคุณถึงหน้าลูกกรงเหล็กพอดี — ประกายไฟจากการปะทะระเบิดขึ้นกลางทางเดินคุกใต้ดินในเสี้ยววินาที!',
-        quote:
-          '"อสูรไวล์บลัดแห่งเคนเฮิร์สต์?! เจ้ากล้าดียังไงถึงลอบบุกเข้ามาถึงคุกใต้ดินของ Healing Church?! วันนี้แหละข้าจะชำระแค้นให้อาจารย์โลการิอุสตรงนี้เลย!!"',
-        choices: [
-          {
-            text: '🩸 ช่วยสาดน้ำยาบังตาอัลเฟรดเพื่อเปิดจังหวะให้อีกาโลหิตฟาดดาบชิคาเงะโต้กลับ!',
-            outcomeSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-            outcomeText:
-              'คุณขว้างขวดน้ำยาแพทย์แตกใส่พื้นหินจนควันคลุ้ง อีกาโลหิตอาศัยจังหวะตวัดดาบชิคาเงะอาบเลือดปะทะกงล้อของอัลเฟรดจนเสียงสนั่นคุก ก่อนคว้ามือคุณจูบหลังมืออย่างท้าทายแล้วหายวับไปในหมอกควัน\n\n"เก่งมาก หมอน้อย... ดูเหมือนเพชฌฆาตของศาสนจักรจะเริ่มน่ารำคาญเกินไปแล้ว คราวหน้าเจอกันในสวนร้างหลังโบสถ์ก็แล้วกัน!"',
-            eventTag: '⚔️ ชิคาเงะปะทะ Executioner กลางคุกใต้ดิน (+ความสัมพันธ์ Crow)',
-            statChanges: {
-              crowAffinity: 5,
-              crowIntimacy: 4,
-              crowObsession: 4,
-              alfredTrust: -25,
-              alfredGoldArdeoActive: true,
-              churchSuspicion: 12,
-            },
-            nextActiveCompanion: 'crow',
-            nextCrowPose: 'dash',
-            triggerClashOnPick: true,
-            clashWeaponLeft: 'chikage',
-            clashWeaponRight: rightWep,
-          },
-          {
-            text: '🛡️ รีบถอยเข้ามุมเตียงฟางแกล้งทำเป็นไม่รู้เห็น ปล่อยให้อีกาโลหิตปัดอาวุธแล้วหลบหนีไป',
-            outcomeSpeaker: 'อัลเฟรด (Alfred of the Healing Church)',
-            outcomeText:
-              'อีกาโลหิตแค่นหัวเราะเยือกเย็นก่อนตวัดดาบรับการโจมตีและดีดตัวหายขึ้นไปทางปล่องระบายอากาศด้านบน อัลเฟรดหอบหายใจหนักพลางหันมามองคุณผ่านกรงขังด้วยแววตาไม่ไว้วางใจ\n\n"ทำไมปีศาจเคนเฮิร์สต์ถึงเจาะจงมาที่ห้องขังของคุณ... ผมจะเพิ่มเวรยามตรวจตราคุกใต้ดินให้ถี่กว่าเดิมแน่นอนครับ คุณหมอ"',
-            eventTag: '⚔️ อีกาโลหิตถอยหนีจากคุกใต้ดิน · Alfred เพิ่มความระแวง',
-            statChanges: {
-              crowAffinity: 2,
-              alfredTrust: -10,
-              churchSuspicion: 7,
-              sanity: -4,
-            },
-            nextAlfredPose: tier === 'gold_ardeo' ? 'ardeo_ready' : 'gesture',
-            triggerClashOnPick: true,
-            clashWeaponLeft: 'chikage',
-            clashWeaponRight: rightWep,
-          },
-        ],
-      };
-    }
-
-    // 2. Male Hunter has begun falling for / secretly helping the player -> MUST HIDE IN SHADOWS!
-    const hunterSecretlyHelping =
-      (stats.intimacy >= 45 ||
-        stats.obsession >= 40 ||
-        stats.yandereActive ||
-        stats.guardedness <= 45) &&
-      stats.isHunterPresent;
-
-    if (hunterSecretlyHelping) {
-      const rightWep: WeaponId = tier === 'gold_ardeo' ? 'logariusWheel' : 'kirkhammerSword';
-      const caughtInShadows =
-        tier === 'gold_ardeo' ||
-        stats.churchSuspicion >= 65 ||
-        (stats.churchSuspicion >= 38 && Math.random() < 0.45);
-
-      return {
-        companion: 'alfred',
-        speaker: 'อัลเฟรด (ตรวจตราคุกใต้ดิน Healing Church)',
-        eventTag: '🕶️ รอบตรวจตราคุกใต้ดิน! Male Hunter แอบซ่อนตัวในเงามืด',
-        alfredPose: tier === 'gold_ardeo' ? 'ardeo_ready' : 'polite',
-        isAlfredGoldArdeo: tier === 'gold_ardeo',
-        narrative:
-          'เสียงฝีเท้าสม่ำเสมอของอัลเฟรดดังก้องลงบันไดหินคุกใต้ดิน! ทันทีที่ได้ยินเสียงตะเกียงเข้ามาใกล้ "นักล่าปริศนา" ที่เพิ่งลอบนำสมุนไพรและอาหารมาช่วยคุณก็รีบดับคบเพลิงแล้วถอยไปซ่อนตัวในเงามืดหลังเสาหินอย่างรวดเร็ว',
-        quote:
-          '"อย่าส่งเสียง... ทำตัวเหมือนนักโทษปกติไว้ ถ้าไอ้ Executioner นั่นจับได้ว่าข้าแอบช่วยเจ้า พวกเราได้สู้กันเลือดสาดแน่"\n\n...เสียงฝีเท้าของอัลเฟรดหยุดลงตรงหน้าลูกกรงเหล็ก\n"สวัสดีครับคุณหมอ ดึกป่านนี้แล้วผู้คุมของคุณไม่อยู่แถวนี้หรือครับ?"',
-        choices: [
-          caughtInShadows
-            ? {
-                text: '🕯️ พยายามเบี่ยงความสนใจให้ Alfred เดินผ่านไปโดยไม่หันมองเสาหินในเงามืด',
-                outcomeSpeaker: 'นักล่าปริศนา VS อัลเฟรด!',
-                outcomeText:
-                  'จังหวะที่คุณพยายามยืนบังสายตา ตะเกียงในมืออัลเฟรดกลับส่องไปกระทบคมซอว์คลีฟเวอร์และรองเท้าบูทเปื้อนเลือดในเงามืดเข้าพอดี! อัลเฟรดชักอาวุธพุ่งเข้าใส่ทันที ทว่านักล่ากระโจนพรวดออกมาจากเงามืดตวัดซอว์คลีฟเวอร์ปัดค้อนศิลาของอัลเฟรดจนประกายไฟแตกกระจาย!\n\n"ถอยไปซะ อัลเฟรด! นักโทษคนนี้อยู่ในมือข้า... ต่อให้เป็นศาสนจักรก็ห้ามแตะต้อง!!"',
-                eventTag: '⚔️ ถูกจับได้! Male Hunter ปะทะ Alfred กลางคุกใต้ดินเพื่อปกป้องคุณ',
-                statChanges: {
-                  intimacy: 5,
-                  obsession: 6,
-                  guardedness: -4,
-                  alfredTrust: -18,
-                  churchSuspicion: 10,
-                },
-                nextActiveCompanion: 'hunter',
-                nextHunterPose: 'combat',
-                triggerClashOnPick: true,
-                clashWeaponLeft: 'sawCleaver',
-                clashWeaponRight: rightWep,
-              }
-            : {
-                text: '🕯️ พยายามทำตัวนิ่งสงบเป็นนักโทษปกติ และตอบคำถาม Alfred เพื่อช่วยปกปิดเงามืด',
-                outcomeSpeaker: 'นักล่าปริศนา (ในเงามืด)',
-                outcomeText:
-                  'คุณแกล้งทำเป็นไอเบาๆ และขยับผ้าห่มบนเตียงฟางจนอัลเฟรดหันความสนใจมาที่คุณทั้งหมด เมื่อไม่พบสิ่งผิดปกติในแสงตะเกียง เขาจึงโค้งศีรษะอย่างสุภาพแล้วเดินขึ้นบันไดกลับไป... ทันทีที่เสียงฝีเท้าจางลง นักล่าก็ก้าวออกมาจากเงามืดพร้อมวางมืออุ่นลงบนบ่าคุณ\n\n"...เอาตัวรอดเก่งดีนี่ เจ้าหมอ ขอบใจที่ช่วยปิดบังให้ แต่คราวหน้าถ้ามันมาตรวจอีก ข้าก็ไม่รับปากว่าจะทนยืนดูเฉยๆ ได้ไหม"',
-                eventTag: '🕶️ ซ่อนตัวรอดพ้นเวรยามของ Alfred สำเร็จ! (+ความผูกพัน Hunter)',
-                statChanges: {
-                  intimacy: 3,
-                  familiarity: 3,
-                  guardedness: -2,
-                  churchSuspicion: -4,
-                  alfredTrust: 4,
-                },
-                nextActiveCompanion: 'hunter',
-                nextHunterPose: 'soft',
-              },
-          {
-            text: '⚔️ สบจังหวะเปิดเผยตัว / ยอมให้ Male Hunter พุ่งออกมาขวางหน้าลูกกรงปะทะกับ Alfred!',
-            outcomeSpeaker: 'นักล่าปริศนา VS อัลเฟรด!',
-            outcomeText:
-              'เงาร่างสีดำทะมึนพุ่งพรวดออกจากเงาเสาหินทันที! เสียงซอว์คลีฟเวอร์กางคมเหล็กปะทะเข้ากับอาวุธของอัลเฟรดดังก้องสะท้านไปทั่วคุกใต้ดิน Healing Church จนอัลเฟรดต้องกระโดดถอยหลังไปตั้งหลักบนบันไดหิน\n\n"แกคิดจะทรยศกฎของศาสนจักรเพื่อช่วยนักโทษคนเดียวหรือไง?!"\n"หุบปากแล้วไสหัวขึ้นไปซะ อัลเฟรด — กฎของข้าในคุกนี้คือห้ามใครเข้าใกล้หมอของข้าทั้งนั้น!"',
-            eventTag: '⚔️ เกิดการปะทะ! Male Hunter ขวางหน้าปกป้องคุณจากเวรยาม Alfred',
-            statChanges: {
-              intimacy: 5,
-              obsession: 7,
-              guardedness: -5,
-              alfredTrust: -22,
-              churchSuspicion: 12,
-            },
-            nextActiveCompanion: 'hunter',
-            nextHunterPose: 'combat',
-            triggerClashOnPick: true,
-            clashWeaponLeft: 'sawCleaver',
-            clashWeaponRight: rightWep,
-          },
-        ],
-      };
-    }
-
-    // 3. Early Phase in Cell: Male Hunter calmly claims warden jurisdiction to avoid any clash
-    if (tier !== 'gold_ardeo' && stats.isHunterPresent) {
-      return {
-        companion: 'alfred',
-        speaker: 'อัลเฟรด & นักล่าปริศนา (เวรยามคุกใต้ดิน)',
-        eventTag: '🛡️ ตรวจตราคุกใต้ดิน: Male Hunter อ้างสิทธิ์คุมขังเพื่อเลี่ยงปะทะ',
-        alfredPose: 'polite',
-        isAlfredGoldArdeo: false,
-        narrative:
-          'อัลเฟรดเดินถือตะเกียงลงมาตรวจตราตามระเบียบของคุกใต้ดิน Healing Church ทว่ายังไม่ทันที่เขาจะไขกุญแจเข้ามาใกล้ "นักล่าปริศนา" ก็ก้าวออกมายืนขวางหน้ากรงเหล็กด้วยท่าทีเย็นชา มือแตะด้ามซอว์คลีฟเวอร์อย่างเป็นทางการเพื่อกันไม่ให้เพชฌฆาตศาสนจักรเข้ามายุ่งกับนักโทษในความดูแล',
-        quote:
-          '"เชลยคนนี้เป็นตัวอย่างทดลองในความดูแลของข้า อย่ามาวุ่นวายในเวรของข้าเลย อัลเฟรด"\n\nอัลเฟรดโค้งศีรษะอย่างนอบน้อมก่อนหันมายิ้มสุภาพ\n"เข้าใจแล้วครับคุณนักล่า ถ้ามีท่านคอยเฝ้าอย่างเข้มงวด ผมก็วางใจ ขอความสงบสุขจงมีแด่ทั้งสองท่านนะครับ"',
-        choices: [
-          {
-            text: '📖 พยักหน้าทักทาย Alfred อย่างสุภาพจากหลังลูกกรงเพื่อรักษามารยาท (+5 ความเชื่อใจ)',
-            outcomeSpeaker: 'อัลเฟรด (Alfred of the Healing Church)',
-            outcomeText:
-              'อัลเฟรดยิ้มอย่างสุภาพและโค้งคำนับก่อนเดินถอยขึ้นบันไดหินไป ทำให้บรรยากาศระหว่างผู้คุมทั้งสองสงบลงโดยไม่มีการปะทะ\n\n"ขอบคุณในความร่วมมือครับคุณหมอ ไว้หากเจอกันหน้าแท่นบูชาวิหารใหญ่ เราค่อยสนทนาคัมภีร์กันใหม่นะครับ"',
-            eventTag: '⛪ เวรยามคุกใต้ดินผ่านไปอย่างสงบ (+ความเชื่อใจ Alfred)',
-            statChanges: {
-              alfredTrust: 5,
-              churchSuspicion: -4,
-              familiarity: 2,
-            },
-            nextAlfredPose: 'gesture',
-          },
-          {
-            text: '🕯️ นิ่งเงียบปล่อยให้ Male Hunter อ้างสิทธิ์คุมขังไล่ Alfred กลับขึ้นไปด้านบน',
-            outcomeSpeaker: 'นักล่าปริศนา',
-            outcomeText:
-              'อัลเฟรดมองอย่างเกรงใจแล้วถอยกลับขึ้นไปชั้นบน เมื่อเสียงฝีเท้าหายไป นักล่าก็ถอนหายใจสั้นๆ แล้วหันมามองคุณผ่านซี่เหล็ก\n\n"ดีแล้วที่อยู่เฉยๆ... พวก Executioners ยุ่งยากจะตายไป ข้าไม่อยากให้ใครมายุ่งวุ่นวายในเขตห้องขังนี้"',
-            eventTag: '🛡️ Male Hunter กันอัลเฟรดออกไปจากห้องขัง',
-            statChanges: {
-              familiarity: 3,
-              guardedness: -2,
-              churchSuspicion: -2,
-            },
-            nextActiveCompanion: 'hunter',
-            nextHunterPose: 'guard',
-          },
-        ],
-      };
-    }
-  }
-
-  if (tier === 'gold_ardeo') {
+  // Immediate Fanatic Executioner (Gold Ardeo) Pursuit / Attack Mode when triggered OR sensing Cainhurst blood / Bloody Crow contact
+  if (tier === 'gold_ardeo' || caughtCrowEvidence) {
     return {
       companion: 'alfred',
-      speaker: 'อัลเฟรด (Gold Ardeo Executioner)',
-      eventTag: '⚠️ ภาคีล่มสลาย! Alfred สวมหมวก Gold Ardeo คลั่งล่าเคนเฮิร์สต์',
+      speaker: 'อัลเฟรด (เพชฌฆาตคลั่งศาสนา Gold Ardeo)',
+      eventTag: '⚠️ เพชฌฆาตคลั่งศาสนา! Alfred สวมหมวก Gold Ardeo ล่ากลิ่นเลือดเคนเฮิร์สต์',
       alfredPose: 'ardeo_blood',
       isAlfredGoldArdeo: true,
-      narrative:
-        location === 'grand_cathedral'
-          ? 'บนระเบียงหินเขตวิหารและเบื้องหน้าแท่นบูชาอาจารย์โลการิอุส กลิ่นคาวเลือดสดกลับคละคลุ้งแทนที่ควันกำยาน! อัลเฟรด—ชายที่เคยสวดภาวนาอย่างสุภาพ—สวมหมวกกรวยทองคำ Gold Ardeo ชุ่มเลือดและเงื้อ Logarius’ Wheel เข้าหาคุณ!'
-          : 'เสียงกงล้อเหล็กขนาดยักษ์บดขยี้พื้นหินดังครืนเข้ามาในความมืด! อัลเฟรด—ชายที่เคยยิ้มสุภาพให้คุณ—สวมหมวกกรวยทองคำ Gold Ardeo ชุ่มเลือดสดและกวัดแกว่ง Logarius’ Wheel ด้วยความคลั่งศรัทธา!',
+      autoClashWeapons:
+        activeCompanion === 'crow'
+          ? { left: 'chikage', right: 'logariusWheel' }
+          : undefined,
+      narrative: `เบื้องหน้าเสาหินเขตวิหารใหญ่ (Cathedral Ward) รอยยิ้มเคร่งขรึมของอัลเฟรดพลันแข็งทื่อเมื่อจมูกสัมผัสได้ถึง${evidenceReason}! ความศรัทธาอันบิดเบี้ยวปะทุขึ้นทันที เขาสวมหมวกกรวยทองคำ Gold Ardeo ชุ่มเลือดและเหวี่ยงกงล้อยักษ์ Logarius’ Wheel พุ่งเข้าไล่ล่าคุณอย่างบ้าคลั่ง!`,
       quote:
-        '"ฮ่าๆๆๆ! ความเชื่อใจที่ข้าเคยให้เจ้า... มันพังทลายหมดแล้ว! กลิ่นโลหิตต้องสาปแห่งไอ้อีกาเคนเฮิร์สต์คละคลุ้งติดตัวเจ้าขนาดนี้... อาจารย์โลการิอุส! ข้าจะบดขยี้ผู้สมคบคิดไวล์บลัดให้แหลกคากงล้อเดี๋ยวนี้!!"',
+        '"ฮ่าๆๆๆ! กลิ่นเลือดเคนเฮิร์สต์โสโครกนั่น... เจ้ากล้าแอบติดต่อกับไอ้อีกาไวล์บลัดลับหลังศาสนจักรงั้นรึ!! ในนามของอาจารย์โลการิอุส ข้าจะบดขยี้พวกนอกรีตให้แหลกคากงล้อเดี๋ยวนี้!!"',
       choices: [
         {
           text: '⚔️ เตรียมหลบหลีกกงล้อ Logarius’ Wheel ด้วยไหวพริบแพทย์! (เข้าสู่ฉาก QTE เอาชีวิตรอด)',
-          outcomeSpeaker: 'อัลเฟรด (Gold Ardeo Executioner)',
+          outcomeSpeaker: 'อัลเฟรด (เพชฌฆาตคลั่งศาสนา Gold Ardeo)',
           outcomeText:
             'อัลเฟรดคำรามลั่นแล้วเหวี่ยงกงล้อ Logarius’ Wheel หมุนติ้วพุ่งเข้าใส่คุณเต็มแรง!',
           eventTag: '🎡 ดวลเพชฌฆาต Gold Ardeo!',
           statChanges: {
             alfredGoldArdeoActive: true,
             alfredTrust: -100,
-            churchSuspicion: 10,
+            alfredFrenzy: 25,
+            churchSuspicion: 12,
           },
           nextAlfredPose: 'ardeo_blood',
           triggerAlfredDuelsQTE: true,
           clashWeaponRight: 'logariusWheel',
         },
         {
-          text: '🛡️ รีบถอยฉากปฏิเสธความสัมพันธ์กับเคนเฮิร์สต์เพื่อถ่วงเวลา (-ความสัมพันธ์ Crow)',
-          outcomeSpeaker: 'อัลเฟรด (Gold Ardeo Executioner)',
+          text: '🛡️ รีบโยนขวดสมุนไพรสร้างม่านควันปฏิเสธและตีฝ่าหนี (-ความสัมพันธ์ Crow)',
+          outcomeSpeaker: 'อัลเฟรด (เพชฌฆาตคลั่งศาสนา Gold Ardeo)',
           outcomeText:
-            'อัลเฟรดชะงักกงล้อเหล็กที่หมุนเกรี้ยวกราดลงห่างจากลำคอคุณเพียงคืบเดียว เสียงหายใจหอบหนักดังก้องใต้หมวกกรวยทองคำ\n\n"...งั้นรึ? แต่ความไว้วางใจของ Executioners ไม่มีวันหวนคืนอีกแล้ว หากข้าพบหลักฐานว่าเจ้าเข้าใกล้ไอ้ปีศาจเคนเฮิร์สต์อีก... กงล้อของข้าจะบดขยี้เจ้าไม่เหลือซาก!"',
-          eventTag: '⚠️ ภาคี Executioners ล่มสลาย · Gold Ardeo ถอยไปชั่วคราว',
+            'อัลเฟรดชะงักกงล้อเหล็กที่หมุนเกรี้ยวกราดลงห่างจากลำคอคุณเพียงคืบเดียว เสียงหัวเราะคลั่งดังก้องใต้หมวกกรวยทองคำ\n\n"...หนีไปได้งั้นรึ? แต่อย่าหวังว่าจะรอดสายตาของ Executioners! หากข้าพบกลิ่นเลือดเคนเฮิร์สต์บนตัวเจ้าในเขตวิหารอีกเมื่อไหร่ กงล้อนี้จะบดขยี้เจ้าไม่เหลือซาก!"',
+          eventTag: '⚠️ เพชฌฆาตคลั่งศาสนา Gold Ardeo เปิดโหมดตามล่า',
           statChanges: {
             alfredGoldArdeoActive: true,
             alfredTrust: -100,
+            alfredFrenzy: 20,
             crowAffinity: -5,
             sanity: -10,
-            churchSuspicion: 8,
+            churchSuspicion: 10,
           },
           nextAlfredPose: 'ardeo_ready',
         },
@@ -942,13 +797,79 @@ export function rollAlfredEncounter(
     };
   }
 
-  const inv = stats.inventory;
   const hasBloodVial = (inv.bloodVial || 0) > 0;
   const hasHerb = (inv.herb || 0) > 0;
-  const isSuspicious = tier === 'suspicious';
-
+  const isSuspicious = tier === 'suspicious' || (stats.crowCurse ?? 15) >= 28;
+  const canBluffHunterOrders =
+    stats.intimacy >= 30 || stats.familiarity >= 35 || stats.guardedness <= 65 || trust >= 25;
   const choices: CompanionChoiceOption[] = [];
 
+  // Executioner outside Cathedral Ward intercept: stern arrest & escort back to dungeon cell unless smoothly citing Hunter's orders
+  if (isUndercoverOutside) {
+    choices.push({
+      text: '🗣️ อ้างคำสั่งของนักล่าผู้คุมอย่างสุขุมและแนบเนียน (ขอสำรวจเขตวิหารต่อ)',
+      outcomeSpeaker: canBluffHunterOrders
+        ? 'อัลเฟรด (Executioners)'
+        : 'อัลเฟรด (Executioners · จับพิรุธได้!)',
+      outcomeText: canBluffHunterOrders
+        ? 'อัลเฟรดหรี่ตามองคุณนิ่งงันครู่หนึ่งขณะชั่งน้ำหนักคำพูด ก่อนจะลดมือที่กุมด้ามค้อน Kirkhammer ลงอย่างเคร่งขรึม\n\n"...หากเป็นคำสั่งโดยตรงของผู้คุมเพื่อจัดหาเวชภัณฑ์รักษาบาดแผล ข้าจะหลับตาให้สักครั้งในเขตวิหารนี้ แต่อย่าล้ำเส้นไปยังเขตหวงห้าม และจงระวังกลิ่นอายต้องสาปของพวกเคนเฮิร์สต์ไว้ให้ดี"'
+        : 'อัลเฟรดขมวดคิ้วทันทีเมื่อจับน้ำเสียงลังเลของคุณได้ เขายกค้อน Kirkhammer ขวางทางเดินหน้าบันไดวิหารไว้แน่น!\n\n"คำอ้างเลื่อนลอยเช่นนั้นฟังไม่ขึ้นเลยครับคุณหมอ... ผู้คุมของคุณไม่เคยปล่อยให้นักโทษสำคัญเดินเพ่นพ่านลำพังเช่นนี้ กรุณากลับลงไปที่คุกใต้ดินศาสนจักรกับข้าเดี๋ยวนี้!"',
+      eventTag: canBluffHunterOrders
+        ? '⛪ อ้างคำสั่งนักล่าได้อย่างแนบเนียน · พ้นการคุมตัว'
+        : '⛓️ อ้างคำสั่งไม่เนียน · ถูก Alfred คุมตัวกลับห้องขังทันที!',
+      statChanges: canBluffHunterOrders
+        ? { alfredTrust: 3, churchSuspicion: -4, sanity: 2 }
+        : { alfredTrust: -3, churchSuspicion: 6, guardedness: 4, sanity: -4 },
+      nextAlfredPose: 'polite',
+      forceReturnToCell: !canBluffHunterOrders,
+    });
+
+    choices.push({
+      text: '⛓️ ยอมให้เพชฌฆาตอัลเฟรดคุมตัวเดินกลับลงไปส่งที่คุกใต้ดินศาสนจักรโดยดี',
+      outcomeSpeaker: 'อัลเฟรด (Executioners)',
+      outcomeText:
+        'อัลเฟรดพยักหน้ารับอย่างเคร่งขรึมและเดินคุมเชิงอยู่ด้านหลังตลอดทางลงบันไดหินจนถึงหน้าลูกกรงห้องขังใต้ดิน\n\n"การเชื่อฟังกฎระเบียบของศาสนจักรคือความปลอดภัยที่ดีที่สุดสำหรับตัวคุณเองนะครับคุณหมอ... อยู่ในความดูแลของผู้คุมเสียเถิด อย่าลอบขึ้นมาในเขตวิหารโดยพลการอีก"',
+      eventTag: '⛓️ Alfred คุมตัวกลับสู่คุกใต้ดินศาสนจักร',
+      statChanges: {
+        alfredTrust: 4,
+        churchSuspicion: -6,
+        guardedness: 3,
+      },
+      nextAlfredPose: 'polite',
+      forceReturnToCell: true,
+    });
+
+    if (hasBloodVial || hasHerb) {
+      const useKey: keyof GameStats['inventory'] = hasHerb ? 'herb' : 'bloodVial';
+      const itemLabel = hasHerb ? 'สมุนไพรห้ามเลือด x1' : 'ขวดเลือดศักดิ์สิทธิ์ x1';
+      choices.push({
+        text: `🌿 ยื่น [${itemLabel}] แสดงหลักฐานว่ามาเตรียมยาตามคำสั่งนักล่า (+5 ความเชื่อใจ)`,
+        consumeItem: { key: useKey, amount: 1, label: itemLabel },
+        outcomeSpeaker: 'อัลเฟรด (Executioners)',
+        outcomeText:
+          'อัลเฟรดตรวจดูสมุนไพรและผ้าพันแผลในมือคุณอย่างละเอียด ก่อนสีหน้าเคร่งขรึมจะคลายลงเล็กน้อย\n\n"ดูเหมือนท่านจะออกมาเตรียมโอสถเพื่อรักษาผู้คุมจริงๆ เช่นนั้นข้าจะละเว้นการคุมตัวไว้ก่อน... แต่ขอเตือนด้วยความหวังดี อย่าได้เฉียดเข้าใกล้ร่องรอยของพวกเคนเฮิร์สต์ในวิหารนี้เป็นอันขาด"',
+        eventTag: '⛪ แสดงเวชภัณฑ์ยืนยันคำสั่งนักล่า (+5 ความเชื่อใจ)',
+        statChanges: { alfredTrust: 5, churchSuspicion: -6, sanity: 3 },
+        nextAlfredPose: 'gesture',
+      });
+    }
+
+    return {
+      companion: 'alfred',
+      speaker: 'อัลเฟรด (เพชฌฆาต Executioners แห่งวิหารใหญ่)',
+      eventTag: '⛓️ เผชิญหน้า Alfred ในเขตวิหารใหญ่ (Cathedral Ward)',
+      alfredPose: 'polite',
+      isAlfredGoldArdeo: false,
+      narrative:
+        'ระหว่างที่คุณก้าวผ่านแนวเสาหินของเขตวิหารใหญ่ เสียงฝีเท้าหนักแน่นของรองเท้าบูทเหล็กก็หยุดขวางหน้าทางเดิน อัลเฟรด—เพชฌฆาตแห่งภาคี Executioners—กุมด้าม Kirkhammer ไว้แน่น แววตาที่เคยสุภาพแปรเปลี่ยนเป็นเคร่งขรึมเยือกเย็นทันทีที่เห็นนักโทษโลหิตพิเศษของศาสนจักรออกมาอยู่นอกห้องขัง!',
+      quote: isSuspicious
+        ? '"หยุดตรงนั้นครับคุณหมอ... ท่านไม่มีสิทธิ์เดินเพ่นพ่านนอกคุกใต้ดินศาสนจักร ยิ่งช่วงนี้ข้าสัมผัสได้ถึงกลิ่นอายแปลกปลอม... กรุณาให้ข้าคุมตัวท่านกลับไปส่งที่ห้องขังเดี๋ยวนี้"'
+        : '"คุณหมอ... เหตุใดท่านจึงออกมาอยู่นอกคุกใต้ดินได้เช่นนี้ครับ? กฎของศาสนจักรไม่อนุญาตให้นักโทษโลหิตพิเศษขึ้นมาในเขตวิหารใหญ่ตามลำพัง กรุณาให้ข้าคุมตัวกลับห้องขังด้วยครับ"',
+      choices,
+    };
+  }
+
+  // Standard Cathedral Ward Altar / Balcony / Research Hall encounter
   if (hasBloodVial || hasHerb) {
     const useKey: keyof GameStats['inventory'] = hasBloodVial ? 'bloodVial' : 'herb';
     const itemLabel = hasBloodVial ? 'ขวดเลือดศักดิ์สิทธิ์ x1' : 'สมุนไพรห้ามเลือด x1';
@@ -1005,19 +926,26 @@ export function rollAlfredEncounter(
         : { key: 'bread', amount: 1, label: 'ขนมปังแข็งครึ่งก้อน x1' },
   });
 
+  // Daily rotating patrol / past question
+  const alfredTopic = getAlfredDailyTopic(stats);
+  choices.push({
+    text: alfredTopic.choiceText,
+    outcomeSpeaker: alfredTopic.outcomeSpeaker,
+    outcomeText: alfredTopic.outcomeText,
+    eventTag: alfredTopic.eventTag,
+    statChanges: alfredTopic.statChanges,
+    nextAlfredPose: 'polite',
+  });
+
   const locTag =
     location === 'grand_cathedral'
       ? '⛪ แท่นบูชาอาจารย์ Logarius & ระเบียงวิหาร: อัลเฟรด (Executioners · 185 ซม.)'
-      : location === 'church_altar'
-      ? '⛪ หอวิจัยศาสนจักร: อัลเฟรด (Executioners · 185 ซม.)'
-      : '⛪ ตรวจตราคุกใต้ดิน: อัลเฟรด (Executioners · 185 ซม.)';
+      : '⛪ ภารกิจสอดแนมภายนอก: อัลเฟรด (Executioners · 185 ซม.)';
 
   const narrative =
     location === 'grand_cathedral'
-      ? 'เบื้องหน้าแท่นบูชาหินของอาจารย์โลการิอุสในเขตวิหารที่มีแสงเทียนวอมแวมและลมเย็นพัดผ่านระเบียงหิน อัลเฟรดกำลังกุมมือสวดภาวนาเงียบๆ ก่อนจะลุกขึ้นโค้งทักทายคุณอย่างสุภาพ'
-      : location === 'church_altar'
-      ? 'ชายหนุ่มผมทองร่างสูงโปร่ง 185 ซม. ในชุดคลุมสีครีมแห่งศาสนจักรยืนถือค้อนศิลา Kirkhammer อยู่ข้างแท่นเอกสาร บนแขนเสื้อมีรอยข่วนจากอสูรที่เพิ่งต่อสู้มา'
-      : 'เสียงฝีเท้าสุภาพสม่ำเสมอของอัลเฟรดเดินตรวจตราลงมาถึงหน้าห้องขังใต้ดิน ชายหนุ่มผมทองร่างสูง 185 ซม. ในชุดนักบวชเพชฌฆาตประสานมือทักทายคุณอย่างนอบน้อม';
+      ? 'เบื้องหน้าแท่นบูชาหินของอาจารย์โลการิอุสในเขตวิหารที่มีแสงเทียนวอมแวมและลมเย็นพัดผ่านระเบียงหิน อัลเฟรดกำลังกุมมือสวดภาวนาเงียบๆ ก่อนจะลุกขึ้นโค้งทักทายคุณอย่างสุภาพทว่าคอยสังเกตความผิดปกติรอบตัวคุณอยู่เงียบๆ'
+      : 'ชายหนุ่มผมทองร่างสูงโปร่ง 185 ซม. ในชุดเสื้อคลุมเรียบง่ายนอกเครื่องแบบยืนสังเกตการณ์อยู่ใต้เงาโค้งหินตามคำสั่งศาสนจักร เพื่อจับตาดูทั้งคุณและนักล่าผู้คุมห้องขังจากโลกภายนอก';
 
   const quote = isSuspicious
     ? '"สวัสดีครับคุณหมอ... ว่าแต่ช่วงนี้บนเสื้อคลุมของท่านมีกลิ่นหิมะกับโลหิตเคนเฮิร์สต์ติดอยู่หรือเปล่าครับ?"'
@@ -1137,6 +1065,17 @@ export function rollValtrEncounter(
             label: 'ยาชูกำลังโบราณ (+3 AP) x1',
           }
         : undefined,
+  });
+
+  // Daily rotating League / Forbidden Woods question
+  const valtrTopic = getValtrDailyTopic();
+  choices.push({
+    text: valtrTopic.choiceText,
+    outcomeSpeaker: valtrTopic.outcomeSpeaker,
+    outcomeText: valtrTopic.outcomeText,
+    eventTag: valtrTopic.eventTag,
+    statChanges: valtrTopic.statChanges,
+    nextValtrPose: 'cane',
   });
 
   const locTag =

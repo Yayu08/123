@@ -21,6 +21,8 @@ import {
 } from '../utils/saveSystem';
 import { GameStats, LocationType, CompanionId } from '../types/game';
 import { audioManager } from './AudioController';
+import { LOCATION_BG_MAP } from './LocationBackground';
+import { preloadCoreGameAssets } from '../utils/spriteProcessor';
 
 interface TitleScreenProps {
   onStartGame: () => void;
@@ -52,6 +54,7 @@ export function TitleScreen({
   const [showTrueResetModal, setShowTrueResetModal] = useState(false);
   const [resetDoneNotice, setResetDoneNotice] = useState(false);
   const [isMuted, setIsMuted] = useState<boolean>(() => audioManager.isMutedState());
+  const [bgmVolume, setBgmVolume] = useState<number>(() => audioManager.getBgmVolumePercent());
 
   useEffect(() => {
     const existing = loadAutoSaveFromLocalStorage();
@@ -59,6 +62,21 @@ export function TitleScreen({
       setAutoSaveBundle(existing);
     }
     setCrossRunMemory(loadCrossRunMemory());
+
+    const savedLocSrc =
+      existing?.location && LOCATION_BG_MAP[existing.location]?.src
+        ? LOCATION_BG_MAP[existing.location].src
+        : undefined;
+
+    void preloadCoreGameAssets(
+      [
+        LOCATION_BG_MAP.garden.src,
+        LOCATION_BG_MAP.oedon_chapel.src,
+        LOCATION_BG_MAP.alleys.src,
+        LOCATION_BG_MAP.church_altar.src,
+      ],
+      savedLocSrc
+    );
   }, []);
 
   const handleToggleAudio = () => {
@@ -109,24 +127,50 @@ export function TitleScreen({
 
       {/* Top Header Controls */}
       <div className="relative z-10 w-full max-w-6xl p-3 sm:p-6 flex justify-between items-center gap-2">
-        <div className="flex items-center space-x-2 text-[#881337] font-semibold tracking-widest text-[11px] sm:text-sm uppercase border border-[#881337]/40 px-2.5 py-1 bg-[#09090b]/80 backdrop-blur-sm">
-          <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          <span>Gothic Visual Novel & Cosmic Horror</span>
+        <div className="flex items-center space-x-1.5 sm:space-x-2 text-[#881337] font-semibold tracking-wider sm:tracking-widest text-[10px] sm:text-sm uppercase border border-[#881337]/40 px-2 sm:px-2.5 py-1 bg-[#09090b]/80 backdrop-blur-sm min-w-0">
+          <ShieldAlert className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+          <span className="truncate">Gothic Visual Novel & Cosmic Horror</span>
         </div>
 
-        <button
-          type="button"
-          onClick={handleToggleAudio}
-          className={`flex items-center space-x-1.5 px-3 py-1.5 rounded border text-xs font-mono transition cursor-pointer ${
-            isMuted
-              ? 'bg-zinc-900/90 border-zinc-700 text-zinc-400 hover:text-zinc-200'
-              : 'bg-rose-950/70 border-rose-700 text-rose-200 hover:bg-rose-900/80'
-          }`}
-          title="เปิด / ปิดเสียงบรรยากาศโกธิค"
-        >
-          {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-          <span>{isMuted ? 'ปิดเสียง' : 'เปิดเสียง'}</span>
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div
+            className={`flex items-center gap-1.5 sm:gap-2 px-2 sm:px-2.5 py-1 rounded border bg-[#0e0a0d]/90 border-amber-800/60 shadow-inner transition ${
+              isMuted ? 'opacity-55' : 'opacity-100'
+            }`}
+            title={`ระดับเสียงเพลงประกอบ (BGM): ${bgmVolume}%`}
+          >
+            <input
+              type="range"
+              min={0}
+              max={100}
+              step={1}
+              value={bgmVolume}
+              aria-label="ระดับเสียงเพลงประกอบ BGM"
+              onChange={(e) => {
+                const nextVol = audioManager.setBgmVolumePercent(Number(e.target.value));
+                setBgmVolume(nextVol);
+              }}
+              className="w-14 sm:w-20 md:w-24 h-1.5 rounded-lg appearance-none cursor-pointer bg-gradient-to-r from-[#881337] via-rose-800 to-amber-500/80 accent-amber-400"
+            />
+            <span className="text-[10px] sm:text-[11px] font-mono text-amber-300 w-7 sm:w-8 text-right tabular-nums">
+              {bgmVolume}%
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleToggleAudio}
+            className={`flex items-center space-x-1.5 px-3 py-1.5 rounded border text-xs font-mono transition cursor-pointer ${
+              isMuted
+                ? 'bg-zinc-900/90 border-zinc-700 text-zinc-400 hover:text-zinc-200'
+                : 'bg-rose-950/70 border-rose-700 text-rose-200 hover:bg-rose-900/80'
+            }`}
+            title="เปิด / ปิดเสียงเพลงประกอบสไตล์ 80s City Pop และเอฟเฟกต์"
+          >
+            {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            <span>{isMuted ? 'ปิดเสียง' : 'เปิดเสียง'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Center Title Lockup */}
@@ -247,8 +291,19 @@ export function TitleScreen({
 
       {/* True Reset Confirmation Modal */}
       {showTrueResetModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-4 font-serif">
-          <div className="bg-[#121014] border border-rose-800/80 rounded-xl max-w-md w-full p-5 sm:p-6 shadow-[0_0_40px_rgba(159,18,57,0.35)] space-y-4 text-zinc-200">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              audioManager.playClick();
+              setShowTrueResetModal(false);
+            }
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-4 font-serif"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#121014] border border-rose-800/80 rounded-xl max-w-md w-full max-h-[85dvh] overflow-y-auto p-5 sm:p-6 shadow-[0_0_40px_rgba(159,18,57,0.35)] space-y-4 text-zinc-200"
+          >
             <div className="flex items-center gap-2.5 text-rose-400 border-b border-zinc-800 pb-3">
               <AlertTriangle className="w-5 h-5 shrink-0" />
               <h3 className="text-base font-bold text-rose-100">
@@ -258,14 +313,14 @@ export function TitleScreen({
             <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
               การดำเนินการนี้จะลบ <span className="text-rose-300 font-semibold">ความทรงจำข้ามรอบเล่นทั้งหมด, ฉากจบทั้ง 30 แบบ, หอศิลป์ CG และไฟล์เซฟทุกช่อง</span> อย่างถาวร เพื่อให้โลกกลับสู่ความขาวสะอาดเหมือนเริ่มเล่นครั้งแรก 100%
             </p>
-            <div className="flex items-center justify-end gap-2.5 pt-2">
+            <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
               <button
                 type="button"
                 onClick={() => {
                   audioManager.playClick();
                   setShowTrueResetModal(false);
                 }}
-                className="px-4 py-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-sans text-zinc-300 transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-sans text-zinc-300 transition cursor-pointer"
               >
                 ยกเลิก
               </button>
@@ -282,7 +337,7 @@ export function TitleScreen({
                   setResetDoneNotice(true);
                   window.setTimeout(() => setResetDoneNotice(false), 4500);
                 }}
-                className="px-4 py-2 rounded bg-[#881337] hover:bg-rose-700 border border-rose-500 text-xs font-sans font-semibold text-white transition cursor-pointer"
+                className="min-h-[44px] px-4 py-2 rounded bg-[#881337] hover:bg-rose-700 border border-rose-500 text-xs font-sans font-semibold text-white transition cursor-pointer"
               >
                 ยืนยันลบความทรงจำทั้งหมด
               </button>

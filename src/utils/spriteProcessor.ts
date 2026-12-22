@@ -104,6 +104,173 @@ let valtrCachePromise: Promise<ProcessedValtrSprites> | null = null;
 let annaliseCachePromise: Promise<ProcessedAnnaliseSprites | null> | null = null;
 let weaponCachePromise: Promise<ProcessedWeaponAtlas> | null = null;
 
+// Synchronous in-memory snapshots for instant 0ms first render after caching
+let resolvedHunterSprites: ProcessedHunterSprites | null = null;
+let resolvedCrowSprites: ProcessedCrowSprites | null = null;
+let resolvedEileenSprites: ProcessedEileenSprites | null = null;
+let resolvedAlfredSprites: ProcessedAlfredSprites | null = null;
+let resolvedValtrSprites: ProcessedValtrSprites | null = null;
+let resolvedAnnaliseSprites: ProcessedAnnaliseSprites | null = null;
+let resolvedWeaponAtlas: ProcessedWeaponAtlas | null = null;
+
+export function getCachedHunterSprites(): ProcessedHunterSprites | null {
+  return resolvedHunterSprites;
+}
+export function getCachedCrowSprites(): ProcessedCrowSprites | null {
+  return resolvedCrowSprites;
+}
+export function getCachedEileenSprites(): ProcessedEileenSprites | null {
+  return resolvedEileenSprites;
+}
+export function getCachedAlfredSprites(): ProcessedAlfredSprites | null {
+  return resolvedAlfredSprites;
+}
+export function getCachedValtrSprites(): ProcessedValtrSprites | null {
+  return resolvedValtrSprites;
+}
+export function getCachedAnnaliseSprites(): ProcessedAnnaliseSprites | null {
+  return resolvedAnnaliseSprites;
+}
+export function getCachedWeaponAtlas(): ProcessedWeaponAtlas | null {
+  return resolvedWeaponAtlas;
+}
+
+// Canvas Transparency Cache: avoids recalculating white-background removal on repeated renders
+type TransparencyMode = 'global_loose' | 'global_strict' | 'preserve_whites';
+const transparencyCanvasCache = new Map<string, HTMLCanvasElement>();
+const transparencyCanvasPromiseCache = new Map<string, Promise<HTMLCanvasElement>>();
+const preloadedImageCache = new Map<string, Promise<void>>();
+
+// Persistent IndexedDB cache so processed transparent cutouts survive browser refreshes
+const SPRITE_IDB_NAME = 'blood_lumenflower_sprite_cache_v1';
+const SPRITE_IDB_STORE = 'processed_sprites';
+const SPRITE_CACHE_VERSION = 'v2';
+
+function openSpriteCacheDB(): Promise<IDBDatabase | null> {
+  return new Promise((resolve) => {
+    if (typeof indexedDB === 'undefined') {
+      resolve(null);
+      return;
+    }
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, 1200);
+    try {
+      const req = indexedDB.open(SPRITE_IDB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains(SPRITE_IDB_STORE)) {
+          db.createObjectStore(SPRITE_IDB_STORE);
+        }
+      };
+      req.onsuccess = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(req.result);
+      };
+      req.onerror = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(null);
+      };
+    } catch {
+      if (!settled) {
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(null);
+      }
+    }
+  });
+}
+
+async function idbGetSpriteBundle<T>(key: string): Promise<T | null> {
+  const db = await openSpriteCacheDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = window.setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve(null);
+      }
+    }, 1200);
+    try {
+      const tx = db.transaction(SPRITE_IDB_STORE, 'readonly');
+      const store = tx.objectStore(SPRITE_IDB_STORE);
+      const req = store.get(key);
+      req.onsuccess = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve((req.result as T) ?? null);
+      };
+      req.onerror = () => {
+        if (settled) return;
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(null);
+      };
+    } catch {
+      if (!settled) {
+        settled = true;
+        window.clearTimeout(timer);
+        resolve(null);
+      }
+    }
+  });
+}
+
+async function idbSetSpriteBundle<T>(key: string, value: T): Promise<void> {
+  const db = await openSpriteCacheDB();
+  if (!db) return;
+  try {
+    const tx = db.transaction(SPRITE_IDB_STORE, 'readwrite');
+    tx.objectStore(SPRITE_IDB_STORE).put(value, key);
+  } catch {
+    // Ignore storage quota or private-mode IDB errors silently
+  }
+}
+
+export function preloadImageAsset(src: string): Promise<void> {
+  if (!src) return Promise.resolve();
+  const cached = preloadedImageCache.get(src);
+  if (cached) return cached;
+
+  const p = new Promise<void>((resolve) => {
+    const finish = (img: HTMLImageElement) => {
+      if (typeof img.decode === 'function') {
+        img.decode().catch(() => {}).finally(() => resolve());
+      } else {
+        resolve();
+      }
+    };
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => finish(img);
+    img.onerror = () => {
+      if (src.startsWith('/assets/') && !src.startsWith('/public/')) {
+        const fallback = new Image();
+        fallback.crossOrigin = 'anonymous';
+        fallback.onload = () => finish(fallback);
+        fallback.onerror = () => resolve();
+        fallback.src = '/public' + src;
+      } else {
+        resolve();
+      }
+    };
+    img.src = src;
+  });
+
+  preloadedImageCache.set(src, p);
+  return p;
+}
+
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -122,6 +289,35 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     };
     img.src = src;
   });
+}
+
+function getTransparentCanvas(
+  src: string,
+  mode: TransparencyMode
+): Promise<HTMLCanvasElement> {
+  const key = `${src}::${mode}`;
+  const ready = transparencyCanvasCache.get(key);
+  if (ready) return Promise.resolve(ready);
+
+  const pending = transparencyCanvasPromiseCache.get(key);
+  if (pending) return pending;
+
+  const task = loadImage(src)
+    .then((img) => {
+      const clean =
+        mode === 'preserve_whites'
+          ? removeBackgroundPreservingWhites(img)
+          : removeWhiteBackgroundToCanvas(img, mode === 'global_strict');
+      transparencyCanvasCache.set(key, clean);
+      return clean;
+    })
+    .catch((err) => {
+      transparencyCanvasPromiseCache.delete(key);
+      throw err;
+    });
+
+  transparencyCanvasPromiseCache.set(key, task);
+  return task;
 }
 
 function isNearWhiteBg(r: number, g: number, b: number, strict = false): boolean {
@@ -424,20 +620,25 @@ function bboxDistance(a: ComponentStat, b: ComponentStat): number {
   return Math.hypot(dx, dy);
 }
 
+interface ExtractedCanvasSprite {
+  canvas: HTMLCanvasElement;
+  dataUrl: string;
+}
+
 /**
  * Extracts strictly N characters from a transparent sprite sheet using
  * 8-connected components labeling + proximity attachment for nearby floating blood droplets/wisps.
- * Each exported PNG contains ONLY the pixels belonging to its own connected cluster,
+ * Each exported canvas/PNG contains ONLY the pixels belonging to its own connected cluster,
  * preventing any stray weapon tips or fragments from adjacent poses bleeding into the frame.
  */
-function extractConnectedComponentSprites(
+function extractConnectedComponentCanvases(
   canvas: HTMLCanvasElement,
   expectedCount: number
-): string[] {
+): ExtractedCanvasSprite[] {
   const w = canvas.width;
   const h = canvas.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return Array(expectedCount).fill('');
+  if (!ctx) return [];
 
   const imgData = ctx.getImageData(0, 0, w, h);
   const data = imgData.data;
@@ -495,7 +696,7 @@ function extractConnectedComponentSprites(
   }
 
   if (comps.length === 0) {
-    return Array(expectedCount).fill('');
+    return [];
   }
 
   // Pick largest components as character anchors (sorted left-to-right by centroid X)
@@ -553,10 +754,15 @@ function extractConnectedComponentSprites(
     if (y > b.maxY) b.maxY = y;
   }
 
-  // Render strictly isolated pixel masks into clean PNG data URLs
+  // Render strictly isolated pixel masks into canvases + clean PNG data URLs
   return anchors.map((_, g) => {
     const b = groupBoxes[g];
-    if (b.minX > b.maxX || b.minY > b.maxY) return '';
+    if (b.minX > b.maxX || b.minY > b.maxY) {
+      const empty = document.createElement('canvas');
+      empty.width = 1;
+      empty.height = 1;
+      return { canvas: empty, dataUrl: '' };
+    }
     const pad = 4;
     const fx = Math.max(0, b.minX - pad);
     const fy = Math.max(0, b.minY - pad);
@@ -566,8 +772,8 @@ function extractConnectedComponentSprites(
     const out = document.createElement('canvas');
     out.width = fw;
     out.height = fh;
-    const octx = out.getContext('2d');
-    if (!octx) return '';
+    const octx = out.getContext('2d', { willReadFrequently: true });
+    if (!octx) return { canvas: out, dataUrl: '' };
 
     const outData = octx.createImageData(fw, fh);
     const dst = outData.data;
@@ -589,8 +795,17 @@ function extractConnectedComponentSprites(
     }
 
     octx.putImageData(outData, 0, 0);
-    return out.toDataURL('image/png');
+    return { canvas: out, dataUrl: out.toDataURL('image/png') };
   });
+}
+
+function extractConnectedComponentSprites(
+  canvas: HTMLCanvasElement,
+  expectedCount: number
+): string[] {
+  const items = extractConnectedComponentCanvases(canvas, expectedCount);
+  if (items.length === 0) return Array(expectedCount).fill('');
+  return items.map((item) => item.dataUrl);
 }
 
 interface PixelRect {
@@ -716,25 +931,26 @@ function dataUrlToCanvas(dataUrl: string): Promise<HTMLCanvasElement | null> {
  * a standing full-body pose — keeping hat brim, hair, cloth mask, and weapons
  * 100% frozen with zero double-outlines or misalignment.
  */
-async function buildHunterBlinkVariant(
-  bodyDataUrl: string,
-  gentlePortraitDataUrl: string
-): Promise<string | null> {
-  const [bodyCanvas, gentleCanvas] = await Promise.all([
-    dataUrlToCanvas(bodyDataUrl),
-    dataUrlToCanvas(gentlePortraitDataUrl),
-  ]);
-  if (!bodyCanvas || !gentleCanvas) return null;
+function buildHunterBlinkVariantFromCanvases(
+  sourceBodyCanvas: HTMLCanvasElement | undefined,
+  gentleCanvas: HTMLCanvasElement | undefined
+): string | null {
+  if (!sourceBodyCanvas || !gentleCanvas) return null;
+  if (sourceBodyCanvas.width <= 1 || gentleCanvas.width <= 1) return null;
+
+  const bw = sourceBodyCanvas.width;
+  const bh = sourceBodyCanvas.height;
+  const bodyCanvas = document.createElement('canvas');
+  bodyCanvas.width = bw;
+  bodyCanvas.height = bh;
+  const bCtx = bodyCanvas.getContext('2d', { willReadFrequently: true });
+  const gCtx = gentleCanvas.getContext('2d', { willReadFrequently: true });
+  if (!bCtx || !gCtx) return null;
+  bCtx.drawImage(sourceBodyCanvas, 0, 0);
 
   const bodyFace = detectFaceSkinBox(bodyCanvas, 0.34);
   const gentleFace = detectFaceSkinBox(gentleCanvas, 0.72);
   if (!bodyFace || !gentleFace) return null;
-
-  const bw = bodyCanvas.width;
-  const bh = bodyCanvas.height;
-  const bCtx = bodyCanvas.getContext('2d', { willReadFrequently: true });
-  const gCtx = gentleCanvas.getContext('2d', { willReadFrequently: true });
-  if (!bCtx || !gCtx) return null;
 
   // Crop the closed-eye band from Portrait 2 (warm cheek + curved dark eyelid)
   const gCropX = Math.max(0, gentleFace.minX);
@@ -786,7 +1002,6 @@ async function buildHunterBlinkVariant(
     let l = rowLeft[ly];
     let r = rowRight[ly];
     if (l === -1) {
-      // Allow bridging 1-row gaps inside the eye socket from immediate neighbors
       const prevL = ly > 0 ? rowLeft[ly - 1] : -1;
       const nextL = ly < dstH - 1 ? rowLeft[ly + 1] : -1;
       if (prevL !== -1 && nextL !== -1) {
@@ -806,7 +1021,6 @@ async function buildHunterBlinkVariant(
       const ba = bd[bp + 3];
       const blum = (br * 3 + bg * 6 + bb) / 10;
 
-      // Skip deep black hat brim / thick cloth mask border pixels
       if (ba < 180 || (blum < 32 && !isWarmSkinPixel(br, bg, bb, ba))) continue;
 
       const pp = (ly * dstW + lx) * 4;
@@ -815,7 +1029,6 @@ async function buildHunterBlinkVariant(
       const pb = Math.min(255, Math.round(pd[pp + 2] * bGain));
       const plum = (pr * 3 + pg * 6 + pb) / 10;
 
-      // Draw closed-eyelid dark line or warm skin tone directly into the eye cavity
       if (isWarmSkinPixel(pd[pp], pd[pp + 1], pd[pp + 2], pd[pp + 3]) || plum < 120) {
         bd[bp] = pr;
         bd[bp + 1] = pg;
@@ -829,70 +1042,88 @@ async function buildHunterBlinkVariant(
 }
 
 export function getHunterSprites(): Promise<ProcessedHunterSprites> {
+  if (resolvedHunterSprites) return Promise.resolve(resolvedHunterSprites);
   if (hunterCachePromise) return hunterCachePromise;
 
+  const idbKey = `hunter:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.hunterFull}|${SPRITE_SHEET_PATHS.hunterPortraits}|${SPRITE_SHEET_PATHS.hunterCloseup}`;
+
   hunterCachePromise = (async () => {
-    const [fullImg, portraitsImg, closeupImg] = await Promise.all([
-      loadImage(SPRITE_SHEET_PATHS.hunterFull),
-      loadImage(SPRITE_SHEET_PATHS.hunterPortraits),
-      loadImage(SPRITE_SHEET_PATHS.hunterCloseup),
+    const cached = await idbGetSpriteBundle<ProcessedHunterSprites>(idbKey);
+    if (cached && cached.guard && cached.portraits?.cold) {
+      resolvedHunterSprites = cached;
+      return cached;
+    }
+
+    const [cleanFull, cleanPortraits, cleanCloseup] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.hunterFull, 'global_loose'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.hunterPortraits, 'global_strict'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.hunterCloseup, 'global_strict'),
     ]);
 
-    const cleanFull = removeWhiteBackgroundToCanvas(fullImg, false);
-    const fullCutouts = extractConnectedComponentSprites(cleanFull, 4);
+    const fullCutouts = extractConnectedComponentCanvases(cleanFull, 4);
+    const portraitCutouts = extractConnectedComponentCanvases(cleanPortraits, 4);
+    const closeupCutouts = extractConnectedComponentCanvases(cleanCloseup, 1);
 
-    const cleanPortraits = removeWhiteBackgroundToCanvas(portraitsImg, true);
-    const portraitCutouts = extractConnectedComponentSprites(cleanPortraits, 4);
+    const guardUrl = fullCutouts[0]?.dataUrl || '';
+    const combatUrl = fullCutouts[3]?.dataUrl || '';
+    const gentlePortraitUrl = portraitCutouts[1]?.dataUrl || '';
 
-    const cleanCloseup = removeWhiteBackgroundToCanvas(closeupImg, true);
-    const closeupCutouts = extractConnectedComponentSprites(cleanCloseup, 1);
+    const guardBlink = buildHunterBlinkVariantFromCanvases(
+      fullCutouts[0]?.canvas,
+      portraitCutouts[1]?.canvas
+    );
+    const combatBlink = buildHunterBlinkVariantFromCanvases(
+      fullCutouts[3]?.canvas,
+      portraitCutouts[1]?.canvas
+    );
 
-    const guardUrl = fullCutouts[0] || '';
-    const combatUrl = fullCutouts[3] || '';
-    const gentlePortraitUrl = portraitCutouts[1] || '';
-
-    const [guardBlink, combatBlink] = await Promise.all([
-      buildHunterBlinkVariant(guardUrl, gentlePortraitUrl),
-      buildHunterBlinkVariant(combatUrl, gentlePortraitUrl),
-    ]);
-
-    return {
+    const result: ProcessedHunterSprites = {
       guard: guardUrl,
-      conflict: fullCutouts[1] || '',
-      yandere: fullCutouts[2] || '',
+      conflict: fullCutouts[1]?.dataUrl || '',
+      yandere: fullCutouts[2]?.dataUrl || '',
       combat: combatUrl,
       guardBlink,
       combatBlink,
       blinkHead: gentlePortraitUrl || null,
       portraits: {
-        cold: portraitCutouts[0] || closeupCutouts[0] || '',
-        gentle: gentlePortraitUrl || portraitCutouts[0] || '',
-        yandere: portraitCutouts[2] || portraitCutouts[0] || '',
-        furious: portraitCutouts[3] || portraitCutouts[0] || '',
-        serious: closeupCutouts[0] || portraitCutouts[0] || '',
+        cold: portraitCutouts[0]?.dataUrl || closeupCutouts[0]?.dataUrl || '',
+        gentle: gentlePortraitUrl || portraitCutouts[0]?.dataUrl || '',
+        yandere: portraitCutouts[2]?.dataUrl || portraitCutouts[0]?.dataUrl || '',
+        furious: portraitCutouts[3]?.dataUrl || portraitCutouts[0]?.dataUrl || '',
+        serious: closeupCutouts[0]?.dataUrl || portraitCutouts[0]?.dataUrl || '',
       },
     };
+
+    resolvedHunterSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
   })();
 
   return hunterCachePromise;
 }
 
 export function getCrowSprites(): Promise<ProcessedCrowSprites> {
+  if (resolvedCrowSprites) return Promise.resolve(resolvedCrowSprites);
   if (crowCachePromise) return crowCachePromise;
 
+  const idbKey = `crow:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.crowFull}|${SPRITE_SHEET_PATHS.crowPortraits}`;
+
   crowCachePromise = (async () => {
-    const [fullImg, portraitsImg] = await Promise.all([
-      loadImage(SPRITE_SHEET_PATHS.crowFull),
-      loadImage(SPRITE_SHEET_PATHS.crowPortraits),
+    const cached = await idbGetSpriteBundle<ProcessedCrowSprites>(idbKey);
+    if (cached && cached.arrogant && cached.portraits?.normal) {
+      resolvedCrowSprites = cached;
+      return cached;
+    }
+
+    const [cleanFull, cleanPortraits] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.crowFull, 'global_loose'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.crowPortraits, 'global_strict'),
     ]);
 
-    const cleanFull = removeWhiteBackgroundToCanvas(fullImg, false);
     const fullCutouts = extractConnectedComponentSprites(cleanFull, 4);
-
-    const cleanPortraits = removeWhiteBackgroundToCanvas(portraitsImg, true);
     const portraitCutouts = extractConnectedComponentSprites(cleanPortraits, 4);
 
-    return {
+    const result: ProcessedCrowSprites = {
       arrogant: fullCutouts[0] || '',
       chikage: fullCutouts[1] || '',
       dash: fullCutouts[2] || '',
@@ -906,27 +1137,37 @@ export function getCrowSprites(): Promise<ProcessedCrowSprites> {
         invite: portraitCutouts[3] || portraitCutouts[0] || '',
       },
     };
+
+    resolvedCrowSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
   })();
 
   return crowCachePromise;
 }
 
 export function getEileenSprites(): Promise<ProcessedEileenSprites> {
+  if (resolvedEileenSprites) return Promise.resolve(resolvedEileenSprites);
   if (eileenCachePromise) return eileenCachePromise;
 
+  const idbKey = `eileen:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.eileenFull}|${SPRITE_SHEET_PATHS.eileenPortraits}`;
+
   eileenCachePromise = (async () => {
-    const [fullImg, portraitsImg] = await Promise.all([
-      loadImage(SPRITE_SHEET_PATHS.eileenFull),
-      loadImage(SPRITE_SHEET_PATHS.eileenPortraits),
+    const cached = await idbGetSpriteBundle<ProcessedEileenSprites>(idbKey);
+    if (cached && cached.crossed && cached.portraits?.calm) {
+      resolvedEileenSprites = cached;
+      return cached;
+    }
+
+    const [cleanFull, cleanPortraits] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.eileenFull, 'preserve_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.eileenPortraits, 'preserve_whites'),
     ]);
 
-    const cleanFull = removeBackgroundPreservingWhites(fullImg);
     const fullCutouts = extractConnectedComponentSprites(cleanFull, 4);
-
-    const cleanPortraits = removeBackgroundPreservingWhites(portraitsImg);
     const portraitCutouts = extractConnectedComponentSprites(cleanPortraits, 4);
 
-    return {
+    const result: ProcessedEileenSprites = {
       crossed: fullCutouts[0] || '',
       warn: fullCutouts[1] || fullCutouts[0] || '',
       attack: fullCutouts[2] || fullCutouts[0] || '',
@@ -938,31 +1179,39 @@ export function getEileenSprites(): Promise<ProcessedEileenSprites> {
         pained: portraitCutouts[3] || portraitCutouts[0] || '',
       },
     };
+
+    resolvedEileenSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
   })();
 
   return eileenCachePromise;
 }
 
 export function getAlfredSprites(): Promise<ProcessedAlfredSprites> {
+  if (resolvedAlfredSprites) return Promise.resolve(resolvedAlfredSprites);
   if (alfredCachePromise) return alfredCachePromise;
 
+  const idbKey = `alfred:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.alfredFull}|${SPRITE_SHEET_PATHS.alfredPortraits}|${SPRITE_SHEET_PATHS.alfredArdeoPortraits}`;
+
   alfredCachePromise = (async () => {
-    const [fullImg, normalPortraitsImg, ardeoPortraitsImg] = await Promise.all([
-      loadImage(SPRITE_SHEET_PATHS.alfredFull),
-      loadImage(SPRITE_SHEET_PATHS.alfredPortraits),
-      loadImage(SPRITE_SHEET_PATHS.alfredArdeoPortraits),
+    const cached = await idbGetSpriteBundle<ProcessedAlfredSprites>(idbKey);
+    if (cached && cached.polite && cached.portraits?.polite) {
+      resolvedAlfredSprites = cached;
+      return cached;
+    }
+
+    const [cleanFull, cleanNormal, cleanArdeo] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.alfredFull, 'preserve_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.alfredPortraits, 'preserve_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.alfredArdeoPortraits, 'preserve_whites'),
     ]);
 
-    const cleanFull = removeBackgroundPreservingWhites(fullImg);
     const fullCutouts = extractConnectedComponentSprites(cleanFull, 4);
-
-    const cleanNormal = removeBackgroundPreservingWhites(normalPortraitsImg);
     const normalCutouts = extractConnectedComponentSprites(cleanNormal, 4);
-
-    const cleanArdeo = removeBackgroundPreservingWhites(ardeoPortraitsImg);
     const ardeoCutouts = extractConnectedComponentSprites(cleanArdeo, 4);
 
-    return {
+    const result: ProcessedAlfredSprites = {
       polite: fullCutouts[0] || '',
       gesture: fullCutouts[1] || fullCutouts[0] || '',
       ardeo_ready: fullCutouts[2] || fullCutouts[0] || '',
@@ -978,27 +1227,37 @@ export function getAlfredSprites(): Promise<ProcessedAlfredSprites> {
         ardeo_manic: ardeoCutouts[3] || ardeoCutouts[2] || ardeoCutouts[0] || '',
       },
     };
+
+    resolvedAlfredSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
   })();
 
   return alfredCachePromise;
 }
 
 export function getValtrSprites(): Promise<ProcessedValtrSprites> {
+  if (resolvedValtrSprites) return Promise.resolve(resolvedValtrSprites);
   if (valtrCachePromise) return valtrCachePromise;
 
+  const idbKey = `valtr:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.valtrFull}|${SPRITE_SHEET_PATHS.valtrPortraits}`;
+
   valtrCachePromise = (async () => {
-    const [fullImg, portraitsImg] = await Promise.all([
-      loadImage(SPRITE_SHEET_PATHS.valtrFull),
-      loadImage(SPRITE_SHEET_PATHS.valtrPortraits),
+    const cached = await idbGetSpriteBundle<ProcessedValtrSprites>(idbKey);
+    if (cached && cached.cane && cached.portraits?.calm) {
+      resolvedValtrSprites = cached;
+      return cached;
+    }
+
+    const [cleanFull, cleanPortraits] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.valtrFull, 'preserve_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.valtrPortraits, 'preserve_whites'),
     ]);
 
-    const cleanFull = removeBackgroundPreservingWhites(fullImg);
     const fullCutouts = extractConnectedComponentSprites(cleanFull, 4);
-
-    const cleanPortraits = removeBackgroundPreservingWhites(portraitsImg);
     const portraitCutouts = extractConnectedComponentSprites(cleanPortraits, 4);
 
-    return {
+    const result: ProcessedValtrSprites = {
       cane: fullCutouts[0] || '',
       salute: fullCutouts[1] || fullCutouts[0] || '',
       whirligig: fullCutouts[2] || fullCutouts[0] || '',
@@ -1010,6 +1269,10 @@ export function getValtrSprites(): Promise<ProcessedValtrSprites> {
         grip: portraitCutouts[3] || portraitCutouts[0] || '',
       },
     };
+
+    resolvedValtrSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
   })();
 
   return valtrCachePromise;
@@ -1019,22 +1282,28 @@ export function getAnnaliseSprites(): Promise<ProcessedAnnaliseSprites | null> {
   if (!SPRITE_SHEET_PATHS.annaliseFull || !SPRITE_SHEET_PATHS.annalisePortraits) {
     return Promise.resolve(null);
   }
+  if (resolvedAnnaliseSprites) return Promise.resolve(resolvedAnnaliseSprites);
   if (annaliseCachePromise) return annaliseCachePromise;
+
+  const idbKey = `annalise:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.annaliseFull}|${SPRITE_SHEET_PATHS.annalisePortraits}`;
 
   annaliseCachePromise = (async () => {
     try {
-      const [fullImg, portraitsImg] = await Promise.all([
-        loadImage(SPRITE_SHEET_PATHS.annaliseFull),
-        loadImage(SPRITE_SHEET_PATHS.annalisePortraits),
+      const cached = await idbGetSpriteBundle<ProcessedAnnaliseSprites>(idbKey);
+      if (cached && cached.seated && cached.portraits?.regal) {
+        resolvedAnnaliseSprites = cached;
+        return cached;
+      }
+
+      const [cleanFull, cleanPortraits] = await Promise.all([
+        getTransparentCanvas(SPRITE_SHEET_PATHS.annaliseFull, 'preserve_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.annalisePortraits, 'preserve_whites'),
       ]);
 
-      const cleanFull = removeBackgroundPreservingWhites(fullImg);
       const fullCutouts = extractConnectedComponentSprites(cleanFull, 4);
-
-      const cleanPortraits = removeBackgroundPreservingWhites(portraitsImg);
       const portraitCutouts = extractConnectedComponentSprites(cleanPortraits, 4);
 
-      return {
+      const result: ProcessedAnnaliseSprites = {
         seated: fullCutouts[0] || '',
         beckon: fullCutouts[1] || fullCutouts[0] || '',
         chalice: fullCutouts[2] || fullCutouts[0] || '',
@@ -1046,6 +1315,10 @@ export function getAnnaliseSprites(): Promise<ProcessedAnnaliseSprites | null> {
           wounded: portraitCutouts[3] || portraitCutouts[0] || '',
         },
       };
+
+      resolvedAnnaliseSprites = result;
+      void idbSetSpriteBundle(idbKey, result);
+      return result;
     } catch {
       return null;
     }
@@ -1055,13 +1328,24 @@ export function getAnnaliseSprites(): Promise<ProcessedAnnaliseSprites | null> {
 }
 
 export function getWeaponAtlas(): Promise<ProcessedWeaponAtlas> {
+  if (resolvedWeaponAtlas) return Promise.resolve(resolvedWeaponAtlas);
   if (weaponCachePromise) return weaponCachePromise;
 
+  const idbKey = `weapons:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.weaponAtlas}`;
+
   weaponCachePromise = (async () => {
-    const img = await loadImage(SPRITE_SHEET_PATHS.weaponAtlas);
-    const clean = removeBackgroundPreservingWhites(img);
+    const cached = await idbGetSpriteBundle<ProcessedWeaponAtlas>(idbKey);
+    if (cached && cached.sawCleaver) {
+      resolvedWeaponAtlas = cached;
+      return cached;
+    }
+
+    const clean = await getTransparentCanvas(
+      SPRITE_SHEET_PATHS.weaponAtlas,
+      'preserve_whites'
+    );
     const cells = extractGridSprites(clean, 3, 3);
-    return {
+    const result: ProcessedWeaponAtlas = {
       sawCleaver: cells[0] || '',
       hunterPistol: cells[1] || '',
       chikage: cells[2] || '',
@@ -1072,9 +1356,64 @@ export function getWeaponAtlas(): Promise<ProcessedWeaponAtlas> {
       kirkhammerSword: cells[7] || '',
       logariusWheel: cells[8] || '',
     };
+
+    resolvedWeaponAtlas = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
   })();
 
   return weaponCachePromise;
+}
+
+let corePreloadPromise: Promise<void> | null = null;
+
+function yieldDelay(ms = 40): Promise<void> {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+/**
+ * Prioritized Title-Screen Preloader:
+ * 1. Immediately loads & caches the underground cell background + Male Hunter sprites first
+ *    so starting a game shows the scene instantaneously without CPU contention.
+ * 2. Sequentially warms up Bloody Crow, nearby location backgrounds, weapon atlas,
+ *    and supporting characters in the background.
+ */
+export function preloadCoreGameAssets(
+  secondaryBackgroundUrls: string[] = [],
+  priorityBackgroundUrl?: string
+): Promise<void> {
+  if (priorityBackgroundUrl) {
+    void preloadImageAsset(priorityBackgroundUrl);
+  }
+  if (corePreloadPromise) return corePreloadPromise;
+
+  corePreloadPromise = (async () => {
+    // Priority 1: Main character (Male Hunter) + starting cell background
+    await Promise.allSettled([
+      preloadImageAsset('/assets/aistudio/cell_99edead7.png'),
+      getHunterSprites(),
+    ]);
+
+    // Priority 2: Secondary lead (Bloody Crow) + nearby exterior backgrounds
+    await yieldDelay(30);
+    for (const url of secondaryBackgroundUrls) {
+      if (url) void preloadImageAsset(url);
+    }
+    await getCrowSprites().catch(() => {});
+
+    // Priority 3: Weapon atlas & supporting NPCs staggered to keep UI silky smooth
+    await yieldDelay(50);
+    await getWeaponAtlas().catch(() => {});
+    await yieldDelay(50);
+    await getEileenSprites().catch(() => {});
+    await yieldDelay(50);
+    await getAlfredSprites().catch(() => {});
+    await yieldDelay(50);
+    await getValtrSprites().catch(() => {});
+    await getAnnaliseSprites().catch(() => {});
+  })();
+
+  return corePreloadPromise;
 }
 
 export function resolveHunterSpriteKey(

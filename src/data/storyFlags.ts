@@ -192,6 +192,12 @@ export const STORY_FLAG_META: Record<string, StoryFlagMeta> = {
     route: 'shadow',
     impactHint: 'สัมผัสถึงเจตจำนงเบื้องหลังกรงขังและวงเวียนแห่งค่ำคืนอันไร้สิ้นสุด',
   },
+  research_hall_choir_clue: {
+    key: 'research_hall_choir_clue',
+    label: 'เบาะแสหอวิจัยของ The Choir',
+    route: 'shadow',
+    impactHint: 'ลอบสังเกตการณ์การทดลองสกัดเลือดและ Saint Adeline ในหอวิจัยศาสนจักร',
+  },
 };
 
 export function getStoryFlagLabel(flagKey: string): string {

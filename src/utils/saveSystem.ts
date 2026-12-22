@@ -45,6 +45,7 @@ export const INITIAL_GAME_STATS: GameStats = {
   maxHp: 100,
   sanity: 100,
   insight: 2,
+  bloodEchoes: 120,
   churchSuspicion: 15,
   obsession: 0,
   toxic: 0,
@@ -99,12 +100,18 @@ export const INITIAL_GAME_STATS: GameStats = {
     bloodDregs: 0,
     dreamNote: 0,
     bloodPetal: 0,
+    silverWhistle: 0,
+    sinisterBell: 0,
   },
   readLetterIds: [],
   storyFlags: {},
   triggeredSecretEvents: [],
   lastJealousyDayHunter: -99,
   lastJealousyDayCrow: -99,
+  lastWhistleSummonDay: -99,
+  lastBellSummonDay: -99,
+  crowHeardWhistleDay: -99,
+  hunterSmellBellCainhurstPending: false,
   secretDuelWounded: false,
   secretDuelWoundedDay: 0,
   branchCheckpoints: [],
@@ -171,6 +178,10 @@ export function normalizeLoadedStats(rawStats: Partial<GameStats>): GameStats {
     hp: typeof rawStats.hp === 'number' ? Math.max(0, Math.min(100, rawStats.hp)) : 100,
     maxHp: typeof rawStats.maxHp === 'number' ? rawStats.maxHp : 100,
     insight: typeof rawStats.insight === 'number' ? Math.max(0, Math.min(100, rawStats.insight)) : 2,
+    bloodEchoes:
+      typeof rawStats.bloodEchoes === 'number' && Number.isFinite(rawStats.bloodEchoes)
+        ? Math.max(0, Math.round(rawStats.bloodEchoes))
+        : 120,
     crowIntimacy: typeof rawStats.crowIntimacy === 'number' ? rawStats.crowIntimacy : 5,
     crowObsession: typeof rawStats.crowObsession === 'number' ? rawStats.crowObsession : 0,
     crowCurse: typeof rawStats.crowCurse === 'number' ? rawStats.crowCurse : 15,
@@ -205,10 +216,26 @@ export function normalizeLoadedStats(rawStats: Partial<GameStats>): GameStats {
       typeof rawStats.lastJealousyDayHunter === 'number' ? rawStats.lastJealousyDayHunter : -99,
     lastJealousyDayCrow:
       typeof rawStats.lastJealousyDayCrow === 'number' ? rawStats.lastJealousyDayCrow : -99,
+    lastWhistleSummonDay:
+      typeof rawStats.lastWhistleSummonDay === 'number' ? rawStats.lastWhistleSummonDay : -99,
+    lastBellSummonDay:
+      typeof rawStats.lastBellSummonDay === 'number' ? rawStats.lastBellSummonDay : -99,
+    crowHeardWhistleDay:
+      typeof rawStats.crowHeardWhistleDay === 'number' ? rawStats.crowHeardWhistleDay : -99,
+    hunterSmellBellCainhurstPending: Boolean(rawStats.hunterSmellBellCainhurstPending),
     secretDuelWounded: Boolean(rawStats.secretDuelWounded),
     secretDuelWoundedDay:
       typeof rawStats.secretDuelWoundedDay === 'number' ? rawStats.secretDuelWoundedDay : 0,
     cycleNumber: typeof rawStats.cycleNumber === 'number' ? rawStats.cycleNumber : 1,
+    playerName:
+      typeof rawStats.playerName === 'string' && rawStats.playerName.trim().length > 0
+        ? rawStats.playerName.trim()
+        : undefined,
+    nameAskedBy:
+      rawStats.nameAskedBy === 'hunter' || rawStats.nameAskedBy === 'crow'
+        ? rawStats.nameAskedBy
+        : undefined,
+    nameAcknowledgedByOther: Boolean(rawStats.nameAcknowledgedByOther),
     pillowRelicKey: rawStats.pillowRelicKey,
     lastBetrayalTrace:
       rawStats.lastBetrayalTrace && typeof rawStats.lastBetrayalTrace === 'object'
@@ -377,6 +404,7 @@ interface MetaSavePayload {
   lastEndingTitle?: string;
   lastEndingId?: number;
   lastCompletedRealTime?: string;
+  lastPlayerName?: string;
 }
 
 export interface GlobalCrossRunMemory {
@@ -393,6 +421,7 @@ export interface GlobalCrossRunMemory {
   lastEndingTitle?: string;
   lastEndingId?: number;
   lastCompletedRealTime?: string;
+  lastPlayerName?: string;
 }
 
 function readMetaPayload(): MetaSavePayload {
@@ -504,6 +533,10 @@ export function loadCrossRunMemory(): GlobalCrossRunMemory {
       meta.lastCompletedRealTime.trim().length > 0
         ? meta.lastCompletedRealTime
         : undefined,
+    lastPlayerName:
+      typeof meta.lastPlayerName === 'string' && meta.lastPlayerName.trim().length > 0
+        ? meta.lastPlayerName.trim()
+        : undefined,
   };
 }
 
@@ -514,6 +547,16 @@ export function loadCrossRunMemory(): GlobalCrossRunMemory {
  */
 export function incrementNewGameRunCount(): GlobalCrossRunMemory {
   return loadCrossRunMemory();
+}
+
+export function recordCrossRunPlayerName(playerName: string): void {
+  const cleaned = playerName.trim();
+  if (!cleaned) return;
+  const meta = readMetaPayload();
+  writeMetaPayload({
+    ...meta,
+    lastPlayerName: cleaned,
+  });
 }
 
 export function recordCrossRunRomance(who: 'hunter' | 'crow'): void {

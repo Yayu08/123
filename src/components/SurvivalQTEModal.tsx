@@ -56,9 +56,23 @@ export interface QTEChallenge {
   isAlfredArdeoDuel?: boolean;
 }
 
+export interface QTESummonOptions {
+  canShowWhistle: boolean;
+  whistleUsedToday: boolean;
+  canAffordWhistle: boolean;
+  canShowBell: boolean;
+  bellUsedToday: boolean;
+  canAffordBell: boolean;
+  sameDayClashWarningForWhistle: boolean;
+  sameDayClashWarningForBell: boolean;
+  onSummonHunter: () => void;
+  onSummonCrow: () => void;
+}
+
 interface SurvivalQTEModalProps {
   challenge: QTEChallenge;
   onResolve: (tier: QTEResultTier) => void;
+  summons?: QTESummonOptions;
 }
 
 function renderTacticIcon(kind: DoctorTacticIcon, className = 'w-4 h-4 shrink-0') {
@@ -401,7 +415,7 @@ export function createSurvivalQTE(
   };
 }
 
-export function SurvivalQTEModal({ challenge, onResolve }: SurvivalQTEModalProps) {
+export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEModalProps) {
   const [remainingMs, setRemainingMs] = useState(challenge.durationMs);
   const remainingRef = useRef(challenge.durationMs);
   const resolvedRef = useRef(false);
@@ -550,6 +564,77 @@ export function SurvivalQTEModal({ challenge, onResolve }: SurvivalQTEModalProps
             );
           })}
         </div>
+
+        {summons && (summons.canShowWhistle || summons.canShowBell) && (
+          <div className="border-t border-rose-950/90 pt-3 space-y-2">
+            <div className="text-[11px] font-mono text-zinc-400 text-center">
+              เรียกตัวช่วยฉุกเฉิน (ใช้ได้วันละ 1 ครั้ง)
+            </div>
+            <div className="grid grid-cols-1 gap-2">
+              {summons.canShowWhistle && (
+                <button
+                  type="button"
+                  disabled={summons.whistleUsedToday || !summons.canAffordWhistle}
+                  onClick={() => {
+                    if (resolvedRef.current) return;
+                    resolvedRef.current = true;
+                    audioManager.playBell();
+                    summons.onSummonHunter();
+                  }}
+                  className={`w-full min-h-[44px] px-3 py-2 rounded border text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition ${
+                    summons.whistleUsedToday || !summons.canAffordWhistle
+                      ? 'bg-zinc-950/60 border-zinc-800 text-zinc-500 cursor-not-allowed'
+                      : 'bg-sky-950/85 hover:bg-sky-900 border-sky-500/80 text-sky-100 cursor-pointer shadow-[0_0_12px_rgba(56,189,248,0.28)]'
+                  }`}
+                >
+                  <span>
+                    {summons.whistleUsedToday
+                      ? 'เป่านกหวีดเงินเรียก Male Hunter (ใช้แล้ววันนี้)'
+                      : !summons.canAffordWhistle
+                      ? 'เป่านกหวีดเงินเรียก Male Hunter (AP ไม่พอ -1 AP)'
+                      : 'เป่านกหวีดเงินเรียก Male Hunter (-1 AP)'}
+                  </span>
+                  {summons.sameDayClashWarningForWhistle && !summons.whistleUsedToday && (
+                    <span className="text-[10px] font-mono text-amber-300">
+                      ⚠️ วันนี้เรียกอีกาไปแล้ว — เรียกซ้ำจะเกิดการปะทะหึงหวง!
+                    </span>
+                  )}
+                </button>
+              )}
+
+              {summons.canShowBell && (
+                <button
+                  type="button"
+                  disabled={summons.bellUsedToday || !summons.canAffordBell}
+                  onClick={() => {
+                    if (resolvedRef.current) return;
+                    resolvedRef.current = true;
+                    audioManager.playBell();
+                    summons.onSummonCrow();
+                  }}
+                  className={`w-full min-h-[44px] px-3 py-2 rounded border text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition ${
+                    summons.bellUsedToday || !summons.canAffordBell
+                      ? 'bg-zinc-950/60 border-zinc-800 text-zinc-500 cursor-not-allowed'
+                      : 'bg-purple-950/85 hover:bg-purple-900 border-purple-500/80 text-purple-100 cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.3)]'
+                  }`}
+                >
+                  <span>
+                    {summons.bellUsedToday
+                      ? 'สั่นกระดิ่งอาฆาตเรียก Bloody Crow (ใช้แล้ววันนี้)'
+                      : !summons.canAffordBell
+                      ? 'สั่นกระดิ่งอาฆาตเรียก Bloody Crow (HP ไม่พอ -15 HP)'
+                      : 'สั่นกระดิ่งอาฆาตเรียก Bloody Crow (-15 HP)'}
+                  </span>
+                  {summons.sameDayClashWarningForBell && !summons.bellUsedToday && (
+                    <span className="text-[10px] font-mono text-amber-300">
+                      ⚠️ วันนี้เรียกนักล่าไปแล้ว — เรียกซ้ำจะเกิดการปะทะหึงหวง!
+                    </span>
+                  )}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

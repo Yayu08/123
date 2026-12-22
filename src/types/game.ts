@@ -108,6 +108,7 @@ export interface GameStats {
   maxHp: number;
   sanity: number;         // 0 -> 100
   insight: number;        // 0 -> 100 (ดวงตาภายใน Cosmic Insight)
+  bloodEchoes?: number;   // สกุลเงิน Blood Echoes สำหรับซื้อขายเวชภัณฑ์
   churchSuspicion: number;// 0 -> 100
   obsession: number;      // 0 -> 100 (Sealed until intimacy > 60)
   toxic: number;          // 0 -> 100 (Sealed until intimacy > 60)
@@ -178,15 +179,25 @@ export interface GameStats {
     ariannaBlood?: number;
     adellaBlood?: number;
     brainFluid?: number;
+    silverWhistle?: number;
+    sinisterBell?: number;
   };
   readLetterIds?: string[];
   storyFlags?: Record<string, boolean>;
   triggeredSecretEvents?: string[];
   lastJealousyDayHunter?: number;
   lastJealousyDayCrow?: number;
+  lastWhistleSummonDay?: number;
+  lastBellSummonDay?: number;
+  crowHeardWhistleDay?: number;
+  hunterSmellBellCainhurstPending?: boolean;
   secretDuelWounded?: boolean;
   secretDuelWoundedDay?: number;
+  lastResearchHallDay?: number;
   cycleNumber?: number;
+  playerName?: string;
+  nameAskedBy?: 'hunter' | 'crow';
+  nameAcknowledgedByOther?: boolean;
   pillowRelicKey?: 'dreamNote' | 'bloodPetal';
   lastBetrayalTrace?: CrossCycleBetrayalTrace;
   branchCheckpoints?: BranchCheckpoint[];

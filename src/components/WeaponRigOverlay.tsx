@@ -1,6 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { WeaponId } from '../types/game';
-import { getWeaponAtlas, ProcessedWeaponAtlas } from '../utils/spriteProcessor';
+import {
+  getWeaponAtlas,
+  getCachedWeaponAtlas,
+  ProcessedWeaponAtlas,
+} from '../utils/spriteProcessor';
 
 export const WEAPON_DISPLAY_META: Record<
   WeaponId,
@@ -32,9 +36,12 @@ export function RiggedWeaponSprite({
   className = '',
   showLabel = false,
 }: RiggedWeaponSpriteProps) {
-  const [atlas, setAtlas] = useState<ProcessedWeaponAtlas | null>(null);
+  const [atlas, setAtlas] = useState<ProcessedWeaponAtlas | null>(() =>
+    getCachedWeaponAtlas()
+  );
 
   useEffect(() => {
+    if (atlas) return;
     let active = true;
     getWeaponAtlas()
       .then((res) => {
@@ -44,7 +51,7 @@ export function RiggedWeaponSprite({
     return () => {
       active = false;
     };
-  }, []);
+  }, [atlas]);
 
   const src = atlas?.[weaponId] || '';
   if (!src) return null;

@@ -22,25 +22,31 @@ export function GiftModal({
   const isCrow = recipient === 'crow';
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/82 backdrop-blur-sm flex items-center justify-center p-4">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/82 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
+    >
       <div
-        className={`max-w-lg w-full bg-[#110d0f] border shadow-2xl p-5 md:p-6 ${
+        onClick={(e) => e.stopPropagation()}
+        className={`max-w-lg w-full max-h-[85dvh] bg-[#110d0f] border shadow-2xl rounded-lg flex flex-col overflow-hidden ${
           isCrow ? 'border-rose-700/70' : 'border-amber-700/70'
         }`}
       >
-        <div className="flex items-center justify-between pb-3.5 border-b border-stone-800">
-          <div className="flex items-center gap-2.5">
-            <Gift className={`w-5 h-5 ${isCrow ? 'text-rose-400' : 'text-amber-400'}`} />
-            <div>
+        <div className="sticky top-0 z-50 flex items-center justify-between px-4 sm:px-5 py-3.5 border-b border-stone-800 bg-[#110d0f]/95 backdrop-blur-md shrink-0 gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Gift className={`w-5 h-5 shrink-0 ${isCrow ? 'text-rose-400' : 'text-amber-400'}`} />
+            <div className="min-w-0">
               <h2
-                className={`text-base md:text-lg font-bold ${
+                className={`text-sm sm:text-base md:text-lg font-bold truncate ${
                   isCrow ? 'text-rose-200' : 'text-amber-200'
                 }`}
               >
                 {isCrow ? 'มอบของขวัญให้อีกาโลหิต' : 'มอบของขวัญให้นักล่า'}
               </h2>
-              <p className="text-[11px] text-stone-400">
-                เลือกดอกไม้ โอสถ หรือของกำนัลจากคลังเพื่อฟังปฏิกิริยาเฉพาะตัว
+              <p className="text-[11px] text-stone-400 truncate">
+                เลือกดอกไม้ โอสถ หรือของกำนัลจากคลังเพื่อมอบให้ (ไม่เสีย AP · 0 AP)
               </p>
             </div>
           </div>
@@ -48,13 +54,13 @@ export function GiftModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดหน้าต่างมอบของขวัญ"
-            className="text-stone-400 hover:text-stone-100 p-1 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-stone-400 hover:text-stone-100 cursor-pointer shrink-0 -mr-1.5"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="mt-4 max-h-[58vh] overflow-y-auto space-y-2 pr-1">
+        <div className="p-4 sm:p-5 overflow-y-auto flex-1 min-h-0 space-y-2">
           {ownedGifts.length === 0 ? (
             <div className="py-10 text-center text-sm text-stone-500">
               ยังไม่มีของขวัญในคลัง — ลองปลูกดอกไม้ในสวนหลังโบสถ์หรือสำรวจตรอกมืดเพื่อเก็บของกำนัล
@@ -91,7 +97,7 @@ export function GiftModal({
                   <button
                     type="button"
                     onClick={() => onGiveGift(key)}
-                    className={`shrink-0 px-3 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
+                    className={`shrink-0 min-h-[44px] px-3.5 py-1.5 text-xs font-bold border transition-colors cursor-pointer ${
                       isCrow
                         ? 'bg-rose-950/80 hover:bg-rose-900 border-rose-600/80 text-rose-100'
                         : 'bg-amber-950/80 hover:bg-amber-900 border-amber-600/80 text-amber-100'

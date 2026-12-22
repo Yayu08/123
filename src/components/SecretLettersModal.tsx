@@ -80,17 +80,25 @@ export function SecretLettersModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4">
-      <div className="max-w-4xl w-full h-[84vh] bg-[#0e0b0c] border border-amber-900/60 shadow-[0_0_50px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="max-w-4xl w-full max-h-[85dvh] sm:h-[84dvh] bg-[#0e0b0c] border border-amber-900/60 rounded-lg shadow-[0_0_50px_rgba(0,0,0,0.9)] flex flex-col overflow-hidden"
+      >
         {/* Header */}
-        <div className="px-5 py-4 bg-[#140e10] border-b border-amber-900/40 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <Mail className="w-5 h-5 text-amber-400" />
-            <div>
-              <h2 className="text-lg font-bold text-amber-100 tracking-wide">
+        <div className="sticky top-0 z-50 px-4 sm:px-5 py-3 sm:py-4 bg-[#140e10]/95 backdrop-blur-md border-b border-amber-900/40 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <Mail className="w-5 h-5 text-amber-400 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-bold text-amber-100 tracking-wide truncate">
                 กล่องจดหมายลับแห่งยาร์แธม
               </h2>
-              <p className="text-xs text-stone-400">
+              <p className="text-[11px] sm:text-xs text-stone-400 truncate">
                 มุมมองลับจากเศษกระดาษใต้ซี่กรงของนักล่า และสาส์นตราขี้ผึ้งจากอีกาโลหิต
               </p>
             </div>
@@ -99,18 +107,18 @@ export function SecretLettersModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดกล่องจดหมายลับ"
-            className="text-stone-400 hover:text-amber-200 transition-colors p-1.5 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-stone-400 hover:text-amber-200 transition-colors cursor-pointer shrink-0 -mr-1.5"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 border-b border-stone-800 bg-[#120d0e]">
+        <div className="grid grid-cols-3 border-b border-stone-800 bg-[#120d0e] shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('hunter')}
-            className={`px-3 py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
+            className={`min-h-[44px] px-2 sm:px-3 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
               activeTab === 'hunter'
                 ? 'border-amber-500 text-amber-200 bg-amber-950/30'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
@@ -202,9 +210,9 @@ export function SecretLettersModal({
             )}
           </div>
         ) : (
-        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[290px_1fr]">
+        <div className="flex-1 min-h-0 grid grid-cols-1 md:grid-cols-[290px_1fr] overflow-y-auto md:overflow-hidden">
           {/* Letter List */}
-          <div className="border-r border-stone-800/90 overflow-y-auto bg-[#0b090a] p-2.5 space-y-2">
+          <div className="border-b md:border-b-0 md:border-r border-stone-800/90 md:overflow-y-auto bg-[#0b090a] p-2.5 space-y-2">
             {tabLetters.map((letter) => {
               const unlocked = letter.isUnlocked(stats);
               const isRead = readSet.has(letter.id);

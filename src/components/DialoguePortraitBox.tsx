@@ -22,6 +22,12 @@ import {
   getAlfredSprites,
   getValtrSprites,
   getAnnaliseSprites,
+  getCachedHunterSprites,
+  getCachedCrowSprites,
+  getCachedEileenSprites,
+  getCachedAlfredSprites,
+  getCachedValtrSprites,
+  getCachedAnnaliseSprites,
   ProcessedHunterSprites,
   ProcessedCrowSprites,
   ProcessedEileenSprites,
@@ -280,13 +286,6 @@ function PortraitCard({
           className="w-full h-full max-w-none object-cover object-top transition-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.95)]"
         />
       </div>
-
-      {/* Emotion label */}
-      <span
-        className={`absolute bottom-1 right-1 z-20 px-1.5 py-0.5 rounded border text-[9px] sm:text-[10px] font-mono leading-none tracking-tight shadow-md transition-none ${badgeClass}`}
-      >
-        {label}
-      </span>
     </div>
   );
 }
@@ -311,25 +310,64 @@ export function DialoguePortraitBox({
   alfredEmotionOverride,
   annaliseEmotionOverride,
 }: DialoguePortraitBoxProps) {
-  const [hunterSprites, setHunterSprites] = useState<ProcessedHunterSprites | null>(null);
-  const [crowSprites, setCrowSprites] = useState<ProcessedCrowSprites | null>(null);
-  const [eileenSprites, setEileenSprites] = useState<ProcessedEileenSprites | null>(null);
-  const [alfredSprites, setAlfredSprites] = useState<ProcessedAlfredSprites | null>(null);
-  const [valtrSprites, setValtrSprites] = useState<ProcessedValtrSprites | null>(null);
-  const [annaliseSprites, setAnnaliseSprites] = useState<ProcessedAnnaliseSprites | null>(null);
+  const [hunterSprites, setHunterSprites] = useState<ProcessedHunterSprites | null>(() =>
+    getCachedHunterSprites()
+  );
+  const [crowSprites, setCrowSprites] = useState<ProcessedCrowSprites | null>(() =>
+    getCachedCrowSprites()
+  );
+  const [eileenSprites, setEileenSprites] = useState<ProcessedEileenSprites | null>(() =>
+    getCachedEileenSprites()
+  );
+  const [alfredSprites, setAlfredSprites] = useState<ProcessedAlfredSprites | null>(() =>
+    getCachedAlfredSprites()
+  );
+  const [valtrSprites, setValtrSprites] = useState<ProcessedValtrSprites | null>(() =>
+    getCachedValtrSprites()
+  );
+  const [annaliseSprites, setAnnaliseSprites] = useState<ProcessedAnnaliseSprites | null>(() =>
+    getCachedAnnaliseSprites()
+  );
   const [isBlinking, setIsBlinking] = useState(false);
 
   useEffect(() => {
     let active = true;
-    getHunterSprites().then((res) => { if (active) setHunterSprites(res); }).catch(() => {});
-    getCrowSprites().then((res) => { if (active) setCrowSprites(res); }).catch(() => {});
-    getEileenSprites().then((res) => { if (active) setEileenSprites(res); }).catch(() => {});
-    getAlfredSprites().then((res) => { if (active) setAlfredSprites(res); }).catch(() => {});
-    getValtrSprites().then((res) => { if (active) setValtrSprites(res); }).catch(() => {});
-    getAnnaliseSprites().then((res) => { if (active) setAnnaliseSprites(res); }).catch(() => {});
+    const loadInPriorityOrder = async () => {
+      if (!hunterSprites) {
+        const res = await getHunterSprites().catch(() => null);
+        if (active && res) setHunterSprites(res);
+      }
+      if (!active) return;
+      if (!crowSprites) {
+        const res = await getCrowSprites().catch(() => null);
+        if (active && res) setCrowSprites(res);
+      }
+      if (!active) return;
+      if (!eileenSprites) {
+        const res = await getEileenSprites().catch(() => null);
+        if (active && res) setEileenSprites(res);
+      }
+      if (!active) return;
+      if (!alfredSprites) {
+        const res = await getAlfredSprites().catch(() => null);
+        if (active && res) setAlfredSprites(res);
+      }
+      if (!active) return;
+      if (!valtrSprites) {
+        const res = await getValtrSprites().catch(() => null);
+        if (active && res) setValtrSprites(res);
+      }
+      if (!active) return;
+      if (!annaliseSprites) {
+        const res = await getAnnaliseSprites().catch(() => null);
+        if (active && res) setAnnaliseSprites(res);
+      }
+    };
+    void loadInPriorityOrder();
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Natural eye blink (150ms every 4 seconds) swapping cold portrait -> gentle closed-eye Portrait 2
@@ -389,9 +427,6 @@ export function DialoguePortraitBox({
               <line x1="28" y1="50" x2="46" y2="50" stroke="#7f1d1d" strokeWidth="2" strokeLinecap="round" />
             </svg>
           )}
-          <span className="absolute bottom-1 right-1 z-20 px-1.5 py-0.5 rounded border border-zinc-600/70 bg-zinc-950/95 text-zinc-300 text-[9px] sm:text-[10px] font-mono leading-none tracking-tight">
-            {isEmptyCell ? 'ว่างเปล่า' : 'บันทึก'}
-          </span>
         </div>
       </div>
     );
@@ -417,11 +452,6 @@ export function DialoguePortraitBox({
             style={{ imageRendering: 'pixelated' }}
             className="relative z-[1] w-full h-full object-contain drop-shadow-[0_0_12px_rgba(0,0,0,0.95)]"
           />
-          <span
-            className={`absolute bottom-1 right-1 z-20 px-1.5 py-0.5 rounded border text-[9px] sm:text-[10px] font-mono leading-none tracking-tight shadow-md ${asset.badgeClass}`}
-          >
-            {asset.label}
-          </span>
         </div>
       </div>
     );
@@ -589,11 +619,6 @@ export function DialoguePortraitBox({
                 <path d="M28 32 L52 60 M52 32 L30 58" stroke="#f43f5e" strokeWidth="2.5" />
               )}
             </svg>
-            <span
-              className={`absolute bottom-1 right-1 z-20 px-1.5 py-0.5 rounded border text-[9px] sm:text-[10px] font-mono leading-none tracking-tight shadow-md ${annaliseMeta.badgeClass}`}
-            >
-              {annaliseMeta.label}
-            </span>
           </div>
         ))}
     </div>

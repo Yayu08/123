@@ -29,6 +29,8 @@ export type PixelItemKey =
   | 'ariannaBlood'
   | 'adellaBlood'
   | 'brainFluid'
+  | 'silverWhistle'
+  | 'sinisterBell'
   | 'emptySoil';
 
 interface PixelItemIconProps {
@@ -610,6 +612,39 @@ export function PixelItemIcon({ itemKey, size = 36, className = '' }: PixelItemI
             <rect x="10" y="10" width="2" height="2" fill="#e0f2fe" />
             <rect x="13" y="13" width="2" height="2" fill="#f0f9ff" />
             <rect x="8" y="19" width="8" height="2" fill="#334155" />
+          </>
+        );
+
+      case 'silverWhistle':
+        return (
+          <>
+            {/* Silver Hunter Whistle with Saw-Tooth Etching & Cord Ring */}
+            <rect x="4" y="9" width="3" height="6" fill="#94a3b8" />
+            <rect x="5" y="10" width="1" height="4" fill="#0f172a" />
+            <rect x="7" y="10" width="9" height="4" fill="#cbd5e1" />
+            <rect x="8" y="9" width="7" height="1" fill="#e2e8f0" />
+            <rect x="16" y="9" width="4" height="6" fill="#94a3b8" />
+            <rect x="17" y="10" width="2" height="4" fill="#e2e8f0" />
+            <rect x="11" y="10" width="2" height="2" fill="#334155" />
+            <rect x="9" y="14" width="6" height="1" fill="#64748b" />
+            <rect x="19" y="7" width="1" height="2" fill="#38bdf8" opacity="0.75" />
+          </>
+        );
+
+      case 'sinisterBell':
+        return (
+          <>
+            {/* Cainhurst Sinister Silver & Crimson Resonant Bell */}
+            <rect x="11" y="3" width="2" height="2" fill="#94a3b8" />
+            <rect x="9" y="5" width="6" height="2" fill="#cbd5e1" />
+            <rect x="7" y="7" width="10" height="4" fill="#475569" />
+            <rect x="6" y="11" width="12" height="5" fill="#64748b" />
+            <rect x="5" y="16" width="14" height="2" fill="#cbd5e1" />
+            <rect x="8" y="8" width="2" height="7" fill="#e2e8f0" opacity="0.8" />
+            <rect x="11" y="9" width="2" height="5" fill="#e11d48" />
+            <rect x="11" y="18" width="2" height="3" fill="#be123c" />
+            <rect x="4" y="9" width="1" height="2" fill="#fb7185" opacity="0.8" />
+            <rect x="19" y="9" width="1" height="2" fill="#fb7185" opacity="0.8" />
           </>
         );
 

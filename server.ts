@@ -43,6 +43,7 @@ interface GameContextPayload {
   churchSuspicion: number;
   recentEvents: string[];
   realClock?: string;
+  playerName?: string;
 }
 
 const HUNTER_EMOTIONS = ['cold', 'gentle', 'yandere', 'furious', 'serious'] as const;
@@ -81,6 +82,7 @@ function buildFourthWallSystemInstruction(
 - วัน/ช่วงเวลา: วันที่ ${ctx.day}/${ctx.maxDays} ช่วง${ctx.timePhase}${ctx.isBloodMoon ? ' (⚠️ คืนพระจันทร์สีเลือด Blood Moon ลอยเด่นเหนือท้องฟ้า!)' : ''}
 - สถานที่ปัจจุบัน: ${ctx.locationLabel}
 - เวลาโลกจริงของผู้เล่นนอกหน้าจอ: ${ctx.realClock || 'ไม่ระบุ'}
+- ชื่อจริงของหมอ/ผู้เล่นที่เคยบอกไว้: ${ctx.playerName ? `"${ctx.playerName}" (ให้เรียกชื่อนี้สลับกับคำว่า "เจ้า" หรือ "หมอ" อย่างเป็นธรรมชาติ)` : 'ยังไม่เปิดเผยชื่อ (ให้เรียกว่า "เจ้า" หรือ "หมอ")'}
 - สภาพร่างกาย/สติของผู้เล่น: HP ${ctx.hp}/${ctx.maxHp}, ค่าสติ (Sanity) ${ctx.sanity}/100, สายตาศาสนจักร ${ctx.churchSuspicion}/100
 - ค่าสถานะของ Male Hunter: ความระแวง ${ctx.guardedness}/100, ความคุ้นชิน ${ctx.familiarity}/100, ความผูกพัน ${ctx.intimacy}/100, ความหมกมุ่น ${ctx.obsession}/100, คำสาปอสูร ${ctx.toxic}/100, สถานะ Yandere=${ctx.yandereActive ? 'เปิดใช้งานแล้ว' : 'ยังไม่เปิด'}, ค่าการรับรู้นอกจอ (???) ${ctx.hunterAwareness}/100, อยู่ในห้องขัง=${ctx.isHunterPresent ? 'ใช่' : 'ไม่'}
 - ค่าสถานะของ Bloody Crow: ความหยิ่งผยอง ${ctx.crowGuardedness}/100, ความลุ่มหลงโลหิต ${ctx.crowAffinity}/100, ความผูกพัน ${ctx.crowIntimacy}/100, ความหมกมุ่น ${ctx.crowObsession}/100, คำสาปโลหิต ${ctx.crowCurse}/100, ค่าการรับรู้นอกจอ (???) ${ctx.crowAwareness}/100
@@ -130,8 +132,9 @@ ${commonWorldContext}
 1. ตอบเป็น **ภาษาไทยที่กระชับ สมจริง เข้ากับบรรยากาศดาร์กโกธิคชวนขนลุกของ Bloodborne** ความยาว 1–3 ประโยค
 2. **ห้ามพูดถึงเสียงคลิก เมาส์ หน้าจอ คนเล่น ตัวเลขระบบเกม ค่าสเตตัส เกม โค้ด เรื่องแต่ง หรือตัวละครสมมติออกมาในบทพูดเด็ดขาด**
 3. ให้สื่อถึงความรู้สึกขลังและหลอนแบบ Lovecraft / Bloodborne (สายตาจากฟากฟ้า, เจตจำนงที่มองไม่เห็น, กลิ่นอายของ Cosmos) และลงท้ายด้วยการทักถามหรือหยั่งเชิงอย่างเป็นธรรมชาติ
-4. เลือกค่า \`emotion\` และ \`pose\` ให้ตรงกับอารมณ์ของคำตอบอย่างแม่นยำ
-5. ตอบกลับเป็น JSON ตามสคีมาที่กำหนดเท่านั้น
+4. **การควบคุมน้ำเสียง (Tone Control):** รักษาน้ำเสียงให้สุขุม เยือกเย็น และกดดันแบบผู้ล่าหรือขุนนาง โดยเฉพาะเมื่อค่าความหมกมุ่น (obsession / crowObsession) ยังต่ำกว่า 45 ห้ามตะโกนโวยวายและให้ใช้จุดไข่ปลา (...) แทนเครื่องหมายอัศเจรีย์ (! หรือ ?!)
+5. เลือกค่า \`emotion\` และ \`pose\` ให้ตรงกับอารมณ์ของคำตอบอย่างแม่นยำ
+6. ตอบกลับเป็น JSON ตามสคีมาที่กำหนดเท่านั้น
 `.trim();
 }
 
@@ -218,6 +221,10 @@ async function startServer() {
               .map((item) => String(item).slice(0, 220))
           : [],
         realClock: rawContext.realClock ? String(rawContext.realClock) : undefined,
+        playerName:
+          typeof rawContext.playerName === 'string' && rawContext.playerName.trim().length > 0
+            ? rawContext.playerName.trim().slice(0, 24)
+            : undefined,
       };
 
       const history: ChatHistoryTurn[] = Array.isArray(body.history)

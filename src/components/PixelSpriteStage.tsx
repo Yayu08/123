@@ -17,6 +17,12 @@ import {
   getAlfredSprites,
   getValtrSprites,
   getAnnaliseSprites,
+  getCachedHunterSprites,
+  getCachedCrowSprites,
+  getCachedEileenSprites,
+  getCachedAlfredSprites,
+  getCachedValtrSprites,
+  getCachedAnnaliseSprites,
   ProcessedHunterSprites,
   ProcessedCrowSprites,
   ProcessedEileenSprites,
@@ -139,25 +145,64 @@ export function PixelSpriteStage({
   location = 'cell',
   isBloodMoon = false,
 }: PixelSpriteStageProps) {
-  const [hunterSprites, setHunterSprites] = useState<ProcessedHunterSprites | null>(null);
-  const [crowSprites, setCrowSprites] = useState<ProcessedCrowSprites | null>(null);
-  const [eileenSprites, setEileenSprites] = useState<ProcessedEileenSprites | null>(null);
-  const [alfredSprites, setAlfredSprites] = useState<ProcessedAlfredSprites | null>(null);
-  const [valtrSprites, setValtrSprites] = useState<ProcessedValtrSprites | null>(null);
-  const [annaliseSprites, setAnnaliseSprites] = useState<ProcessedAnnaliseSprites | null>(null);
+  const [hunterSprites, setHunterSprites] = useState<ProcessedHunterSprites | null>(() =>
+    getCachedHunterSprites()
+  );
+  const [crowSprites, setCrowSprites] = useState<ProcessedCrowSprites | null>(() =>
+    getCachedCrowSprites()
+  );
+  const [eileenSprites, setEileenSprites] = useState<ProcessedEileenSprites | null>(() =>
+    getCachedEileenSprites()
+  );
+  const [alfredSprites, setAlfredSprites] = useState<ProcessedAlfredSprites | null>(() =>
+    getCachedAlfredSprites()
+  );
+  const [valtrSprites, setValtrSprites] = useState<ProcessedValtrSprites | null>(() =>
+    getCachedValtrSprites()
+  );
+  const [annaliseSprites, setAnnaliseSprites] = useState<ProcessedAnnaliseSprites | null>(() =>
+    getCachedAnnaliseSprites()
+  );
   const [isBlinking, setIsBlinking] = useState(false);
 
   useEffect(() => {
     let active = true;
-    getHunterSprites().then((res) => { if (active) setHunterSprites(res); }).catch(() => {});
-    getCrowSprites().then((res) => { if (active) setCrowSprites(res); }).catch(() => {});
-    getEileenSprites().then((res) => { if (active) setEileenSprites(res); }).catch(() => {});
-    getAlfredSprites().then((res) => { if (active) setAlfredSprites(res); }).catch(() => {});
-    getValtrSprites().then((res) => { if (active) setValtrSprites(res); }).catch(() => {});
-    getAnnaliseSprites().then((res) => { if (active) setAnnaliseSprites(res); }).catch(() => {});
+    const loadInPriorityOrder = async () => {
+      if (!hunterSprites) {
+        const res = await getHunterSprites().catch(() => null);
+        if (active && res) setHunterSprites(res);
+      }
+      if (!active) return;
+      if (!crowSprites) {
+        const res = await getCrowSprites().catch(() => null);
+        if (active && res) setCrowSprites(res);
+      }
+      if (!active) return;
+      if (!eileenSprites) {
+        const res = await getEileenSprites().catch(() => null);
+        if (active && res) setEileenSprites(res);
+      }
+      if (!active) return;
+      if (!alfredSprites) {
+        const res = await getAlfredSprites().catch(() => null);
+        if (active && res) setAlfredSprites(res);
+      }
+      if (!active) return;
+      if (!valtrSprites) {
+        const res = await getValtrSprites().catch(() => null);
+        if (active && res) setValtrSprites(res);
+      }
+      if (!active) return;
+      if (!annaliseSprites) {
+        const res = await getAnnaliseSprites().catch(() => null);
+        if (active && res) setAnnaliseSprites(res);
+      }
+    };
+    void loadInPriorityOrder();
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -426,16 +471,16 @@ export function PixelSpriteStage({
 
   // Relative Height Proportions:
   // Eileen 165cm -> noticeably shorter (mt offset + shorter height)
-  // Male Hunter 180cm & Crow 182cm -> standard 82-88dvh
-  // Alfred 185cm & Valtr 188cm -> tall imposing stature 85-92dvh
+  // Male Hunter 180cm & Crow 182cm -> mobile head-to-torso 70dvh, desktop 88dvh
+  // Alfred 185cm & Valtr 188cm -> tall imposing stature
   const balancedSpriteClass =
-    'w-auto h-[82dvh] sm:h-[88dvh] landscape:h-[84dvh] max-w-none object-contain object-top';
+    'w-auto h-[70dvh] md:h-[88dvh] landscape:h-[80dvh] max-w-[94vw] md:max-w-none object-contain object-top';
   const eileenHeightClass =
-    'w-auto h-[70dvh] sm:h-[75dvh] landscape:h-[72dvh] mt-[10dvh] sm:mt-[11dvh] max-w-none object-contain object-top';
+    'w-auto h-[60dvh] md:h-[75dvh] landscape:h-[70dvh] mt-[6dvh] md:mt-[11dvh] max-w-[92vw] md:max-w-none object-contain object-top';
   const alfredHeightClass =
-    'w-auto h-[84dvh] sm:h-[90dvh] landscape:h-[86dvh] max-w-none object-contain object-top';
+    'w-auto h-[72dvh] md:h-[90dvh] landscape:h-[82dvh] max-w-[94vw] md:max-w-none object-contain object-top';
   const valtrHeightClass =
-    'w-auto h-[86dvh] sm:h-[92dvh] landscape:h-[88dvh] max-w-none object-contain object-top';
+    'w-auto h-[74dvh] md:h-[92dvh] landscape:h-[84dvh] max-w-[94vw] md:max-w-none object-contain object-top';
 
   const isClashImpulse = slashFx?.variant === 'clash';
 
@@ -443,7 +488,7 @@ export function PixelSpriteStage({
   if (companion === 'eileen') {
     const eileenSrc = eileenSprites ? eileenSprites[eileenPoseOverride] : '';
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-8 sm:pt-10 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-3 md:pt-10 pointer-events-none select-none overflow-hidden">
         {eileenSrc ? (
           <div className="relative flex flex-col items-center justify-start h-full">
             <div
@@ -477,7 +522,7 @@ export function PixelSpriteStage({
     const alfredSrc = alfredSprites ? alfredSprites[alfredPoseOverride] : '';
     const isArdeo = alfredPoseOverride === 'ardeo_ready' || alfredPoseOverride === 'ardeo_blood';
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-6 sm:pt-8 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 md:pt-8 pointer-events-none select-none overflow-hidden">
         {alfredSrc ? (
           <div className="relative flex flex-col items-center justify-start h-full">
             <div
@@ -518,7 +563,7 @@ export function PixelSpriteStage({
   if (companion === 'valtr') {
     const valtrSrc = valtrSprites ? valtrSprites[valtrPoseOverride] : '';
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-5 sm:pt-7 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 md:pt-7 pointer-events-none select-none overflow-hidden">
         {valtrSrc ? (
           <div className="relative flex flex-col items-center justify-start h-full">
             <div
@@ -552,10 +597,10 @@ export function PixelSpriteStage({
     const annaliseSrc = annaliseSprites ? annaliseSprites[annalisePoseOverride] : '';
     const isWounded = annalisePoseOverride === 'wounded';
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-10 sm:pt-12 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-4 md:pt-12 pointer-events-none select-none overflow-hidden">
         <div
           key={`annalise-pulse-${speakPulseKey}`}
-          className={`relative flex flex-col items-center justify-start h-full translate-x-[7.5%] sm:translate-x-[9%] translate-y-[4%] ${
+          className={`relative flex flex-col items-center justify-start h-full translate-x-[4%] md:translate-x-[9%] translate-y-[2%] md:translate-y-[4%] ${
             speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -565,7 +610,7 @@ export function PixelSpriteStage({
               alt="ราชินี Annalise แห่ง Vilebloods"
               referrerPolicy="no-referrer"
               style={{ imageRendering: 'pixelated' }}
-              className={`w-auto h-[72dvh] sm:h-[78dvh] landscape:h-[74dvh] max-w-none object-contain object-top ${
+              className={`w-auto h-[62dvh] md:h-[78dvh] landscape:h-[72dvh] max-w-[92vw] md:max-w-none object-contain object-top ${
                 isWounded
                   ? 'drop-shadow-[0_0_28px_rgba(225,29,72,0.82)]'
                   : 'drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]'
@@ -608,9 +653,6 @@ export function PixelSpriteStage({
                   </>
                 )}
               </svg>
-              <span className="mt-1 px-2.5 py-0.5 rounded bg-black/80 border border-amber-600/60 text-[10px] font-mono text-amber-200 tracking-wide">
-                Queen Annalise · {isWounded ? 'บาดเจ็บอาบเลือด' : 'ประทับบัลลังก์ขวา'}
-              </span>
             </div>
           )}
         </div>
@@ -626,10 +668,10 @@ export function PixelSpriteStage({
     const clashAlfredSrc = alfredSprites?.ardeo_blood || alfredSprites?.ardeo_ready || '';
 
     return (
-      <div className="relative w-full h-full flex items-start justify-center gap-0 sm:gap-5 px-2 pt-8 sm:pt-10 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex items-start justify-center gap-0 md:gap-5 px-1.5 md:px-2 pt-3 md:pt-10 pointer-events-none select-none overflow-hidden">
         <div
           key={`climax-crow-${speakPulseKey}-${slashFx?.id || 0}`}
-          className={`relative flex flex-col items-center justify-start h-full max-w-[48%] ${
+          className={`relative flex flex-col items-center justify-start h-full max-w-[47%] ${
             isClashImpulse ? 'fx-clash-lunge-left' : speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -639,7 +681,7 @@ export function PixelSpriteStage({
               alt="อีกาโลหิตปกป้องบัลลังก์ราชินี"
               referrerPolicy="no-referrer"
               style={{ imageRendering: 'pixelated' }}
-              className="w-auto h-[74dvh] sm:h-[80dvh] landscape:h-[78dvh] max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(225,29,72,0.82)]"
+              className="w-auto h-[60dvh] md:h-[80dvh] landscape:h-[76dvh] max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(225,29,72,0.82)]"
             />
           )}
         </div>
@@ -664,7 +706,7 @@ export function PixelSpriteStage({
                 transform: 'scaleX(-1)',
                 transformOrigin: 'top center',
               }}
-              className="w-auto h-[74dvh] sm:h-[80dvh] landscape:h-[78dvh] max-w-none object-contain object-top drop-shadow-[0_0_26px_rgba(220,38,38,0.82)]"
+              className="w-auto h-[60dvh] md:h-[80dvh] landscape:h-[76dvh] max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_26px_rgba(220,38,38,0.82)]"
             />
           )}
         </div>
@@ -683,10 +725,10 @@ export function PixelSpriteStage({
       crowSprites?.chikage || crowSprites?.arrogant || crowSrc;
 
     return (
-      <div className="relative w-full h-full flex items-start justify-center gap-0 sm:gap-5 px-2 pt-5 sm:pt-7 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex items-start justify-center gap-0 md:gap-5 px-1.5 md:px-2 pt-2 md:pt-7 pointer-events-none select-none overflow-hidden">
         <div
           key={`clash-h-${speakPulseKey}-${slashFx?.id || 0}`}
-          className={`relative flex flex-col items-center justify-start h-[84dvh] sm:h-[90dvh] landscape:h-[86dvh] ${
+          className={`relative flex flex-col items-center justify-start h-[64dvh] md:h-[90dvh] landscape:h-[84dvh] max-w-[47%] ${
             isClashImpulse ? 'fx-clash-lunge-left' : speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -696,18 +738,18 @@ export function PixelSpriteStage({
               alt="นักล่าปริศนาปะทะอีกาโลหิต"
               referrerPolicy="no-referrer"
               style={{ imageRendering: 'pixelated' }}
-              className="w-auto h-full max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(225,29,72,0.75)]"
+              className="w-auto h-full max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(225,29,72,0.75)]"
             />
           )}
         </div>
 
-        <div className="mt-[22dvh] flex flex-col items-center justify-center shrink-0">
-          <div className="w-0.5 h-24 sm:h-36 bg-gradient-to-b from-transparent via-amber-400 to-rose-600 opacity-90 animate-pulse shadow-[0_0_14px_rgba(244,63,94,0.9)]" />
+        <div className="mt-[18dvh] md:mt-[22dvh] flex flex-col items-center justify-center shrink-0">
+          <div className="w-0.5 h-20 md:h-36 bg-gradient-to-b from-transparent via-amber-400 to-rose-600 opacity-90 animate-pulse shadow-[0_0_14px_rgba(244,63,94,0.9)]" />
         </div>
 
         <div
           key={`clash-c-${speakPulseKey}-${slashFx?.id || 0}`}
-          className={`relative flex flex-col items-center justify-start h-[84dvh] sm:h-[90dvh] landscape:h-[86dvh] ${
+          className={`relative flex flex-col items-center justify-start h-[64dvh] md:h-[90dvh] landscape:h-[84dvh] max-w-[47%] ${
             isClashImpulse ? 'fx-clash-lunge-right' : speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -720,7 +762,7 @@ export function PixelSpriteStage({
                 imageRendering: 'pixelated',
                 transform: 'scaleX(-1)',
               }}
-              className="w-auto h-full max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(244,63,94,0.72)]"
+              className="w-auto h-full max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(244,63,94,0.72)]"
             />
           )}
         </div>
@@ -734,7 +776,7 @@ export function PixelSpriteStage({
   // 5. Bloody Crow Active Center Stage
   if (companion === 'crow') {
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-8 sm:pt-10 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-3 md:pt-10 pointer-events-none select-none overflow-hidden">
         {crowSrc ? (
           <div className="relative flex flex-col items-center justify-start h-full">
             {(isIntenseFourthWall || slashFx?.variant === 'crimson') && (
@@ -810,7 +852,7 @@ export function PixelSpriteStage({
   const closeScale = fourthWallDirectGaze ? 1.04 : 1;
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-start pt-8 sm:pt-10 pointer-events-none select-none overflow-hidden">
+    <div className="relative w-full h-full flex flex-col items-center justify-start pt-3 md:pt-10 pointer-events-none select-none overflow-hidden">
       {hunterBaseSrc ? (
         <div
           className="relative flex flex-col items-center justify-start h-full"

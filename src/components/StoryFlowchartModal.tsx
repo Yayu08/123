@@ -57,17 +57,25 @@ export function StoryFlowchartModal({
   const unlockedCount = endings.filter((e) => e.unlocked).length;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 font-serif">
-      <div className="max-w-5xl w-full max-h-[88dvh] bg-[#0e0b0d] border border-zinc-700/80 rounded-lg shadow-2xl flex flex-col overflow-hidden text-zinc-200">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 font-serif"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="max-w-5xl w-full max-h-[85dvh] sm:max-h-[88dvh] bg-[#0e0b0d] border border-zinc-700/80 rounded-lg shadow-2xl flex flex-col overflow-hidden text-zinc-200"
+      >
         {/* Header */}
-        <div className="px-5 py-3.5 bg-[#141013] border-b border-zinc-800 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-2.5">
-            <GitBranch className="w-5 h-5 text-amber-400" />
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-amber-100">
+        <div className="sticky top-0 z-50 px-4 sm:px-5 py-3 bg-[#141013]/95 backdrop-blur-md border-b border-zinc-800 flex items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <GitBranch className="w-5 h-5 text-amber-400 shrink-0" />
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-bold text-amber-100 truncate">
                 ผังเนื้อเรื่อง 30 วัน & เส้นทางฉากจบ ({unlockedCount}/{endings.length})
               </h2>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[11px] text-zinc-400 truncate">
                 ดูจุดแยกสำคัญ ย้อนกลับไปจุดบันทึกที่เคยผ่าน และตรวจสอบความคืบหน้าฉากจบทั้ง 30 แบบ
               </p>
             </div>
@@ -76,7 +84,7 @@ export function StoryFlowchartModal({
             type="button"
             onClick={onClose}
             aria-label="ปิดผังเนื้อเรื่อง"
-            className="text-zinc-400 hover:text-white p-1.5 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-400 hover:text-white cursor-pointer shrink-0 -mr-1.5"
           >
             <X className="w-5 h-5" />
           </button>

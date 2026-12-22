@@ -7,7 +7,7 @@ export interface DialogueReactionResult {
 }
 
 export type BloodBaseType = 'miracle_self' | 'old_church' | 'cainhurst_tainted';
-export type ReagentType = 'herb' | 'lumen' | 'bloodRose' | 'quicksilver';
+export type ReagentType = 'herb' | 'lumen' | 'bloodRose' | 'saline';
 export type RitualMode = 'ministration' | 'bottle_hunter' | 'distill_crow' | 'distill';
 
 export function getBloodRitualReactionByStats(
@@ -31,7 +31,7 @@ export function getBloodRitualReactionByStats(
         ? 'น้ำคั้นกุหลาบโลหิต'
         : reagent === 'herb'
         ? 'สารสกัดสมุนไพรห้ามเลือด'
-        : 'ปรอทโลหิตและเถ้ากระดูก';
+        : 'น้ำเกลือบริสุทธิ์และทิงเจอร์สมุนไพร';
 
     if (mode === 'bottle_hunter') {
       return {
@@ -169,7 +169,10 @@ export function getTalkReactionByStats(stats: GameStats): DialogueReactionResult
       {
         text: 'เตือนสติเขาว่าความรู้สึกนี้เริ่มอันตรายและบิดเบี้ยวเกินไป',
         statChanges: { toxic: 4, obsession: 5 },
-        responseQuote: '"บิดเบี้ยวรึ? ในเมืองนรกแห่งนี้ ความรักที่แท้จริงมีแต่ต้องผูกมัดไว้ด้วยโซ่ตรวนเท่านั้น! เจ้าเป็นของข้าคนเดียว!"',
+        responseQuote:
+          (stats.obsession ?? 0) >= 45
+            ? '"...บิดเบี้ยวรึ ในเมืองนรกแห่งนี้ มีเพียงโซ่ตรวนเท่านั้นที่รั้งชีวิตไว้ได้... และเจ้าก็เป็นของข้าเพียงผู้เดียว"'
+            : '"...อันตรายหรือ ในเมืองนรกแห่งนี้ ความไว้ใจเป็นสิ่งฟุ่มเฟือย... เพียงแค่อย่าเดินออกไปห่างสายตาข้าก็พอ"',
       },
       {
         text: 'สัญญากับเขาว่าคุณจะไม่หนีไปไหน',
@@ -182,7 +185,7 @@ export function getTalkReactionByStats(stats: GameStats): DialogueReactionResult
 
 export function getTreatReactionByStats(stats: GameStats, isBloodRose = false): string {
   if (stats.guardedness > 60) {
-    return '"...ไม่ต้องมายุ่งกับแผลของข้า! เลือดของข้าไม่ใช่เรื่องที่ถุงเลือดอย่างเจ้าต้องมาใส่ใจ แต่ถ้าอยากทำก็นั่งเงียบๆ อย่าทำมีดบาดก็แล้วกัน"';
+    return '"...ไม่ต้องมายุ่งกับแผลของข้า... เลือดของข้าไม่ใช่เรื่องที่ถุงเลือดอย่างเจ้าต้องมาใส่ใจ แต่ถ้าอยากทำก็นั่งเงียบๆ อย่าทำมีดบาดก็แล้วกัน"';
   }
   if (stats.guardedness >= 30 || stats.intimacy <= 60) {
     return isBloodRose
@@ -190,6 +193,6 @@ export function getTreatReactionByStats(stats: GameStats, isBloodRose = false): 
       : '"มือเจ้าเบาและอุ่นดีนี่... บาดแผลเริ่มตึงน้อยลงแล้ว ขอบใจที่คอยดูแลข้าเสมอ ทั้งที่เจ้าเองก็ลำบาก"';
   }
   return isBloodRose
-    ? '"โลหิตของกุหลาบ... และความอบอุ่นจากมือเจ้า... สัมผัสนี้ทำให้ข้าแทบคลั่ง ยิ่งเจ้ารักษาข้า ข้าก็ยิ่งไม่อาจมีชีวิตอยู่ได้โดยขาดเจ้า!"'
+    ? '"...โลหิตของกุหลาบ และความอบอุ่นจากมือเจ้า... ยิ่งเจ้ารักษาข้า ข้าก็ยิ่งไม่อาจมีชีวิตอยู่ได้โดยขาดเจ้า..."'
     : '"ทุกรอยแผลที่เจ้าสัมผัส... ราวกับเจ้ากำลังประทับตราความเป็นเจ้าของบนร่างข้า ข้าเป็นของเจ้า และเจ้าก็เป็นของข้าเพียงผู้เดียว"';
 }

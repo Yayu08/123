@@ -23,6 +23,7 @@ import { audioManager } from './AudioController';
 import { loadCrossRunMemory } from '../utils/saveSystem';
 import { getCycleStatusBadge } from '../data/cycleForesight';
 import { GREAT_ONE_ASSETS, GreatOneId } from '../utils/greatOnesAssets';
+import { personalizeTextWithPlayerName } from '../utils/playerName';
 
 interface RelationshipsModalProps {
   stats: GameStats;
@@ -416,26 +417,48 @@ export function RelationshipsModal({
   })();
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 font-serif">
-      <div className="bg-[#111115] border border-zinc-800 w-[95vw] max-w-2xl max-h-[90dvh] rounded-xl p-4 sm:p-6 shadow-2xl flex flex-col space-y-4 text-zinc-200 overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-800 pb-3 shrink-0">
-          <div className="flex items-center space-x-2">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          audioManager.playClick();
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 font-serif"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="bg-[#111115] border border-zinc-800 w-[95vw] max-w-2xl max-h-[85dvh] sm:max-h-[90dvh] rounded-xl shadow-2xl flex flex-col text-zinc-200 overflow-hidden"
+      >
+        {/* Sticky Header */}
+        <div className="sticky top-0 z-50 bg-[#111115]/95 backdrop-blur-md flex items-center justify-between border-b border-zinc-800 px-4 py-3 sm:px-6 sm:py-4 shrink-0">
+          <div className="flex items-center space-x-2 min-w-0">
             <Heart className="w-5 h-5 text-rose-500 shrink-0" />
-            <h2 className="text-base sm:text-lg font-bold text-zinc-100">
-              ความสัมพันธ์ & สถานะตัวละคร (Status)
-            </h2>
+            <div className="min-w-0">
+              <h2 className="text-sm sm:text-lg font-bold text-zinc-100 truncate">
+                ความสัมพันธ์ & สถานะตัวละคร (Status)
+              </h2>
+              <p className="text-[11px] font-mono text-zinc-400 truncate">
+                {stats.playerName
+                  ? `นามของคุณ: ${stats.playerName} (ล็อกในรอบนี้)`
+                  : 'นามของคุณ: ยังไม่เปิดเผยนาม (หมอ / เจ้า)'}
+              </p>
+            </div>
           </div>
           <button
             type="button"
-            onClick={onClose}
-            className="p-1.5 rounded bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer"
+            onClick={() => {
+              audioManager.playClick();
+              onClose();
+            }}
+            className="min-h-[44px] min-w-[44px] -mr-2 flex items-center justify-center rounded-lg bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-white transition cursor-pointer shrink-0"
             aria-label="ปิดหน้าต่าง"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
+        <div className="p-3 sm:p-5 flex-1 min-h-0 flex flex-col space-y-3 overflow-hidden">
         {/* Character Switch Tabs */}
         <div className={`grid gap-2 shrink-0 ${cosmicUnlocked ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
           <button
@@ -555,7 +578,11 @@ export function RelationshipsModal({
                   isSpyingOnRival ? 'text-rose-100' : 'text-violet-100'
                 }`}
               >
-                {fourthWallIntrusion.quote}
+                {personalizeTextWithPlayerName(
+                  fourthWallIntrusion.quote,
+                  stats.playerName,
+                  fourthWallIntrusion.speaker
+                )}
               </p>
             </div>
           </div>
@@ -948,7 +975,11 @@ export function RelationshipsModal({
                           </div>
                         </div>
                         <p className="text-xs sm:text-sm italic text-zinc-100 leading-relaxed bg-black/35 border border-white/10 rounded-lg px-3 py-2">
-                          {entity.whisper}
+                          {personalizeTextWithPlayerName(
+                            entity.whisper,
+                            stats.playerName,
+                            entity.name
+                          )}
                         </p>
                         <p className="text-[11px] font-mono text-zinc-400">
                           {entity.hint}
@@ -1083,7 +1114,7 @@ export function RelationshipsModal({
                           สูง 185 ซม. · Executioners · {alfredStageLabel}
                         </p>
                         <p className="text-[11px] font-mono text-sky-300/90 mt-0.5">
-                          จุดพบหลัก: [แท่นบูชาลับเขตวิหาร & ระเบียงหิน (Cathedral Ward Altar & Balcony)] · ช่วงเวลา: เช้า และ บ่าย (เดินตรวจคุกใต้ดินด้วย)
+                          จุดพบหลัก: [แท่นบูชาลับเขตวิหาร · โลกภายนอก (หน่วยสอดแนมและเพชฌฆาตนอกเครื่องแบบ)] · ช่วงเวลา: เช้า-รัตติกาล (แฝงตัวจับตาดูจากภายนอก)
                         </p>
                         <p
                           className={`text-xs font-sans mt-1 leading-relaxed tabular-nums ${
@@ -1218,6 +1249,7 @@ export function RelationshipsModal({
               })()}
             </div>
           )}
+        </div>
         </div>
       </div>
     </div>

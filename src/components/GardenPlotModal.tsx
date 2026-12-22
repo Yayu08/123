@@ -112,8 +112,16 @@ export function GardenPlotModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-serif">
-      <div className="relative bg-[#101211] border border-emerald-900/60 w-[96vw] max-w-4xl max-h-[90dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200">
+    <div
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-2 sm:p-4 animate-fadeIn font-serif"
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative bg-[#101211] border border-emerald-900/60 w-[96vw] max-w-4xl max-h-[85dvh] sm:max-h-[90dvh] rounded-lg shadow-2xl overflow-hidden flex flex-col text-zinc-200"
+      >
         {/* Church Garden Background Artwork */}
         <img
           src={bgSrc}
@@ -130,23 +138,25 @@ export function GardenPlotModal({
         <div className="absolute inset-0 bg-gradient-to-b from-[#09090b]/85 via-[#09090b]/78 to-[#09090b]/94 pointer-events-none" />
 
         {/* Header */}
-        <div className="relative z-10 flex items-center justify-between p-3 sm:p-4 border-b border-zinc-800/80 bg-emerald-950/40 backdrop-blur-sm shrink-0">
-          <div className="flex items-center space-x-2 text-emerald-400">
+        <div className="sticky top-0 z-50 flex items-center justify-between p-3 sm:p-4 border-b border-zinc-800/80 bg-emerald-950/90 backdrop-blur-md shrink-0">
+          <div className="flex items-center space-x-2 text-emerald-400 min-w-0">
             <Sprout className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             <h2 className="text-sm sm:text-base font-bold tracking-wider truncate">
               แปลงเพาะปลูกหลังโบสถ์ (Stardew-Style Garden)
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 text-zinc-400 hover:text-zinc-100 transition cursor-pointer"
+            aria-label="ปิดแปลงเพาะปลูก"
+            className="min-h-[44px] min-w-[44px] flex items-center justify-center text-zinc-400 hover:text-zinc-100 transition cursor-pointer shrink-0 -mr-1.5"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {/* Content */}
-        <div className="relative z-10 p-3 sm:p-5 space-y-4 overflow-y-auto flex-1">
+        <div className="relative z-10 p-3 sm:p-5 space-y-4 overflow-y-auto flex-1 min-h-0">
           {/* Inventory Summary + Forage Supply Action */}
           <div className="bg-zinc-900/85 border border-zinc-800 rounded-lg p-3 flex flex-col gap-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
