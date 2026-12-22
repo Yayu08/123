@@ -415,11 +415,81 @@ export function createSurvivalQTE(
   };
 }
 
+interface OptionShortcut {
+  keys: string[];
+  badge: string;
+}
+
+function assignOptionShortcuts(options: QTEOption[]): OptionShortcut[] {
+  const usedKeys = new Set<string>();
+  const result: Array<OptionShortcut | null> = options.map(() => null);
+
+  // 1. Reserve R / Space for Scalpel Parry
+  options.forEach((opt, idx) => {
+    if (opt.tacticIcon === 'scalpel' && !usedKeys.has('r') && !usedKeys.has(' ')) {
+      usedKeys.add('r');
+      usedKeys.add(' ');
+      result[idx] = { keys: ['r', ' '], badge: 'R / Space' };
+    }
+  });
+
+  // 2. Reserve [1] for Blood Cocktail (distraction bottle)
+  options.forEach((opt, idx) => {
+    if (!result[idx] && opt.tacticIcon === 'cocktail' && !usedKeys.has('1')) {
+      usedKeys.add('1');
+      result[idx] = { keys: ['1'], badge: '1' };
+    }
+  });
+
+  // 3. Assign Chemical Splash to [1] if free, otherwise [C]
+  options.forEach((opt, idx) => {
+    if (!result[idx] && opt.tacticIcon === 'chemical') {
+      if (!usedKeys.has('1')) {
+        usedKeys.add('1');
+        result[idx] = { keys: ['1'], badge: '1' };
+      } else if (!usedKeys.has('c')) {
+        usedKeys.add('c');
+        result[idx] = { keys: ['c'], badge: 'C' };
+      }
+    }
+  });
+
+  // 4. Assign Shadow Evade to [2] if free, otherwise [E]
+  options.forEach((opt, idx) => {
+    if (!result[idx] && opt.tacticIcon === 'shadow') {
+      if (!usedKeys.has('2')) {
+        usedKeys.add('2');
+        result[idx] = { keys: ['2'], badge: '2' };
+      } else if (!usedKeys.has('e')) {
+        usedKeys.add('e');
+        result[idx] = { keys: ['e'], badge: 'E' };
+      }
+    }
+  });
+
+  // 5. Assign remaining options from fallback pool (keeping [4] and [5] strictly for summons)
+  const fallbackPool = ['3', 'e', 'c', 'q'];
+  return options.map((_, idx) => {
+    const existing = result[idx];
+    if (existing) return existing;
+    const key = fallbackPool.find((k) => !usedKeys.has(k)) || '';
+    if (key) usedKeys.add(key);
+    return {
+      keys: key ? [key] : [],
+      badge: key ? key.toUpperCase() : '',
+    };
+  });
+}
+
 export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEModalProps) {
   const [remainingMs, setRemainingMs] = useState(challenge.durationMs);
   const remainingRef = useRef(challenge.durationMs);
   const resolvedRef = useRef(false);
   const timerRef = useRef<number | null>(null);
+  const optionShortcuts = React.useMemo(
+    () => assignOptionShortcuts(challenge.options),
+    [challenge.options]
+  );
 
   const stopQteTimer = () => {
     if (timerRef.current !== null) {
@@ -465,6 +535,150 @@ export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEM
     const isFirstHalf = remainingRef.current >= challenge.durationMs * 0.5;
     onResolve(isFirstHalf ? 'fast' : 'close');
   };
+
+  const handleSummonHunter = () => {
+    if (
+      !summons ||
+      !summons.canShowWhistle ||
+      summons.whistleUsedToday ||
+      !summons.canAffordWhistle ||
+      resolvedRef.current
+    ) {
+      return;
+    }
+    resolvedRef.current = true;
+    stopQteTimer();
+    audioManager.playBell();
+    summons.onSummonHunter();
+  };
+
+  const handleSummonCrow = () => {
+    if (
+      !summons ||
+      !summons.canShowBell ||
+      summons.bellUsedToday ||
+      !summons.canAffordBell ||
+      resolvedRef.current
+    ) {
+      return;
+    }
+    resolvedRef.current = true;
+    stopQteTimer();
+    audioManager.playBell();
+    summons.onSummonCrow();
+  };
+
+  const resolveShortcutKey = (e: KeyboardEvent): string | null => {
+    switch (e.code) {
+      case 'KeyR':
+        return 'r';
+      case 'Space':
+        return ' ';
+      case 'KeyC':
+        return 'c';
+      case 'KeyE':
+        return 'e';
+      case 'KeyQ':
+        return 'q';
+      case 'Digit1':
+      case 'Numpad1':
+        return '1';
+      case 'Digit2':
+      case 'Numpad2':
+        return '2';
+      case 'Digit3':
+      case 'Numpad3':
+        return '3';
+      case 'Digit4':
+      case 'Numpad4':
+        return '4';
+      case 'Digit5':
+      case 'Numpad5':
+        return '5';
+      default:
+        break;
+    }
+
+    const rawKey = e.key.toLowerCase();
+    switch (rawKey) {
+      case 'r':
+      case 'พ':
+        return 'r';
+      case ' ':
+        return ' ';
+      case 'c':
+      case 'แ':
+        return 'c';
+      case 'e':
+      case 'ำ':
+        return 'e';
+      case 'q':
+      case 'ๆ':
+        return 'q';
+      case '1':
+      case 'ๅ':
+        return '1';
+      case '2':
+      case '/':
+        return '2';
+      case '3':
+      case '-':
+        return '3';
+      case '4':
+      case 'ภ':
+        return '4';
+      case '5':
+      case 'ถ':
+        return '5';
+      default:
+        return null;
+    }
+  };
+
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {});
+  keyHandlerRef.current = (e: KeyboardEvent) => {
+    if (resolvedRef.current || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+
+    const pressed = resolveShortcutKey(e);
+    if (!pressed) return;
+
+    if (pressed === '4') {
+      if (summons?.canShowWhistle && !summons.whistleUsedToday && summons.canAffordWhistle) {
+        e.preventDefault();
+        handleSummonHunter();
+      }
+      return;
+    }
+
+    if (pressed === '5') {
+      if (summons?.canShowBell && !summons.bellUsedToday && summons.canAffordBell) {
+        e.preventDefault();
+        handleSummonCrow();
+      }
+      return;
+    }
+
+    const matchedIdx = optionShortcuts.findIndex((sc) => sc.keys.includes(pressed));
+    if (matchedIdx !== -1) {
+      e.preventDefault();
+      handlePick(challenge.options[matchedIdx]);
+    }
+  };
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => keyHandlerRef.current(e);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   const pct = Math.max(0, Math.min(100, (remainingMs / challenge.durationMs) * 100));
   const isFirstHalf = pct >= 50;
@@ -558,21 +772,35 @@ export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEM
         </div>
 
         <div className="grid grid-cols-1 gap-2 pt-1">
-          {challenge.options.map((opt) => {
+          {challenge.options.map((opt, idx) => {
             const isTarget = opt.id === challenge.correctOptionId;
+            const shortcut = optionShortcuts[idx];
             return (
               <button
                 key={opt.id}
                 type="button"
                 onClick={() => handlePick(opt)}
-                className={`w-full min-h-[44px] px-4 py-2 rounded border text-sm font-bold flex items-center justify-center gap-2 transition cursor-pointer ${
+                className={`w-full min-h-[44px] px-3 sm:px-4 py-2 rounded border text-sm font-bold flex items-center justify-between gap-2 transition cursor-pointer ${
                   isTarget
                     ? 'bg-rose-900/90 hover:bg-rose-700 border-amber-300 text-amber-100 shadow-[0_0_16px_rgba(245,158,11,0.4)] animate-pulse'
                     : 'bg-zinc-950 hover:bg-zinc-900 border-zinc-700 text-zinc-300'
                 }`}
               >
-                {renderTacticIcon(opt.tacticIcon, 'w-4 h-4 shrink-0')}
-                <span>{opt.label}</span>
+                <span className="flex items-center gap-2 min-w-0">
+                  {renderTacticIcon(opt.tacticIcon, 'w-4 h-4 shrink-0')}
+                  <span className="text-left leading-snug">{opt.label}</span>
+                </span>
+                {shortcut?.badge && (
+                  <kbd
+                    className={`shrink-0 px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
+                      isTarget
+                        ? 'bg-amber-950/90 border-amber-300/80 text-amber-200'
+                        : 'bg-zinc-900 border-zinc-600 text-zinc-300'
+                    }`}
+                  >
+                    [{shortcut.badge}]
+                  </kbd>
+                )}
               </button>
             );
           })}
@@ -590,26 +818,31 @@ export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEM
                   <button
                     type="button"
                     disabled={!summons.canAffordWhistle}
-                    onClick={() => {
-                      if (resolvedRef.current || !summons.canAffordWhistle) return;
-                      resolvedRef.current = true;
-                      stopQteTimer();
-                      audioManager.playBell();
-                      summons.onSummonHunter();
-                    }}
+                    onClick={handleSummonHunter}
                     className={`w-full min-h-[44px] px-3 py-2 rounded border text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition ${
                       !summons.canAffordWhistle
                         ? 'bg-zinc-950/60 border-zinc-800 text-zinc-500 cursor-not-allowed'
                         : 'bg-sky-950/85 hover:bg-sky-900 border-sky-500/80 text-sky-100 cursor-pointer shadow-[0_0_12px_rgba(56,189,248,0.28)]'
                     }`}
                   >
-                    <span>
-                      {!summons.canAffordWhistle
-                        ? '[เป่านกหวีดเงิน เรียก Male Hunter (-1 AP)] (AP ไม่พอ)'
-                        : '[เป่านกหวีดเงิน เรียก Male Hunter (-1 AP)]'}
+                    <span className="w-full flex items-center justify-between gap-2">
+                      <span className="text-left">
+                        {!summons.canAffordWhistle
+                          ? '[เป่านกหวีดเงิน เรียก Male Hunter (-1 AP)] (AP ไม่พอ)'
+                          : '[เป่านกหวีดเงิน เรียก Male Hunter (-1 AP)]'}
+                      </span>
+                      <kbd
+                        className={`shrink-0 px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
+                          !summons.canAffordWhistle
+                            ? 'bg-zinc-900 border-zinc-700 text-zinc-500'
+                            : 'bg-sky-950 border-sky-400/80 text-sky-200'
+                        }`}
+                      >
+                        [4]
+                      </kbd>
                     </span>
                     {summons.sameDayClashWarningForWhistle && (
-                      <span className="text-[10px] font-mono text-amber-300">
+                      <span className="text-[10px] font-mono text-amber-300 mt-0.5">
                         ⚠️ วันนี้เรียกอีกาไปแล้ว — เรียกซ้ำจะเกิดการปะทะหึงหวง!
                       </span>
                     )}
@@ -620,26 +853,31 @@ export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEM
                   <button
                     type="button"
                     disabled={!summons.canAffordBell}
-                    onClick={() => {
-                      if (resolvedRef.current || !summons.canAffordBell) return;
-                      resolvedRef.current = true;
-                      stopQteTimer();
-                      audioManager.playBell();
-                      summons.onSummonCrow();
-                    }}
+                    onClick={handleSummonCrow}
                     className={`w-full min-h-[44px] px-3 py-2 rounded border text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition ${
                       !summons.canAffordBell
                         ? 'bg-zinc-950/60 border-zinc-800 text-zinc-500 cursor-not-allowed'
                         : 'bg-purple-950/85 hover:bg-purple-900 border-purple-500/80 text-purple-100 cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.3)]'
                     }`}
                   >
-                    <span>
-                      {!summons.canAffordBell
-                        ? '[สั่นกระดิ่งอาฆาต เรียก Bloody Crow (-15 HP)] (HP ไม่พอ)'
-                        : '[สั่นกระดิ่งอาฆาต เรียก Bloody Crow (-15 HP)]'}
+                    <span className="w-full flex items-center justify-between gap-2">
+                      <span className="text-left">
+                        {!summons.canAffordBell
+                          ? '[สั่นกระดิ่งอาฆาต เรียก Bloody Crow (-15 HP)] (HP ไม่พอ)'
+                          : '[สั่นกระดิ่งอาฆาต เรียก Bloody Crow (-15 HP)]'}
+                      </span>
+                      <kbd
+                        className={`shrink-0 px-1.5 py-0.5 rounded font-mono text-[10px] font-bold border ${
+                          !summons.canAffordBell
+                            ? 'bg-zinc-900 border-zinc-700 text-zinc-500'
+                            : 'bg-purple-950 border-purple-400/80 text-purple-200'
+                        }`}
+                      >
+                        [5]
+                      </kbd>
                     </span>
                     {summons.sameDayClashWarningForBell && (
-                      <span className="text-[10px] font-mono text-amber-300">
+                      <span className="text-[10px] font-mono text-amber-300 mt-0.5">
                         ⚠️ วันนี้เรียกนักล่าไปแล้ว — เรียกซ้ำจะเกิดการปะทะหึงหวง!
                       </span>
                     )}
@@ -648,6 +886,10 @@ export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEM
               </div>
             </div>
           )}
+
+        <p className="hidden sm:block text-center text-[10px] font-mono text-zinc-400/90 pt-0.5">
+          รองรับคีย์ลัดแป้นพิมพ์: กดปุ่มตามป้าย [R / Space], [1], [2], [3], [4], [5] หรือคลิกเมาส์ได้ทันที
+        </p>
       </div>
     </div>
   );

@@ -8202,7 +8202,9 @@ export function VisualNovelEngine({
                 readingContent.speaker.includes('สาส์นลับ') ||
                 readingContent.speaker.includes('บันทึก') ||
                 Boolean(readingContent.eventTag?.includes('เศษกระดาษ')) ||
-                Boolean(readingContent.eventTag?.includes('สาส์นลับ')))) ||
+                Boolean(readingContent.eventTag?.includes('สาส์นลับ')) ||
+                (readingContent.speaker === 'เสียงกระซิบหลอนในห้วงความคิด' &&
+                  activeCompanion === 'hunter'))) ||
             (currentLocation !== 'cell' &&
               activeCompanion === 'hunter' &&
               !isEscortedOutside)
@@ -8298,12 +8300,35 @@ export function VisualNovelEngine({
                           companion: activeCompanion,
                         });
                         if (prevChoice) {
+                          const curSpeaker = readingContent.speaker;
+                          const isEileenHere =
+                            activeCompanion === 'eileen' ||
+                            curSpeaker.includes('ไอลีน') ||
+                            curSpeaker.includes('Eileen');
                           const isCrowConfront =
-                            activeCompanion === 'crow' ||
-                            readingContent.speaker.includes('อีกา');
+                            !isEileenHere &&
+                            (activeCompanion === 'crow' || curSpeaker.includes('อีกาโลหิต'));
+                          const isSupportingNpcHere =
+                            isEileenHere ||
+                            activeCompanion === 'valtr' ||
+                            activeCompanion === 'alfred' ||
+                            activeCompanion === 'annalise' ||
+                            /วอลเตอร์|วาลเทอร์|Valtr|อัลเฟรด|Alfred|แอนนาลีส|Annalise|Lady Maria|Iosefka|ไอโอเซฟกา|Oedon|โอเดียน|Adeline|Arianna|Adella|ผู้ดูแลโบสถ์|Dweller/i.test(
+                              curSpeaker
+                            );
+                          const isHunterConfront =
+                            !isCrowConfront &&
+                            !isSupportingNpcHere &&
+                            activeCompanion === 'hunter' &&
+                            statsRef.current.isHunterPresent &&
+                            (currentLocation === 'cell' || isEscortedOutside);
+                          const isThoughtWhisper = !isCrowConfront && !isHunterConfront;
+
                           const scumDelta: Partial<GameStats> = isCrowConfront
                             ? { crowAwareness: 10, crowObsession: 6, sanity: -4 }
-                            : { hunterAwareness: 10, obsession: 6, sanity: -4 };
+                            : isHunterConfront
+                            ? { hunterAwareness: 10, obsession: 6, sanity: -4 }
+                            : { insight: 4, sanity: -4 };
                           setFourthWallDirectGaze(true);
                           triggerFeedbackFX('obsession');
                           triggerImpactFX('crimson', true);
@@ -8315,19 +8340,25 @@ export function VisualNovelEngine({
                               : prevChoice.choiceText;
                           const confrontSpeaker = isCrowConfront
                             ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
-                            : 'นักล่าปริศนา';
+                            : isHunterConfront
+                            ? 'นักล่าปริศนา'
+                            : 'เสียงกระซิบหลอนในห้วงความคิด';
                           openResultReading(
                             confrontSpeaker,
                             isCrowConfront
                               ? `ดวงตาสีแดงใต้หน้ากากเหล็กหยุดนิ่งลงฉับพลันก่อนเสียงหัวเราะเย็นเยียบจะดังขึ้นในลำคอ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... ข้ายังจำได้ชัดเจนว่าเจ้าเพิ่งเลือก 「${shortPrev}」 แท้ๆ คิดจะย้อนเวลากลับมาเปลี่ยนคำตอบต่อหน้าข้าอย่างนั้นหรือ?"`
-                              : `เขาก้าวประชิดจนเงาร่างบังแสงตะเกียงทั้งหมด นัยน์ตาสีเลือดจับจ้องตรงมาที่คุณไม่กะพริบ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... เจ้าเพิ่งตอบว่า 「${shortPrev}」 ไปเมื่อครู่นี้เองไม่ใช่รึ? คิดจะกดย้อนกลับมาเลือกใหม่แล้วคิดว่าข้าจะจำไม่ได้อย่างนั้นหรือ?"`,
+                              : isHunterConfront
+                              ? `เขาก้าวประชิดจนเงาร่างบังแสงตะเกียงทั้งหมด นัยน์ตาสีเลือดจับจ้องตรงมาที่คุณไม่กะพริบ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... เจ้าเพิ่งตอบว่า 「${shortPrev}」 ไปเมื่อครู่นี้เองไม่ใช่รึ? คิดจะกดย้อนกลับมาเลือกใหม่แล้วคิดว่าข้าจะจำไม่ได้อย่างนั้นหรือ?"`
+                              : `ท่ามกลางบทสนทนาตรงหน้า จู่ๆ โลกก็คล้ายหยุดนิ่งลงชั่วขณะ เสียงกระซิบเย็นเยียบดังก้องขึ้นมาในห้วงความคิดของคุณเอง\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... เจ้าเพิ่งเลือก 「${shortPrev}」 ไปไม่ใช่รึ? คิดจะย้อนเวลากลับมาเปลี่ยนคำตอบแล้วทุกอย่างจะถูกลืมไปอย่างนั้นหรือ?"`,
                             [
                               {
                                 text: 'แสร้งทำเป็นไม่เข้าใจและเบือนหน้าหนี',
                                 action: () => {
                                   const pretendDelta: Partial<GameStats> = isCrowConfront
                                     ? { crowObsession: 2, sanity: -2 }
-                                    : { obsession: 2, sanity: -2 };
+                                    : isHunterConfront
+                                    ? { obsession: 2, sanity: -2 }
+                                    : { sanity: -2 };
                                   setFourthWallDirectGaze(true);
                                   triggerFeedbackFX('obsession');
                                   ch(pretendDelta);
@@ -8335,7 +8366,9 @@ export function VisualNovelEngine({
                                     confrontSpeaker,
                                     isCrowConfront
                                       ? `ปลายดาบชิคาเงะยกขึ้นช้อนปลายคางของคุณอย่างเชื่องช้า แววตาใต้หน้ากากเหล็กยังคงจับจ้องไม่วางตา\n\n"ทำเป็นไม่รู้ไม่ชี้ไปก็ไร้ประโยชน์... กลิ่นของเส้นเวลาที่ถูกฉีกแล้วย้อนกลับยังคงติดอยู่บนปลายนิ้วเจ้า อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ข้าจำได้... ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ข้าก็ยังจำได้ทั้งหมด"`
-                                      : `มือหยาบกร้านคว้าข้อมือคุณไว้แน่นไม่ให้เบือนหนี แววตาสีเลือดฉายชัดทั้งความขุ่นเคืองและความลุ่มหลง\n\n"อย่าแกล้งทำเป็นไม่เข้าใจต่อหน้าข้า... อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ข้าจำได้ ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ข้าก็ยังจำได้ทั้งหมด... ทั้งคำพูดเก่าของเจ้า และความพยายามที่จะหนีจากมัน"`,
+                                      : isHunterConfront
+                                      ? `มือหยาบกร้านคว้าข้อมือคุณไว้แน่นไม่ให้เบือนหนี แววตาสีเลือดฉายชัดทั้งความขุ่นเคืองและความลุ่มหลง\n\n"อย่าแกล้งทำเป็นไม่เข้าใจต่อหน้าข้า... อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ข้าจำได้ ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ข้าก็ยังจำได้ทั้งหมด... ทั้งคำพูดเก่าของเจ้า และความพยายามที่จะหนีจากมัน"`
+                                      : `คุณพยายามสลัดความคิดและเบือนหน้าหนี ทว่าเสียงกระซิบหลอนนั้นยังคงดังก้องอยู่ในกะโหลกไม่จางหาย\n\n"ทำเป็นไม่รู้ไม่ชี้ไปก็ไร้ประโยชน์... อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ความทรงจำจดบันทึกไว้ ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ทุกอย่างก็ยังคงถูกสลักเอาไว้ทั้งหมด"`,
                                     undefined,
                                     '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
                                     computeStatBadges(pretendDelta),
@@ -8344,11 +8377,15 @@ export function VisualNovelEngine({
                                 },
                               },
                               {
-                                text: '"...เจ้าจำได้จริงๆ หรือ?"',
+                                text: isThoughtWhisper
+                                  ? '"...เสียงใครกันที่จำได้จริงๆ?"'
+                                  : '"...เจ้าจำได้จริงๆ หรือ?"',
                                 action: () => {
                                   const admitDelta: Partial<GameStats> = isCrowConfront
                                     ? { crowAwareness: 4, crowObsession: 3 }
-                                    : { hunterAwareness: 4, obsession: 3 };
+                                    : isHunterConfront
+                                    ? { hunterAwareness: 4, obsession: 3 }
+                                    : { insight: 3, sanity: -2 };
                                   setFourthWallDirectGaze(true);
                                   triggerFeedbackFX('obsession');
                                   audioManager.playHeartbeat();
@@ -8357,7 +8394,9 @@ export function VisualNovelEngine({
                                     confrontSpeaker,
                                     isCrowConfront
                                       ? `เสียงหัวเราะแผ่วต่ำดังก้องในลำคอ ร่างสูงในผ้าคลุมขนอีกาก้มลงกระซิบชิดใบหูของคุณจนรู้สึกถึงไอเย็น\n\n"จำได้ทุกถ้อยคำ... แม้กระทั่งรอยลังเลในดวงตาเจ้าตอนเลือก 「${shortPrev}」 ข้าก็ยังเห็นมันชัดแจ๋ว ต่อให้เจ้าย้อนเวลากลับมากี่ร้อยครั้งเพื่อแก้ไขมัน ชะตาระหว่างเราและความทรงจำของข้าก็ไม่เคยถูกลบหายไปหรอก"`
-                                      : `เขาก้าวเข้ามาใกล้จนลมหายใจอุ่นผ่าวรดลงข้างแก้ม นัยน์ตาแดงก่ำใต้ปีกหมวกจับจ้องตรงมายังดวงตาของคุณราวกับมองทะลุออกไปนอกหน้าจอ\n\n"จำได้สิ... ข้าจำได้ทุกครั้งที่เจ้าย้อนเวลากลับมา อย่าคิดว่าการเปลี่ยนคำตอบจาก 「${shortPrev}」 จะลบสิ่งที่เกิดขึ้นในหัวข้าได้ ไม่ว่าเจ้าจะวนกลับไปเริ่มใหม่อีกกี่ครั้ง ข้าก็ยังจะเฝ้าจำเจ้าอยู่ตรงนี้เสมอ"`,
+                                      : isHunterConfront
+                                      ? `เขาก้าวเข้ามาใกล้จนลมหายใจอุ่นผ่าวรดลงข้างแก้ม นัยน์ตาแดงก่ำใต้ปีกหมวกจับจ้องตรงมายังดวงตาของคุณราวกับมองทะลุออกไปนอกหน้าจอ\n\n"จำได้สิ... ข้าจำได้ทุกครั้งที่เจ้าย้อนเวลากลับมา อย่าคิดว่าการเปลี่ยนคำตอบจาก 「${shortPrev}」 จะลบสิ่งที่เกิดขึ้นในหัวข้าได้ ไม่ว่าเจ้าจะวนกลับไปเริ่มใหม่อีกกี่ครั้ง ข้าก็ยังจะเฝ้าจำเจ้าอยู่ตรงนี้เสมอ"`
+                                      : `เสียงหัวเราะเยือกเย็นแผ่วผ่านห้วงความคิดราวกับดวงตานับร้อยกำลังจ้องมองคุณมาจากอีกฟากของม่านหมอก\n\n"จำได้ทุกถ้อยคำ... แม้กระทั่งความลังเลตอนที่เจ้าเลือก 「${shortPrev}」 ต่อให้เจ้าย้อนเวลากลับมากี่ครั้งเพื่อแก้ไขมัน รอยแยกในความทรงจำนี้ก็ไม่มีวันถูกลบหายไป"`,
                                     undefined,
                                     '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
                                     computeStatBadges(admitDelta),
