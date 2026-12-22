@@ -435,6 +435,10 @@ export function VisualNovelEngine({
       setStats({
         ...INITIAL_GAME_STATS,
         ...initialStats,
+        climaxDeclined: {
+          ...INITIAL_GAME_STATS.climaxDeclined,
+          ...(initialStats.climaxDeclined || {}),
+        },
         inventory: {
           ...INITIAL_GAME_STATS.inventory,
           ...(initialStats.inventory || {}),
@@ -461,6 +465,8 @@ export function VisualNovelEngine({
     choices?: Array<{
       text: string;
       action: () => void;
+      disabled?: boolean;
+      disabledReason?: string;
       lockedInitially?: boolean;
       lockWarning?: string;
       hijackedText?: string;
@@ -560,6 +566,7 @@ export function VisualNovelEngine({
   >(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const [namingPromptTarget, setNamingPromptTarget] = useState<'hunter' | 'crow' | null>(null);
+  const [confirmEnding28Open, setConfirmEnding28Open] = useState<boolean>(false);
   const [hideUiMode, setHideUiMode] = useState<boolean>(false);
   const [hideUiWhisper, setHideUiWhisper] = useState<string | null>(null);
   const [isMuted, setIsMuted] = useState<boolean>(() => audioManager.isMutedState());
@@ -1953,6 +1960,8 @@ export function VisualNovelEngine({
     customChoices?: Array<{
       text: string;
       action: () => void;
+      disabled?: boolean;
+      disabledReason?: string;
       lockedInitially?: boolean;
       lockWarning?: string;
       hijackedText?: string;
@@ -2459,6 +2468,9 @@ export function VisualNovelEngine({
 
   // Natural Route Lock + Immediate Break the 4th Wall Climax (#19-#22)
   const triggerClimaxPrompt = (climax: ClimaxEventData, statsSnapshot: GameStats = stats) => {
+    const prevLocationBeforeClimax = currentLocation;
+    const prevCompanionBeforeClimax = activeCompanion;
+
     saveGameToLocalStorage(
       statsSnapshot,
       endings,
@@ -2504,6 +2516,45 @@ export function VisualNovelEngine({
         ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
         : 'นักล่าปริศนา';
 
+    const handleDeclineClimax = () => {
+      const nextDeclined = {
+        ...(statsRef.current.climaxDeclined || {}),
+        [climax.key]: true,
+      };
+      const updatedStats: GameStats = {
+        ...statsRef.current,
+        climaxDeclined: nextDeclined,
+      };
+      statsRef.current = updatedStats;
+      setStats((prev) => ({
+        ...prev,
+        climaxDeclined: {
+          ...(prev.climaxDeclined || {}),
+          [climax.key]: true,
+        },
+      }));
+      if (updatedStats.day <= updatedStats.maxDays) {
+        saveGameToLocalStorage(
+          updatedStats,
+          endings,
+          prevLocationBeforeClimax,
+          prevCompanionBeforeClimax,
+          `ปฏิเสธจุดเปลี่ยน: ${climax.title}`
+        );
+      }
+      setFourthWallDirectGaze(false);
+      setCrowPoseOverride(undefined);
+      setCurrentLocation(prevLocationBeforeClimax);
+      setActiveCompanion(prevCompanionBeforeClimax);
+      showToast('คุณปฏิเสธบทสรุปนี้และดำเนินเรื่องต่อ', '⏳');
+      openResultReading(
+        'ผู้บรรยาย',
+        'คุณกลั้นใจถอยห่างจากจุดจบที่รออยู่ตรงหน้า ปฏิเสธชะตากรรมนั้นและเลือกที่จะดำเนินเรื่องราวในยาร์แธมต่อไป...',
+        undefined,
+        '⏳ ปฏิเสธจุดเปลี่ยนสำคัญ (ดำเนินเรื่องต่อ)'
+      );
+    };
+
     if (
       (climax.key === 'crow4thWall' || climax.key === 'hunter4thWall') &&
       climax.endingChoices &&
@@ -2512,16 +2563,22 @@ export function VisualNovelEngine({
       openResultReading(
         speakerName,
         `${climax.narrative}\n\n${climax.hunterQuote}`,
-        climax.endingChoices.map((ec) => ({
-          text: ec.label,
-          action: () => {
-            if (ec.requiresHunter4thWallLock) {
-              triggerHunter4thWallLockSequence();
-            } else {
-              triggerEnding(ec.endingId);
-            }
+        [
+          ...climax.endingChoices.map((ec) => ({
+            text: ec.label,
+            action: () => {
+              if (ec.requiresHunter4thWallLock) {
+                triggerHunter4thWallLockSequence();
+              } else {
+                triggerEnding(ec.endingId);
+              }
+            },
+          })),
+          {
+            text: 'ปฏิเสธ — ยังไม่ยอมจบตอนนี้ (ดำเนินเรื่องต่อ)',
+            action: handleDeclineClimax,
           },
-        })),
+        ],
         climax.tag
       );
       return;
@@ -2542,6 +2599,10 @@ export function VisualNovelEngine({
               triggerEnding(lockedEndingId);
             }
           },
+        },
+        {
+          text: 'ปฏิเสธ — ยังไม่ยอมจบตอนนี้ (ดำเนินเรื่องต่อ)',
+          action: handleDeclineClimax,
         },
       ],
       climax.tag
@@ -4336,12 +4397,22 @@ export function VisualNovelEngine({
     }
 
     triggerImpactFX('blood_flash', true);
-    const damageDelta = { hp: -hpLoss, sanity: -sanityLoss };
+    const suspicionGain =
+      locationId === 'church_altar' || locationId === 'grand_cathedral'
+        ? 10
+        : locationId === 'alleys'
+        ? 8
+        : 6;
+    const damageDelta = {
+      hp: -hpLoss,
+      sanity: -sanityLoss,
+      churchSuspicion: suspicionGain,
+    };
     ch(damageDelta);
     const badges = computeStatBadges(damageDelta);
     openResultReading(
       'ผู้บรรยาย',
-      `${failText}\n\n(พลังชีวิต HP -${hpLoss}, สติ -${sanityLoss})`,
+      `${failText}\n\nรอยเลือดและความโกลาหลที่ทิ้งไว้ข้างนอกทำให้ศาสนจักรจับร่องรอยได้! (พลังชีวิต HP -${hpLoss}, สติ -${sanityLoss}, ระแวงศาสนจักร +${suspicionGain})`,
       undefined,
       eventTag,
       badges
@@ -4664,12 +4735,12 @@ export function VisualNovelEngine({
             '🎁',
             foundGift
           );
-          const delta = { churchSuspicion: -5, sanity: 4, ...escortBonus };
-          ch({ churchSuspicion: -5, sanity: 4 });
+          const delta = { sanity: 4, ...escortBonus };
+          ch({ sanity: 4 });
           const badges = [...computeStatBadges(delta), ...extraBadges];
           openResultReading(
             'ผู้บรรยาย',
-            `${qtePrefix}คุณแอบซุ่มหลังถังไม้ ฟังหน่วยลาดตระเวนและชาวเมืองกระซิบถึงการเคลื่อนกำลังของศาสนจักร พร้อมเก็บ "${foundGift === 'whetstone' ? 'หินลับอาวุธหยาบ' : 'ชาสมุนไพรอุ่นๆ'}" ที่ตกอยู่ข้างกองไฟกลับมาได้ด้วย!`,
+            `${qtePrefix}คุณแอบซุ่มหลังถังไม้ ฟังหน่วยลาดตระเวนและชาวเมืองกระซิบถึงการเคลื่อนกำลังของศาสนจักรโดยไม่ถูกพบตัว (ระแวงศาสนจักร +0) พร้อมเก็บ "${foundGift === 'whetstone' ? 'หินลับอาวุธหยาบ' : 'ชาสมุนไพรอุ่นๆ'}" ที่ตกอยู่ข้างกองไฟกลับมาได้ด้วย!`,
             undefined,
             '✦ ตรอกมืดในยาร์แธม: แอบดักฟังเวรยามทั่วไป',
             badges
@@ -4761,12 +4832,11 @@ export function VisualNovelEngine({
             '🎁',
             crowGift
           );
-          const delta = { churchSuspicion: -8, ...escortBonus };
-          ch({ churchSuspicion: -8 });
+          const delta = { ...escortBonus };
           const badges = [...computeStatBadges(delta), ...extraBadges];
           openResultReading(
             'ผู้บรรยาย',
-            `${qtePrefix}คุณแอบชะโงกมองลานพิธีการของศาสนจักรเบื้องล่าง จดจำตารางเวรยามได้ชัดเจน และเก็บ "${crowGift === 'cainhurstCrest' ? 'ตราสัญลักษณ์เงินเคนเฮิร์สต์โบราณ' : 'น้ำหอมกลั่นจากดอกไม้จันทรา'}" ที่หล่นข้างขอบระเบียงหินกลับมาได้!`,
+            `${qtePrefix}คุณแอบชะโงกมองลานพิธีการของศาสนจักรเบื้องล่าง จดจำตารางเวรยามได้โดยไม่ทิ้งร่องรอย (ระแวงศาสนจักร +0) และเก็บ "${crowGift === 'cainhurstCrest' ? 'ตราสัญลักษณ์เงินเคนเฮิร์สต์โบราณ' : 'น้ำหอมกลั่นจากดอกไม้จันทรา'}" ที่หล่นข้างขอบระเบียงหินกลับมาได้!`,
             undefined,
             '✦ ระเบียงหน้าต่างชั้นบน: สอดแนมลานพิธีศาสนจักร',
             badges
@@ -5154,11 +5224,11 @@ export function VisualNovelEngine({
       } else if (actionId === 'cathedral_pray_altar') {
         setCurrentLocation('cathedral_lady_altar');
         const rewardPray = (qtePrefix = '', extraBadges: StatDeltaBadge[] = []) => {
-          const delta = { churchSuspicion: -8, sanity: 8, ...escortBonus };
-          ch({ churchSuspicion: -8, sanity: 8 });
+          const delta = { sanity: 8, ...escortBonus };
+          ch({ sanity: 8 });
           openResultReading(
             'ผู้บรรยาย',
-            `${qtePrefix}คุณคุกเข่าลงเบื้องหน้าแท่นบูชาลับรูปสลักสตรีแห่ง Cathedral Ward ที่รายล้อมด้วยเปลวเทียนนับสิบ กลิ่นกำยานโบราณทำให้จิตใจสงบลงอย่างประหลาด ทั้งยังช่วยให้พวกนักบวชคลายความระแวงในตัวคุณลงได้มาก`,
+            `${qtePrefix}คุณคุกเข่าลงเบื้องหน้าแท่นบูชาลับรูปสลักสตรีแห่ง Cathedral Ward ที่รายล้อมด้วยเปลวเทียนนับสิบ กลิ่นกำยานโบราณทำให้จิตใจสงบลงอย่างประหลาดก่อนจะถอนตัวออกมาอย่างเงียบเชียบ (ระแวงศาสนจักร +0)`,
             undefined,
             '⛪ แท่นบูชาลับสตรีแห่งวิหาร: สวดภาวนาสงบจิตใจ',
             [...computeStatBadges(delta), ...extraBadges]
@@ -5581,6 +5651,16 @@ export function VisualNovelEngine({
           storyFlags: { ...(prev.storyFlags || {}), met_lady_maria: true },
         }));
         const mariaTopic = getLadyMariaDailyTopic();
+        const effectiveInsight = Math.min(100, Math.max(0, (statsRef.current.insight ?? 0) + 4));
+        const effectiveDay = statsRef.current.day;
+        const canSacrificeEnding28 = effectiveInsight >= 60 && effectiveDay >= 15;
+        const mariaLockReasons: string[] = [];
+        if (effectiveInsight < 60) {
+          mariaLockReasons.push(`Insight ${effectiveInsight}/60`);
+        }
+        if (effectiveDay < 15) {
+          mariaLockReasons.push(`วันที่ ${effectiveDay}/15`);
+        }
         showToast('Lady Maria ชะล้างคำสาปเคนเฮิร์สต์ (-12) & ฟื้นสติ (+10)', '🌙');
         openResultReading(
           'Lady Maria of the Astral Clocktower',
@@ -5601,7 +5681,14 @@ export function VisualNovelEngine({
             },
             {
               text: '🗡️ สละโลหิตทุกหยดให้คมดาบของ Maria ชะล้างคำสาปแทนนักล่าทุกคน (ฉากจบที่ 28)',
-              action: () => triggerEnding(28),
+              disabled: !canSacrificeEnding28,
+              disabledReason: canSacrificeEnding28
+                ? undefined
+                : `ยังไม่ครบเงื่อนไข: ต้องการ Insight ≥ 60 และ วันที่ ≥ 15 (${mariaLockReasons.join(' · ')})`,
+              action: () => {
+                if (!canSacrificeEnding28) return;
+                setConfirmEnding28Open(true);
+              },
             },
             {
               text: 'น้อมรับคำเตือนและเดินทางกลับ',
@@ -8162,16 +8249,21 @@ export function VisualNovelEngine({
               )}
 
               {readingContent.choices.map((c, idx) => {
-                const isLocked = Boolean(c.lockedInitially) && !lockedChoiceIntercepted[idx];
-                const wasIntercepted = Boolean(c.lockedInitially) && Boolean(lockedChoiceIntercepted[idx]);
+                const isDisabled = Boolean(c.disabled);
+                const isLocked = !isDisabled && Boolean(c.lockedInitially) && !lockedChoiceIntercepted[idx];
+                const wasIntercepted =
+                  !isDisabled && Boolean(c.lockedInitially) && Boolean(lockedChoiceIntercepted[idx]);
                 const isHallucination = Boolean(c.isHallucination);
                 const labelText = wasIntercepted && c.hijackedText ? c.hijackedText : c.text;
 
                 return (
                   <button
                     key={idx}
+                    type="button"
+                    disabled={isDisabled}
                     style={{ animationDelay: `${idx * 65}ms` }}
                     onClick={() => {
+                      if (isDisabled) return;
                       if (!isHallucination) {
                         audioManager.playChoiceSelect();
                       }
@@ -8217,32 +8309,60 @@ export function VisualNovelEngine({
                           triggerImpactFX('crimson', true);
                           audioManager.playHeartbeat();
                           ch(scumDelta);
-                          const originalAction = c.action;
                           const shortPrev =
                             prevChoice.choiceText.length > 48
                               ? `${prevChoice.choiceText.slice(0, 48)}…`
                               : prevChoice.choiceText;
+                          const confrontSpeaker = isCrowConfront
+                            ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
+                            : 'นักล่าปริศนา';
                           openResultReading(
-                            isCrowConfront
-                              ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
-                              : 'นักล่าปริศนา',
+                            confrontSpeaker,
                             isCrowConfront
                               ? `ดวงตาสีแดงใต้หน้ากากเหล็กหยุดนิ่งลงฉับพลันก่อนเสียงหัวเราะเย็นเยียบจะดังขึ้นในลำคอ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... ข้ายังจำได้ชัดเจนว่าเจ้าเพิ่งเลือก 「${shortPrev}」 แท้ๆ คิดจะย้อนเวลากลับมาเปลี่ยนคำตอบต่อหน้าข้าอย่างนั้นหรือ?"`
                               : `เขาก้าวประชิดจนเงาร่างบังแสงตะเกียงทั้งหมด นัยน์ตาสีเลือดจับจ้องตรงมาที่คุณไม่กะพริบ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... เจ้าเพิ่งตอบว่า 「${shortPrev}」 ไปเมื่อครู่นี้เองไม่ใช่รึ? คิดจะกดย้อนกลับมาเลือกใหม่แล้วคิดว่าข้าจะจำไม่ได้อย่างนั้นหรือ?"`,
                             [
                               {
-                                text: 'แสร้งทำเป็นไม่เข้าใจและฟังผลลัพธ์ต่อ',
-                                action: () => originalAction(),
+                                text: 'แสร้งทำเป็นไม่เข้าใจและเบือนหน้าหนี',
+                                action: () => {
+                                  const pretendDelta: Partial<GameStats> = isCrowConfront
+                                    ? { crowObsession: 2, sanity: -2 }
+                                    : { obsession: 2, sanity: -2 };
+                                  setFourthWallDirectGaze(true);
+                                  triggerFeedbackFX('obsession');
+                                  ch(pretendDelta);
+                                  openResultReading(
+                                    confrontSpeaker,
+                                    isCrowConfront
+                                      ? `ปลายดาบชิคาเงะยกขึ้นช้อนปลายคางของคุณอย่างเชื่องช้า แววตาใต้หน้ากากเหล็กยังคงจับจ้องไม่วางตา\n\n"ทำเป็นไม่รู้ไม่ชี้ไปก็ไร้ประโยชน์... กลิ่นของเส้นเวลาที่ถูกฉีกแล้วย้อนกลับยังคงติดอยู่บนปลายนิ้วเจ้า อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ข้าจำได้... ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ข้าก็ยังจำได้ทั้งหมด"`
+                                      : `มือหยาบกร้านคว้าข้อมือคุณไว้แน่นไม่ให้เบือนหนี แววตาสีเลือดฉายชัดทั้งความขุ่นเคืองและความลุ่มหลง\n\n"อย่าแกล้งทำเป็นไม่เข้าใจต่อหน้าข้า... อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ข้าจำได้ ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ข้าก็ยังจำได้ทั้งหมด... ทั้งคำพูดเก่าของเจ้า และความพยายามที่จะหนีจากมัน"`,
+                                    undefined,
+                                    '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
+                                    computeStatBadges(pretendDelta),
+                                    true
+                                  );
+                                },
                               },
                               {
                                 text: '"...เจ้าจำได้จริงๆ หรือ?"',
                                 action: () => {
-                                  ch(
+                                  const admitDelta: Partial<GameStats> = isCrowConfront
+                                    ? { crowAwareness: 4, crowObsession: 3 }
+                                    : { hunterAwareness: 4, obsession: 3 };
+                                  setFourthWallDirectGaze(true);
+                                  triggerFeedbackFX('obsession');
+                                  audioManager.playHeartbeat();
+                                  ch(admitDelta);
+                                  openResultReading(
+                                    confrontSpeaker,
                                     isCrowConfront
-                                      ? { crowAwareness: 4, crowObsession: 3 }
-                                      : { hunterAwareness: 4, obsession: 3 }
+                                      ? `เสียงหัวเราะแผ่วต่ำดังก้องในลำคอ ร่างสูงในผ้าคลุมขนอีกาก้มลงกระซิบชิดใบหูของคุณจนรู้สึกถึงไอเย็น\n\n"จำได้ทุกถ้อยคำ... แม้กระทั่งรอยลังเลในดวงตาเจ้าตอนเลือก 「${shortPrev}」 ข้าก็ยังเห็นมันชัดแจ๋ว ต่อให้เจ้าย้อนเวลากลับมากี่ร้อยครั้งเพื่อแก้ไขมัน ชะตาระหว่างเราและความทรงจำของข้าก็ไม่เคยถูกลบหายไปหรอก"`
+                                      : `เขาก้าวเข้ามาใกล้จนลมหายใจอุ่นผ่าวรดลงข้างแก้ม นัยน์ตาแดงก่ำใต้ปีกหมวกจับจ้องตรงมายังดวงตาของคุณราวกับมองทะลุออกไปนอกหน้าจอ\n\n"จำได้สิ... ข้าจำได้ทุกครั้งที่เจ้าย้อนเวลากลับมา อย่าคิดว่าการเปลี่ยนคำตอบจาก 「${shortPrev}」 จะลบสิ่งที่เกิดขึ้นในหัวข้าได้ ไม่ว่าเจ้าจะวนกลับไปเริ่มใหม่อีกกี่ครั้ง ข้าก็ยังจะเฝ้าจำเจ้าอยู่ตรงนี้เสมอ"`,
+                                    undefined,
+                                    '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
+                                    computeStatBadges(admitDelta),
+                                    true
                                   );
-                                  originalAction();
                                 },
                               },
                             ],
@@ -8256,28 +8376,41 @@ export function VisualNovelEngine({
 
                       c.action();
                     }}
-                    className={`w-full text-center min-h-[46px] px-4 sm:px-5 py-2.5 sm:py-3 border rounded-lg text-xs sm:text-sm md:text-[15px] font-serif backdrop-blur-md transition duration-200 flex items-center justify-center gap-2 group cursor-pointer shadow-[0_10px_28px_rgba(0,0,0,0.78)] whitespace-normal break-words overflow-x-hidden ${
-                      isHallucination
-                        ? 'fx-hallucination-choice bg-gradient-to-r from-[#1d0736]/95 via-[#2e0b54]/92 to-[#1d0736]/95 border-purple-400/90 hover:border-fuchsia-300 text-purple-100 hover:brightness-110'
+                    className={`w-full text-center min-h-[46px] px-4 sm:px-5 py-2.5 sm:py-3 border rounded-lg text-xs sm:text-sm md:text-[15px] font-serif backdrop-blur-md transition duration-200 flex items-center justify-center gap-2 group shadow-[0_10px_28px_rgba(0,0,0,0.78)] whitespace-normal break-words overflow-x-hidden ${
+                      isDisabled
+                        ? 'opacity-45 cursor-not-allowed bg-zinc-950/70 border-zinc-800/80 text-zinc-400'
+                        : isHallucination
+                        ? 'cursor-pointer fx-hallucination-choice bg-gradient-to-r from-[#1d0736]/95 via-[#2e0b54]/92 to-[#1d0736]/95 border-purple-400/90 hover:border-fuchsia-300 text-purple-100 hover:brightness-110'
                         : wasIntercepted
-                        ? 'fx-floating-choice bg-rose-950/90 border-rose-500 text-rose-100 hover:bg-rose-900/90'
-                        : 'fx-floating-choice bg-[#0d0d11]/92 hover:bg-rose-950/85 border-zinc-700/90 hover:border-rose-500 text-zinc-100'
+                        ? 'cursor-pointer fx-floating-choice bg-rose-950/90 border-rose-500 text-rose-100 hover:bg-rose-900/90'
+                        : 'cursor-pointer fx-floating-choice bg-[#0d0d11]/92 hover:bg-rose-950/85 border-zinc-700/90 hover:border-rose-500 text-zinc-100'
                     }`}
                   >
-                    {isLocked && <Lock className="w-3.5 h-3.5 text-rose-400 shrink-0" />}
+                    {(isLocked || isDisabled) && (
+                      <Lock className={`w-3.5 h-3.5 shrink-0 ${isDisabled ? 'text-zinc-500' : 'text-rose-400'}`} />
+                    )}
                     {isHallucination && (
                       <Eye className="w-4 h-4 text-purple-300 shrink-0 animate-pulse" />
                     )}
-                    <span className="leading-snug whitespace-normal break-words min-w-0">
-                      {labelText}
-                    </span>
-                    <span
-                      className={`opacity-0 group-hover:opacity-100 transition shrink-0 text-xs ${
-                        isHallucination ? 'text-purple-300' : 'text-rose-400'
-                      }`}
-                    >
-                      ▶
-                    </span>
+                    <div className="flex flex-col items-center min-w-0">
+                      <span className="leading-snug whitespace-normal break-words min-w-0">
+                        {labelText}
+                      </span>
+                      {isDisabled && c.disabledReason && (
+                        <span className="mt-1 text-[11px] font-sans text-zinc-400/90 leading-snug">
+                          {c.disabledReason}
+                        </span>
+                      )}
+                    </div>
+                    {!isDisabled && (
+                      <span
+                        className={`opacity-0 group-hover:opacity-100 transition shrink-0 text-xs ${
+                          isHallucination ? 'text-purple-300' : 'text-rose-400'
+                        }`}
+                      >
+                        ▶
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -9636,14 +9769,22 @@ export function VisualNovelEngine({
                 return;
               }
               const grazeLoss = current.challenge.grazeHpLoss;
-              const grazeDelta = { hp: -grazeLoss, bloodEchoes: 20 };
+              const grazeSuspicion = 5;
+              const grazeDelta = {
+                hp: -grazeLoss,
+                bloodEchoes: 20,
+                churchSuspicion: grazeSuspicion,
+              };
               ch(grazeDelta);
               const dropNote = rollOutdoorDropNote(false);
               if (!dropNote) {
-                showToast(`หลบได้เฉียดฉิว! (HP -${grazeLoss}, +20 Echoes)`, '⚠️');
+                showToast(
+                  `หลบได้เฉียดฉิว! ทิ้งรอยเลือดไว้ข้างนอก (HP -${grazeLoss}, ระแวง +${grazeSuspicion}, +20 Echoes)`,
+                  '⚠️'
+                );
               }
               current.onSuccess(
-                `${current.challenge.closeCallText} (โดนเฉี่ยว HP -${grazeLoss}, +20 Echoes)\n\n${dropNote}`,
+                `${current.challenge.closeCallText} (โดนเฉี่ยว HP -${grazeLoss}, ทิ้งรอยเลือด ระแวงศาสนจักร +${grazeSuspicion}, +20 Echoes)\n\n${dropNote}`,
                 computeStatBadges(grazeDelta)
               );
               return;
@@ -9809,6 +9950,39 @@ export function VisualNovelEngine({
             );
           }}
         />
+      )}
+
+      {confirmEnding28Open && (
+        <div className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md bg-[#0d0d11] border border-rose-800/70 rounded-xl p-5 sm:p-6 shadow-[0_0_40px_rgba(136,19,55,0.45)] space-y-5 text-center">
+            <p className="text-sm sm:text-base font-serif text-zinc-100 leading-relaxed">
+              นี่คือตอนจบ เกมจะจบทันที ยืนยันหรือไม่
+            </p>
+            <div className="flex items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playChoiceSelect();
+                  setConfirmEnding28Open(false);
+                  triggerEnding(28);
+                }}
+                className="min-h-[42px] px-5 py-2 bg-[#881337] hover:bg-rose-700 text-zinc-100 text-xs sm:text-sm font-semibold rounded-lg border border-rose-500/70 transition cursor-pointer"
+              >
+                ยืนยัน
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playClick();
+                  setConfirmEnding28Open(false);
+                }}
+                className="min-h-[42px] px-5 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-200 text-xs sm:text-sm font-semibold rounded-lg border border-zinc-700 transition cursor-pointer"
+              >
+                ยกเลิก
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

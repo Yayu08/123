@@ -96,8 +96,8 @@ export function createSurvivalQTE(
   stats?: GameStats,
   overrideType: 'normal' | 'alfred_ardeo' | 'alfred_throne_climax' = 'normal'
 ): QTEChallenge {
-  // Exact 6.5 seconds countdown window
-  const durationMs = 6500;
+  // Exact 6.0 seconds countdown window
+  const durationMs = 6000;
 
   let patrolSummary: string | undefined;
   if (stats) {
@@ -419,27 +419,40 @@ export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEM
   const [remainingMs, setRemainingMs] = useState(challenge.durationMs);
   const remainingRef = useRef(challenge.durationMs);
   const resolvedRef = useRef(false);
+  const timerRef = useRef<number | null>(null);
+
+  const stopQteTimer = () => {
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+  };
 
   useEffect(() => {
     const start = Date.now();
-    const timer = window.setInterval(() => {
+    timerRef.current = window.setInterval(() => {
+      if (resolvedRef.current) {
+        stopQteTimer();
+        return;
+      }
       const elapsed = Date.now() - start;
       const left = Math.max(0, challenge.durationMs - elapsed);
       remainingRef.current = left;
       setRemainingMs(left);
       if (left <= 0 && !resolvedRef.current) {
         resolvedRef.current = true;
-        window.clearInterval(timer);
+        stopQteTimer();
         onResolve('timeout');
       }
     }, 35);
 
-    return () => window.clearInterval(timer);
+    return () => stopQteTimer();
   }, [challenge.durationMs, onResolve]);
 
   const handlePick = (opt: QTEOption) => {
     if (resolvedRef.current) return;
     resolvedRef.current = true;
+    stopQteTimer();
     if (opt.tacticIcon === 'scalpel') {
       audioManager.playSwordClash();
     } else {
@@ -565,76 +578,76 @@ export function SurvivalQTEModal({ challenge, onResolve, summons }: SurvivalQTEM
           })}
         </div>
 
-        {summons && (summons.canShowWhistle || summons.canShowBell) && (
-          <div className="border-t border-rose-950/90 pt-3 space-y-2">
-            <div className="text-[11px] font-mono text-zinc-400 text-center">
-              เรียกตัวช่วยฉุกเฉิน (ใช้ได้วันละ 1 ครั้ง)
-            </div>
-            <div className="grid grid-cols-1 gap-2">
-              {summons.canShowWhistle && (
-                <button
-                  type="button"
-                  disabled={summons.whistleUsedToday || !summons.canAffordWhistle}
-                  onClick={() => {
-                    if (resolvedRef.current) return;
-                    resolvedRef.current = true;
-                    audioManager.playBell();
-                    summons.onSummonHunter();
-                  }}
-                  className={`w-full min-h-[44px] px-3 py-2 rounded border text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition ${
-                    summons.whistleUsedToday || !summons.canAffordWhistle
-                      ? 'bg-zinc-950/60 border-zinc-800 text-zinc-500 cursor-not-allowed'
-                      : 'bg-sky-950/85 hover:bg-sky-900 border-sky-500/80 text-sky-100 cursor-pointer shadow-[0_0_12px_rgba(56,189,248,0.28)]'
-                  }`}
-                >
-                  <span>
-                    {summons.whistleUsedToday
-                      ? 'เป่านกหวีดเงินเรียก Male Hunter (ใช้แล้ววันนี้)'
-                      : !summons.canAffordWhistle
-                      ? 'เป่านกหวีดเงินเรียก Male Hunter (AP ไม่พอ -1 AP)'
-                      : 'เป่านกหวีดเงินเรียก Male Hunter (-1 AP)'}
-                  </span>
-                  {summons.sameDayClashWarningForWhistle && !summons.whistleUsedToday && (
-                    <span className="text-[10px] font-mono text-amber-300">
-                      ⚠️ วันนี้เรียกอีกาไปแล้ว — เรียกซ้ำจะเกิดการปะทะหึงหวง!
+        {summons &&
+          ((summons.canShowWhistle && !summons.whistleUsedToday) ||
+            (summons.canShowBell && !summons.bellUsedToday)) && (
+            <div className="border-t border-rose-950/90 pt-3 space-y-2">
+              <div className="text-[11px] font-mono text-zinc-400 text-center">
+                เรียกตัวช่วยฉุกเฉิน (ใช้ได้วันละ 1 ครั้ง)
+              </div>
+              <div className="grid grid-cols-1 gap-2">
+                {summons.canShowWhistle && !summons.whistleUsedToday && (
+                  <button
+                    type="button"
+                    disabled={!summons.canAffordWhistle}
+                    onClick={() => {
+                      if (resolvedRef.current || !summons.canAffordWhistle) return;
+                      resolvedRef.current = true;
+                      stopQteTimer();
+                      audioManager.playBell();
+                      summons.onSummonHunter();
+                    }}
+                    className={`w-full min-h-[44px] px-3 py-2 rounded border text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition ${
+                      !summons.canAffordWhistle
+                        ? 'bg-zinc-950/60 border-zinc-800 text-zinc-500 cursor-not-allowed'
+                        : 'bg-sky-950/85 hover:bg-sky-900 border-sky-500/80 text-sky-100 cursor-pointer shadow-[0_0_12px_rgba(56,189,248,0.28)]'
+                    }`}
+                  >
+                    <span>
+                      {!summons.canAffordWhistle
+                        ? '[เป่านกหวีดเงิน เรียก Male Hunter (-1 AP)] (AP ไม่พอ)'
+                        : '[เป่านกหวีดเงิน เรียก Male Hunter (-1 AP)]'}
                     </span>
-                  )}
-                </button>
-              )}
+                    {summons.sameDayClashWarningForWhistle && (
+                      <span className="text-[10px] font-mono text-amber-300">
+                        ⚠️ วันนี้เรียกอีกาไปแล้ว — เรียกซ้ำจะเกิดการปะทะหึงหวง!
+                      </span>
+                    )}
+                  </button>
+                )}
 
-              {summons.canShowBell && (
-                <button
-                  type="button"
-                  disabled={summons.bellUsedToday || !summons.canAffordBell}
-                  onClick={() => {
-                    if (resolvedRef.current) return;
-                    resolvedRef.current = true;
-                    audioManager.playBell();
-                    summons.onSummonCrow();
-                  }}
-                  className={`w-full min-h-[44px] px-3 py-2 rounded border text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition ${
-                    summons.bellUsedToday || !summons.canAffordBell
-                      ? 'bg-zinc-950/60 border-zinc-800 text-zinc-500 cursor-not-allowed'
-                      : 'bg-purple-950/85 hover:bg-purple-900 border-purple-500/80 text-purple-100 cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.3)]'
-                  }`}
-                >
-                  <span>
-                    {summons.bellUsedToday
-                      ? 'สั่นกระดิ่งอาฆาตเรียก Bloody Crow (ใช้แล้ววันนี้)'
-                      : !summons.canAffordBell
-                      ? 'สั่นกระดิ่งอาฆาตเรียก Bloody Crow (HP ไม่พอ -15 HP)'
-                      : 'สั่นกระดิ่งอาฆาตเรียก Bloody Crow (-15 HP)'}
-                  </span>
-                  {summons.sameDayClashWarningForBell && !summons.bellUsedToday && (
-                    <span className="text-[10px] font-mono text-amber-300">
-                      ⚠️ วันนี้เรียกนักล่าไปแล้ว — เรียกซ้ำจะเกิดการปะทะหึงหวง!
+                {summons.canShowBell && !summons.bellUsedToday && (
+                  <button
+                    type="button"
+                    disabled={!summons.canAffordBell}
+                    onClick={() => {
+                      if (resolvedRef.current || !summons.canAffordBell) return;
+                      resolvedRef.current = true;
+                      stopQteTimer();
+                      audioManager.playBell();
+                      summons.onSummonCrow();
+                    }}
+                    className={`w-full min-h-[44px] px-3 py-2 rounded border text-xs sm:text-sm font-bold flex flex-col items-center justify-center transition ${
+                      !summons.canAffordBell
+                        ? 'bg-zinc-950/60 border-zinc-800 text-zinc-500 cursor-not-allowed'
+                        : 'bg-purple-950/85 hover:bg-purple-900 border-purple-500/80 text-purple-100 cursor-pointer shadow-[0_0_12px_rgba(168,85,247,0.3)]'
+                    }`}
+                  >
+                    <span>
+                      {!summons.canAffordBell
+                        ? '[สั่นกระดิ่งอาฆาต เรียก Bloody Crow (-15 HP)] (HP ไม่พอ)'
+                        : '[สั่นกระดิ่งอาฆาต เรียก Bloody Crow (-15 HP)]'}
                     </span>
-                  )}
-                </button>
-              )}
+                    {summons.sameDayClashWarningForBell && (
+                      <span className="text-[10px] font-mono text-amber-300">
+                        ⚠️ วันนี้เรียกนักล่าไปแล้ว — เรียกซ้ำจะเกิดการปะทะหึงหวง!
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
       </div>
     </div>
   );

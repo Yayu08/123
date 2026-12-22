@@ -52,19 +52,35 @@ export interface ClimaxEventData {
 }
 
 export function resolveDay30EndingId(stats: GameStats): number {
+  const hunterScore =
+    stats.intimacy * 0.6 +
+    stats.familiarity * 0.2 +
+    (100 - stats.guardedness) * 0.2;
+  const crowScore =
+    stats.crowAffinity * 0.6 +
+    (stats.crowIntimacy ?? 5) * 0.3 +
+    (100 - (stats.crowGuardedness ?? 85)) * 0.1;
+
   const flags = stats.storyFlags || {};
   if (flags.sworn_annalise_ritual && stats.crowAffinity >= 75) return 12;
   if (flags.begged_crow_escape && stats.crowAffinity >= 75) return 17;
   if ((flags.sworn_vileblood_consort || flags.chose_crow_over_hunter) && stats.crowAffinity >= 70) {
     return 11;
   }
-  if (stats.crowAffinity >= 85) return 11;
-  if ((flags.hid_hunter_bond || stats.churchSuspicion >= 65) && stats.intimacy >= 55) return 4;
-  if (flags.accepted_golden_cage && stats.obsession >= 60) return 5;
-  if (flags.promised_dawn_escape && stats.familiarity >= 55 && stats.guardedness <= 35) return 1;
-  if (flags.sworn_eternal_dawn && stats.intimacy >= 75) return 10;
-  if (stats.intimacy >= 80 && stats.guardedness <= 25) return 10;
-  if (stats.familiarity >= 50 && stats.guardedness <= 45) return 8;
+
+  if (crowScore >= hunterScore + 5 && stats.crowAffinity >= 70) {
+    return 11;
+  }
+
+  if (hunterScore >= crowScore + 5 || Math.abs(hunterScore - crowScore) <= 5) {
+    if ((flags.hid_hunter_bond || stats.churchSuspicion >= 65) && stats.intimacy >= 55) return 4;
+    if (flags.accepted_golden_cage && stats.obsession >= 60) return 5;
+    if (flags.promised_dawn_escape && stats.familiarity >= 55 && stats.guardedness <= 35) return 1;
+    if (flags.sworn_eternal_dawn && stats.intimacy >= 75) return 10;
+    if (stats.intimacy >= 80 && stats.guardedness <= 25) return 10;
+    if (stats.familiarity >= 50 && stats.guardedness <= 45) return 8;
+  }
+
   return 7;
 }
 
@@ -112,42 +128,11 @@ export function resolveNaturalEndingFromClimax(
   }
 }
 
-// Check if player reached threshold for an immediate climax event across all 22 endings
+// Check if player reached threshold for an immediate climax event across all 30 endings
 export function checkClimaxThresholds(stats: GameStats): ClimaxEventData | null {
   const declined = stats.climaxDeclined || {};
 
-  // A. Bloody Crow 4th-Wall & True Great One Worship (#19, #20)
-  if (
-    ((stats.crowAwareness ?? 0) >= 100 ||
-      (stats.crowAffinity >= 80 &&
-        (stats.obsession >= 35 || stats.cordsConsumed >= 1 || stats.day >= 8))) &&
-    !declined.crow4thWall
-  ) {
-    return {
-      key: 'crow4thWall',
-      title: 'สายตาอีกาโลหิตในความเงียบสงัด',
-      tag: '👁️ อีเวนต์จุดเปลี่ยนลับ: กลิ่นอายแห่ง Cosmos หลังม่านหมอก',
-      narrative:
-        'ท่ามกลางเกล็ดหิมะของลานหน้าปราสาทเคนเฮิร์สต์ อีกาโลหิตชะงักคมดาบชิคาเงะกะทันหัน แล้วหมุนตัวหันตรงมาสบตากับความมืดรอบดวงตาคุณอย่างแน่วแน่ท่ามกลางเงาจันทร์',
-      hunterQuote:
-        '"ข้าสัมผัสได้ถึงกลิ่นอายของ Cosmos ที่แผ่ออกมาจากความว่างเปล่าตรงหน้า... มีบางสิ่งกำลังเฝ้าดูเราอยู่หลังม่านหมอกนี้ใช่ไหม?"',
-      targetEndingId: 19,
-      endingChoices: [
-        {
-          label: '🩸 ฉากจบ #19: สายใยต้องห้ามใต้เงาจันทร์ (ทาบมือเปื้อนเลือดสาบานชั่วนิรันดร์)',
-          endingId: 19,
-        },
-        {
-          label: '👁️ ฉากจบ #20: ผู้พิทักษ์ของสายตาปริศนา (ถอดหน้ากากคุกเข่าต่อหน้าคุณ)',
-          endingId: 20,
-        },
-      ],
-      useCainhurstCastle: true,
-      isCrowClimax: true,
-    };
-  }
-
-  // B. Cainhurst Royal Blood Consort & Executioner Climax (#11, #12, #13, #14, #17)
+  // A. Cainhurst Royal Blood Consort & Executioner Climax (#11, #12, #13, #14, #17)
   if (stats.crowAffinity >= 88 && !declined.crowConsort) {
     return {
       key: 'crowConsort',
@@ -185,7 +170,7 @@ export function checkClimaxThresholds(stats: GameStats): ClimaxEventData | null 
     };
   }
 
-  // C. Crow Chikage Curse & Possessive Dungeon Climax (#15, #16, #18)
+  // B. Crow Chikage Curse & Possessive Dungeon Climax (#15, #16, #18)
   if (stats.crowAffinity >= 68 && stats.crowGuardedness <= 38 && !declined.crowVileblood) {
     return {
       key: 'crowVileblood',
@@ -208,6 +193,32 @@ export function checkClimaxThresholds(stats: GameStats): ClimaxEventData | null 
         {
           label: '⛓️ ฉากจบ #18: หลงใหลจนคลุ้มคลั่ง (ถูกขังดื่มเลือดสาบานจนสติแตกสลาย)',
           endingId: 18,
+        },
+      ],
+      useCainhurstCastle: true,
+      isCrowClimax: true,
+    };
+  }
+
+  // C. Bloody Crow 4th-Wall & True Great One Worship (#19, #20)
+  if ((stats.crowAwareness ?? 0) >= 100 && !declined.crow4thWall) {
+    return {
+      key: 'crow4thWall',
+      title: 'สายตาอีกาโลหิตในความเงียบสงัด',
+      tag: '👁️ อีเวนต์จุดเปลี่ยนลับ: กลิ่นอายแห่ง Cosmos หลังม่านหมอก',
+      narrative:
+        'ท่ามกลางเกล็ดหิมะของลานหน้าปราสาทเคนเฮิร์สต์ อีกาโลหิตชะงักคมดาบชิคาเงะกะทันหัน แล้วหมุนตัวหันตรงมาสบตากับความมืดรอบดวงตาคุณอย่างแน่วแน่ท่ามกลางเงาจันทร์',
+      hunterQuote:
+        '"ข้าสัมผัสได้ถึงกลิ่นอายของ Cosmos ที่แผ่ออกมาจากความว่างเปล่าตรงหน้า... มีบางสิ่งกำลังเฝ้าดูเราอยู่หลังม่านหมอกนี้ใช่ไหม?"',
+      targetEndingId: 19,
+      endingChoices: [
+        {
+          label: '🩸 ฉากจบ #19: สายใยต้องห้ามใต้เงาจันทร์ (ทาบมือเปื้อนเลือดสาบานชั่วนิรันดร์)',
+          endingId: 19,
+        },
+        {
+          label: '👁️ ฉากจบ #20: ผู้พิทักษ์ของสายตาปริศนา (ถอดหน้ากากคุกเข่าต่อหน้าคุณ)',
+          endingId: 20,
         },
       ],
       useCainhurstCastle: true,
