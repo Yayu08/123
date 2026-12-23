@@ -8,6 +8,7 @@ interface BloodRitualModalProps {
   activeCompanion?: CompanionId;
   isHunterPresentHere?: boolean;
   onExecute: (bloodBase: BloodBaseType, reagent: ReagentType, mode: RitualMode) => void;
+  onOpenCrafting?: () => void;
   onClose: () => void;
 }
 
@@ -16,6 +17,7 @@ export function BloodRitualModal({
   activeCompanion = 'hunter',
   isHunterPresentHere,
   onExecute,
+  onOpenCrafting,
   onClose,
 }: BloodRitualModalProps) {
   const hunterPresentHere =
@@ -39,7 +41,7 @@ export function BloodRitualModal({
     {
       id: 'miracle_self',
       title: 'โลหิตปาฏิหาริย์ของเจ้าเอง (กรีดข้อมือสด)',
-      subtitle: 'เลือดบริสุทธิ์สูงสุดจากสายเลือดผู้ถูกจองจำ',
+      subtitle: 'เลือดรสหวานละมุน ไม่ขมฝาด และส่งกลิ่นหอมเย้ายวนชวนลุ่มหลง',
       effectHint: 'ผูกพัน +10 · ระแวง -7 · สติ -4',
     },
     {
@@ -149,7 +151,7 @@ export function BloodRitualModal({
                     ถ่ายเลือดให้แก่นักล่าโดยตรง {!hunterPresentHere && '(ไม่อยู่)'}
                   </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
-                    ใช้เข็มเงินถ่ายโลหิตปาฏิหาริย์เพื่อรักษาและผูกวิญญาณ
+                    ให้เขาประคองข้อมือและดื่มโลหิตรสหวานหอมสดๆ เพื่อประทังสติและผูกวิญญาณ
                   </div>
                 </div>
               </button>
@@ -266,13 +268,26 @@ export function BloodRitualModal({
         </div>
 
         {/* Footer Confirm */}
-        <div className="p-3 sm:p-4 bg-zinc-900/90 border-t border-zinc-800 flex items-center justify-end gap-2 shrink-0">
-          <button
-            onClick={onClose}
-            className="min-h-[44px] px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded text-xs sm:text-sm font-semibold transition cursor-pointer"
-          >
-            ยกเลิก
-          </button>
+        <div className="p-3 sm:p-4 bg-zinc-900/90 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div>
+            {onOpenCrafting && (
+              <button
+                type="button"
+                onClick={onOpenCrafting}
+                className="min-h-[44px] px-3.5 py-2 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-600/70 text-emerald-200 rounded text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer"
+              >
+                <FlaskConical className="w-4 h-4 text-emerald-300 shrink-0" />
+                <span>โต๊ะคราฟต์โอสถ (0 AP)</span>
+              </button>
+            )}
+          </div>
+          <div className="flex items-center gap-2 ml-auto">
+            <button
+              onClick={onClose}
+              className="min-h-[44px] px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded text-xs sm:text-sm font-semibold transition cursor-pointer"
+            >
+              ยกเลิก
+            </button>
           <button
             onClick={() => onExecute(bloodBase, reagent, mode)}
             className="min-h-[44px] px-5 py-2 bg-[#881337] hover:bg-rose-800 text-zinc-100 rounded text-xs sm:text-sm font-semibold uppercase tracking-wider shadow-[0_0_15px_rgba(136,19,55,0.5)] transition flex items-center space-x-2 cursor-pointer"
@@ -280,6 +295,7 @@ export function BloodRitualModal({
             <Droplet className="w-4 h-4" />
             <span>เริ่มพิธีถ่ายเลือด / สกัดโอสถ (-2 AP)</span>
           </button>
+          </div>
         </div>
       </div>
     </div>

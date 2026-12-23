@@ -9,6 +9,7 @@ import { VisualNovelEngine } from './components/VisualNovelEngine';
 import { CutsceneGalleryModal } from './components/CutsceneGalleryModal';
 import { EndingsListModal } from './components/EndingsListModal';
 import { EpilogueModal } from './components/EpilogueModal';
+import { CorruptedRealityOverlay } from './components/CorruptedRealityOverlay';
 import { ENDINGS_DATA, CG_GALLERY_DATA } from './data/gameData';
 import { EndingInfo, CGItem, GameStats, LocationType, CompanionId } from './types/game';
 import {
@@ -19,6 +20,10 @@ import {
   resetAllGameMemory,
   markSaveJustLoaded,
   clearSaveLoadedFlag,
+  CorruptionReason,
+  inspectRawLocalStorageTamper,
+  markRealityCorrupted,
+  clearCorruptedRealityFlag,
 } from './utils/saveSystem';
 import { resetFourthWallDailyCounts } from './utils/fourthWallEngine';
 
@@ -32,6 +37,17 @@ export default function App() {
   const [loadedStats, setLoadedStats] = useState<GameStats | null>(null);
   const [loadedLocation, setLoadedLocation] = useState<LocationType | null>(null);
   const [loadedCompanion, setLoadedCompanion] = useState<CompanionId | null>(null);
+  const [isRealityCorrupted, setIsRealityCorrupted] = useState<boolean>(false);
+  const [corruptionReason, setCorruptionReason] = useState<CorruptionReason>('save_checksum');
+
+  const triggerRealityCorruption = (reason: CorruptionReason) => {
+    markRealityCorrupted(reason);
+    setCorruptionReason(reason);
+    setIsRealityCorrupted(true);
+    setShowGallery(false);
+    setShowEndings(false);
+    setSelectedEnding(null);
+  };
 
   // Restore unlocked endings & CGs on boot from localStorage
   useEffect(() => {
@@ -47,6 +63,67 @@ export default function App() {
         prev.map((c) => (savedCGs.includes(c.id) ? { ...c, unlocked: true } : c))
       );
     }
+  }, []);
+
+  // Save & DevTools Tamper Detection (4th Wall Horror)
+  useEffect(() => {
+    const runSaveIntegrityCheck = () => {
+      const check = inspectRawLocalStorageTamper();
+      if (check.corrupted) {
+        triggerRealityCorruption(check.reason || 'save_checksum');
+      }
+    };
+
+    runSaveIntegrityCheck();
+
+    const onStorageChange = () => {
+      runSaveIntegrityCheck();
+    };
+    window.addEventListener('storage', onStorageChange);
+
+    const pollTimer = window.setInterval(runSaveIntegrityCheck, 4000);
+
+    // Detect explicit DevTools keyboard shortcuts (using physical e.code so Thai keyboard works too)
+    const onKeyDown = (e: KeyboardEvent) => {
+      const isF12 = e.code === 'F12' || e.key === 'F12';
+      const isInspectCombo =
+        (e.ctrlKey || e.metaKey) &&
+        (e.shiftKey || e.altKey) &&
+        (e.code === 'KeyI' || e.code === 'KeyJ' || e.code === 'KeyC');
+      if (isF12 || isInspectCombo) {
+        triggerRealityCorruption('devtools');
+      }
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+
+    // Detect DevTools dock jump strictly outside iframes & on desktop to avoid preview false positives
+    const inIframe = (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+    const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
+    const baseGapW = window.outerWidth - window.innerWidth;
+    const baseGapH = window.outerHeight - window.innerHeight;
+
+    const onResize = () => {
+      if (inIframe || isMobileViewport) return;
+      const gapW = window.outerWidth - window.innerWidth;
+      const gapH = window.outerHeight - window.innerHeight;
+      if (gapW - baseGapW >= 180 || gapH - baseGapH >= 180) {
+        triggerRealityCorruption('devtools');
+      }
+    };
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      window.removeEventListener('storage', onStorageChange);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('resize', onResize);
+      window.clearInterval(pollTimer);
+    };
   }, []);
 
   const handleUnlockEnding = (id: number) => {
@@ -74,7 +151,9 @@ export default function App() {
   };
 
   const handleTrueReset = () => {
+    clearCorruptedRealityFlag();
     resetAllGameMemory();
+    setIsRealityCorrupted(false);
     setEndings(ENDINGS_DATA.map((e) => ({ ...e, unlocked: false })));
     setCgs(CG_GALLERY_DATA.map((c) => ({ ...c, unlocked: c.id === 'guard' })));
     setLoadedStats(null);
@@ -83,6 +162,7 @@ export default function App() {
     setSelectedEnding(null);
     setShowGallery(false);
     setShowEndings(false);
+    setGameState('title');
   };
 
   const handleLoadSavedState = (
@@ -103,6 +183,15 @@ export default function App() {
     setLoadedCompanion(activeCompanion || 'hunter');
     setGameState('playing');
   };
+
+  if (isRealityCorrupted) {
+    return (
+      <CorruptedRealityOverlay
+        reason={corruptionReason}
+        onTrueReset={handleTrueReset}
+      />
+    );
+  }
 
   return (
     <div className="w-full h-[100dvh] bg-[#09090b] text-[#f4f4f5] overflow-hidden font-serif">

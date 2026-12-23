@@ -20,6 +20,9 @@ class AudioController {
   private insightMurmurActive = false;
   private insightMurmurGain: GainNode | null = null;
   private insightMurmurNodes: Array<AudioScheduledSourceNode> = [];
+  private corruptionDroneActive = false;
+  private corruptionDroneGain: GainNode | null = null;
+  private corruptionDroneNodes: Array<AudioScheduledSourceNode> = [];
 
   constructor() {
     try {
@@ -1268,6 +1271,93 @@ class AudioController {
       osc.start(t);
       osc.stop(t + 0.26);
     });
+  }
+
+  /** Continuous low distorted crimson static drone for Save / DevTools Tamper Detection */
+  public setCorruptionDroneActive(active: boolean) {
+    if (active === this.corruptionDroneActive) return;
+    this.corruptionDroneActive = active;
+
+    if (!active) {
+      const ctx = this.ctx;
+      const g = this.corruptionDroneGain;
+      const nodes = this.corruptionDroneNodes;
+      this.corruptionDroneGain = null;
+      this.corruptionDroneNodes = [];
+      if (ctx && g) {
+        const now = ctx.currentTime;
+        g.gain.cancelScheduledValues(now);
+        g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+        window.setTimeout(() => {
+          nodes.forEach((n) => {
+            try {
+              n.stop();
+            } catch {
+              // ignore stopped nodes
+            }
+          });
+          try {
+            g.disconnect();
+          } catch {
+            // ignore disconnect errors
+          }
+        }, 600);
+      }
+      return;
+    }
+
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.linearRampToValueAtTime(0.065, now + 0.9);
+    bus.connect(ctx.destination);
+    this.corruptionDroneGain = bus;
+
+    // 1. Sub-bass dissonant rumble
+    const subA = ctx.createOscillator();
+    const subB = ctx.createOscillator();
+    subA.type = 'sawtooth';
+    subB.type = 'triangle';
+    subA.frequency.setValueAtTime(42, now);
+    subB.frequency.setValueAtTime(44.8, now);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(160, now);
+    const subGain = ctx.createGain();
+    subGain.gain.value = 0.45;
+    subA.connect(lp);
+    subB.connect(lp);
+    lp.connect(subGain);
+    subGain.connect(bus);
+    subA.start(now);
+    subB.start(now);
+
+    // 2. Looping soft radio static interference
+    const len = Math.floor(ctx.sampleRate * 2);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * (Math.sin(i * 0.002) > 0.2 ? 0.55 : 0.2);
+    }
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    noise.loop = true;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.setValueAtTime(980, now);
+    bp.Q.value = 2.2;
+    const nGain = ctx.createGain();
+    nGain.gain.value = 0.16;
+    noise.connect(bp);
+    bp.connect(nGain);
+    nGain.connect(bus);
+    noise.start(now);
+
+    this.corruptionDroneNodes = [subA, subB, noise];
   }
 }
 

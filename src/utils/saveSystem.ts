@@ -18,6 +18,140 @@ const CROW_ENDING_IDS = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
 export const FOURTH_WALL_ENDING_IDS = [19, 20, 21, 22, 29, 30];
 const CHOICE_MEMORY_KEY = 'blood_lumenflower_choice_mem_v1';
 const FOURTH_WALL_HISTORY_KEY = 'blood_lumenflower_fw_history_v1';
+const CORRUPTED_REALITY_KEY = 'blood_lumenflower_corrupted_v1';
+
+export type CorruptionReason = 'save_bounds' | 'save_checksum' | 'devtools';
+
+export function computeSaveIntegrityHash(stats: Partial<GameStats>): string {
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0);
+  const payload = [
+    num(stats.day),
+    num(stats.hp),
+    num(stats.sanity),
+    num(stats.insight),
+    num(stats.intimacy),
+    num(stats.obsession),
+    num(stats.guardedness),
+    num(stats.familiarity),
+    num(stats.crowAffinity),
+    num(stats.crowIntimacy),
+    num(stats.crowObsession),
+    num(stats.crowGuardedness),
+    num(stats.bloodEchoes),
+  ].join('|');
+  // Salted FNV-1a 32-bit checksum for save integrity detection
+  let hash = 0x811c9dc5;
+  const salted = `BLF:${payload}:OEDON`;
+  for (let i = 0; i < salted.length; i++) {
+    hash ^= salted.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+export function readCorruptedRealityFlag(): CorruptionReason | null {
+  try {
+    const raw = localStorage.getItem(CORRUPTED_REALITY_KEY);
+    if (raw === 'save_bounds' || raw === 'save_checksum' || raw === 'devtools') {
+      return raw;
+    }
+    if (raw === '1' || raw === 'true') return 'save_checksum';
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function markRealityCorrupted(reason: CorruptionReason): void {
+  try {
+    localStorage.setItem(CORRUPTED_REALITY_KEY, reason);
+  } catch {
+    // Ignore storage errors silently
+  }
+}
+
+export function clearCorruptedRealityFlag(): void {
+  try {
+    localStorage.removeItem(CORRUPTED_REALITY_KEY);
+  } catch {
+    // Ignore storage errors silently
+  }
+}
+
+function checkStatsBoundsAndHash(
+  rawStats: unknown,
+  storedHash?: unknown
+): CorruptionReason | null {
+  if (!rawStats || typeof rawStats !== 'object') return 'save_checksum';
+  const s = rawStats as Record<string, unknown>;
+  const boundedKeys = ['intimacy', 'obsession', 'crowAffinity', 'insight', 'hp'];
+  for (const key of boundedKeys) {
+    if (key in s && s[key] !== undefined && s[key] !== null) {
+      const val = s[key];
+      if (typeof val !== 'number' || !Number.isFinite(val) || val > 100 || val < 0) {
+        return 'save_bounds';
+      }
+    }
+  }
+  if (typeof storedHash === 'string' && storedHash.length > 0) {
+    const expected = computeSaveIntegrityHash(s as Partial<GameStats>);
+    if (storedHash !== expected) {
+      return 'save_checksum';
+    }
+  }
+  return null;
+}
+
+export function inspectRawLocalStorageTamper(): {
+  corrupted: boolean;
+  reason?: CorruptionReason;
+} {
+  try {
+    // 1. Check persisted flag first
+    const existing = readCorruptedRealityFlag();
+    if (existing) {
+      return { corrupted: true, reason: existing };
+    }
+
+    // 2. Check AutoSave raw bundle before normalization/clamping
+    const autoRaw = localStorage.getItem(AUTOSAVE_KEY);
+    if (autoRaw) {
+      const parsed = JSON.parse(autoRaw) as { stats?: unknown; integrityHash?: unknown };
+      const reason = checkStatsBoundsAndHash(parsed?.stats, parsed?.integrityHash);
+      if (reason) return { corrupted: true, reason };
+    }
+
+    // 3. Check QuickSave raw entry before normalization/clamping
+    const quickRaw = localStorage.getItem(QUICKSAVE_KEY);
+    if (quickRaw) {
+      const parsed = JSON.parse(quickRaw) as { stats?: unknown; integrityHash?: unknown };
+      const reason = checkStatsBoundsAndHash(parsed?.stats, parsed?.integrityHash);
+      if (reason) return { corrupted: true, reason };
+    }
+
+    // 4. Check manual save slots before normalization/clamping
+    const slotsRaw = localStorage.getItem(SLOTS_KEY);
+    if (slotsRaw) {
+      const parsed = JSON.parse(slotsRaw) as Record<
+        string,
+        { stats?: unknown; integrityHash?: unknown }
+      >;
+      if (parsed && typeof parsed === 'object') {
+        for (const key of Object.keys(parsed)) {
+          const slot = parsed[key];
+          if (!slot) continue;
+          const reason = checkStatsBoundsAndHash(slot.stats, slot.integrityHash);
+          if (reason) return { corrupted: true, reason };
+        }
+      }
+    }
+
+    return { corrupted: false };
+  } catch {
+    // Unparseable JSON in save keys signals manual tampering
+    return { corrupted: true, reason: 'save_checksum' };
+  }
+}
 
 function quantize(val: number, buckets: number[]): number {
   let bestIdx = 0;
@@ -102,10 +236,26 @@ export const INITIAL_GAME_STATS: GameStats = {
     bloodPetal: 0,
     silverWhistle: 0,
     sinisterBell: 0,
+    basicBandage: 0,
+    coldbloodFlowerbud: 0,
+    tearStone: 0,
+    frozenBloodDreg: 0,
+    cainhurstSnowRosePetal: 0,
+    hunterOathCharm: 0,
+    ringOfBetrothal: 0,
+    thickBeastBlood: 0,
+    salineTincture: 1,
+    boneMarrowAsh: 0,
+    nightbloomPetals: 0,
+    craftedSedative: 0,
+    potentBloodVial: 0,
+    antidoteTonic: 0,
+    frenzySuppressant: 0,
   },
   readLetterIds: [],
   storyFlags: {},
   triggeredSecretEvents: [],
+  triggeredInsightWhispers: [],
   lastJealousyDayHunter: -99,
   lastJealousyDayCrow: -99,
   lastWhistleSummonDay: -99,
@@ -114,6 +264,12 @@ export const INITIAL_GAME_STATS: GameStats = {
   hunterSmellBellCainhurstPending: false,
   secretDuelWounded: false,
   secretDuelWoundedDay: 0,
+  pendingErrandRequest: null,
+  lastErrandRequestDayHunter: -99,
+  lastErrandRequestDayCrow: -99,
+  lastHuntGiftDayHunter: -99,
+  lastHuntGiftDayCrow: -99,
+  oathAccepted: null,
   branchCheckpoints: [],
   gardenPlots: [
     {
@@ -212,6 +368,9 @@ export function normalizeLoadedStats(rawStats: Partial<GameStats>): GameStats {
     triggeredSecretEvents: Array.isArray(rawStats.triggeredSecretEvents)
       ? rawStats.triggeredSecretEvents
       : [],
+    triggeredInsightWhispers: Array.isArray(rawStats.triggeredInsightWhispers)
+      ? rawStats.triggeredInsightWhispers.filter((n): n is number => typeof n === 'number')
+      : [],
     lastJealousyDayHunter:
       typeof rawStats.lastJealousyDayHunter === 'number' ? rawStats.lastJealousyDayHunter : -99,
     lastJealousyDayCrow:
@@ -226,6 +385,30 @@ export function normalizeLoadedStats(rawStats: Partial<GameStats>): GameStats {
     secretDuelWounded: Boolean(rawStats.secretDuelWounded),
     secretDuelWoundedDay:
       typeof rawStats.secretDuelWoundedDay === 'number' ? rawStats.secretDuelWoundedDay : 0,
+    pendingErrandRequest:
+      rawStats.pendingErrandRequest &&
+      typeof rawStats.pendingErrandRequest === 'object' &&
+      (rawStats.pendingErrandRequest.from === 'hunter' ||
+        rawStats.pendingErrandRequest.from === 'crow') &&
+      typeof rawStats.pendingErrandRequest.requestedDay === 'number'
+        ? rawStats.pendingErrandRequest
+        : null,
+    lastErrandRequestDayHunter:
+      typeof rawStats.lastErrandRequestDayHunter === 'number'
+        ? rawStats.lastErrandRequestDayHunter
+        : -99,
+    lastErrandRequestDayCrow:
+      typeof rawStats.lastErrandRequestDayCrow === 'number'
+        ? rawStats.lastErrandRequestDayCrow
+        : -99,
+    lastHuntGiftDayHunter:
+      typeof rawStats.lastHuntGiftDayHunter === 'number' ? rawStats.lastHuntGiftDayHunter : -99,
+    lastHuntGiftDayCrow:
+      typeof rawStats.lastHuntGiftDayCrow === 'number' ? rawStats.lastHuntGiftDayCrow : -99,
+    oathAccepted:
+      rawStats.oathAccepted === 'hunter' || rawStats.oathAccepted === 'crow'
+        ? rawStats.oathAccepted
+        : null,
     cycleNumber: typeof rawStats.cycleNumber === 'number' ? rawStats.cycleNumber : 1,
     playerName:
       typeof rawStats.playerName === 'string' && rawStats.playerName.trim().length > 0
@@ -377,6 +560,7 @@ export interface AutoSaveBundle {
   location?: LocationType;
   activeCompanion?: CompanionId;
   reasonLabel?: string;
+  integrityHash?: string;
 }
 
 export interface SaveSlotEntry {
@@ -388,6 +572,7 @@ export interface SaveSlotEntry {
   saveCode: string;
   unlockedEndingIds: number[];
   note?: string;
+  integrityHash?: string;
 }
 
 interface MetaSavePayload {
@@ -699,6 +884,7 @@ export function resetAllGameMemory(): void {
     localStorage.removeItem(QUICKSAVE_KEY);
     localStorage.removeItem(CHOICE_MEMORY_KEY);
     localStorage.removeItem(FOURTH_WALL_HISTORY_KEY);
+    localStorage.removeItem(CORRUPTED_REALITY_KEY);
   } catch {
     // Ignore storage removal errors silently
   }
@@ -786,8 +972,9 @@ export function recordPlayerChoiceAndDetectSaveScum(
 
   const filtered = store.history.filter((item) => item.eventSignature !== entry.eventSignature);
   const nextHistory = [nextEntry, ...filtered].slice(0, 20);
+  // Consume wasSaveLoadedRecently as a strict one-shot flag so continuous play after a load never triggers false save-scum confrontations
   writeChoiceMemoryStore({
-    wasSaveLoadedRecently: store.wasSaveLoadedRecently,
+    wasSaveLoadedRecently: false,
     history: nextHistory,
   });
 
@@ -810,6 +997,7 @@ export function saveGameToLocalStorage(
       location,
       activeCompanion,
       reasonLabel,
+      integrityHash: computeSaveIntegrityHash(stats),
     };
     localStorage.setItem(AUTOSAVE_KEY, JSON.stringify(bundle));
     persistUnlockedEndings(endings);
@@ -902,15 +1090,17 @@ export function saveToSlot(
 ): SaveSlotEntry {
   const code = encodeSaveCode(stats, endings);
   const unlockedEndingIds = persistUnlockedEndings(endings);
+  const normalized = normalizeLoadedStats(stats);
   const entry: SaveSlotEntry = {
     slotId,
-    stats: normalizeLoadedStats(stats),
+    stats: normalized,
     location,
     activeCompanion,
     savedAt: new Date().toISOString(),
     saveCode: code,
     unlockedEndingIds,
     note,
+    integrityHash: computeSaveIntegrityHash(normalized),
   };
   try {
     const existing = getAllSaveSlots();
@@ -940,15 +1130,17 @@ export function quickSaveGame(
 ): SaveSlotEntry {
   const code = encodeSaveCode(stats, endings);
   const unlockedEndingIds = persistUnlockedEndings(endings);
+  const normalized = normalizeLoadedStats(stats);
   const entry: SaveSlotEntry = {
     slotId: 0,
-    stats: normalizeLoadedStats(stats),
+    stats: normalized,
     location,
     activeCompanion,
     savedAt: new Date().toISOString(),
     saveCode: code,
     unlockedEndingIds,
     note: 'Quick Save',
+    integrityHash: computeSaveIntegrityHash(normalized),
   };
   try {
     localStorage.setItem(QUICKSAVE_KEY, JSON.stringify(entry));

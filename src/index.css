@@ -493,6 +493,67 @@
   animation: whisperFadeLife 4.2s ease-in-out forwards;
 }
 
+@keyframes insightWhisperFade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.97);
+  }
+  15% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  85% {
+    opacity: 1;
+    transform: translate3d(0, -1px, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.99);
+  }
+}
+
+.fx-insight-whisper {
+  animation: insightWhisperFade 8s ease-in-out forwards;
+}
+
+@keyframes corruptScanDrift {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, 12px, 0); }
+}
+
+.fx-corrupt-scanlines {
+  animation: corruptScanDrift 0.35s linear infinite;
+}
+
+@keyframes ddlcChoiceGlitch {
+  0% {
+    transform: translate3d(0, 0, 0) skewX(0deg);
+    text-shadow: -2px 0 rgba(244, 63, 94, 0.9), 2px 0 rgba(56, 189, 248, 0.6);
+    filter: contrast(1.25);
+  }
+  20% {
+    transform: translate3d(-3px, 1px, 0) skewX(-6deg);
+    text-shadow: 2px 0 rgba(244, 63, 94, 0.95), -2px 0 rgba(192, 132, 252, 0.75);
+  }
+  40% {
+    transform: translate3d(3px, -1px, 0) skewX(5deg);
+    text-shadow: -2px 1px rgba(225, 29, 72, 0.95), 2px -1px rgba(251, 113, 133, 0.75);
+  }
+  65% {
+    transform: translate3d(-2px, 0, 0) skewX(-2deg);
+    text-shadow: 1px 0 rgba(244, 63, 94, 0.75);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) skewX(0deg);
+    text-shadow: 0 0 10px rgba(244, 63, 94, 0.45);
+    filter: contrast(1);
+  }
+}
+
+.fx-choice-glitch {
+  animation: ddlcChoiceGlitch 0.32s steps(3, end) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rig-weapon-spin,
   .rig-weapon-swing-right,
@@ -512,7 +573,10 @@
   .fx-strand-tr,
   .fx-strand-tl,
   .fx-strand-br,
-  .fx-whisper-fade {
+  .fx-whisper-fade,
+  .fx-insight-whisper,
+  .fx-corrupt-scanlines,
+  .fx-choice-glitch {
     animation: none !important;
   }
 }

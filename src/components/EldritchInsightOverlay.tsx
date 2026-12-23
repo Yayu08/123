@@ -11,7 +11,7 @@ interface StrandConfig {
   src: string;
   className: string;
   style: React.CSSProperties;
-  minInsight: 30 | 70;
+  minInsight: 45 | 70;
 }
 
 interface PixelEyeConfig {
@@ -21,7 +21,7 @@ interface PixelEyeConfig {
   right?: string;
   widthPx: number;
   rotateDeg?: number;
-  minInsight: 30 | 70;
+  minInsight: 45 | 70;
   phaseDelayMs: number;
 }
 
@@ -34,7 +34,7 @@ interface WhisperSpawn {
   align: 'left' | 'right';
 }
 
-/** Only 3–4 slender corner tentacles (wide unobstructed center, subtle opacity 0.45–0.65) */
+/** Only 3–4 slender corner tentacles (wide unobstructed center, visible from Insight >= 45 at opacity 0.55) */
 const SLENDER_STRANDS: StrandConfig[] = [
   {
     id: 'strand_bl',
@@ -46,7 +46,7 @@ const SLENDER_STRANDS: StrandConfig[] = [
       width: 'clamp(74px, 9.5vw, 132px)',
       transformOrigin: '25% 98%',
     },
-    minInsight: 30,
+    minInsight: 45,
   },
   {
     id: 'strand_tr',
@@ -58,7 +58,7 @@ const SLENDER_STRANDS: StrandConfig[] = [
       width: 'clamp(70px, 9vw, 126px)',
       transformOrigin: '75% 4%',
     },
-    minInsight: 30,
+    minInsight: 45,
   },
   {
     id: 'strand_tl',
@@ -70,7 +70,7 @@ const SLENDER_STRANDS: StrandConfig[] = [
       width: 'clamp(68px, 8.2vw, 114px)',
       transformOrigin: '20% 8%',
     },
-    minInsight: 30,
+    minInsight: 45,
   },
   {
     id: 'strand_br',
@@ -94,7 +94,7 @@ const PEEKING_EYES: PixelEyeConfig[] = [
     left: '26px',
     widthPx: 62,
     rotateDeg: 8,
-    minInsight: 30,
+    minInsight: 45,
     phaseDelayMs: 300,
   },
   {
@@ -338,10 +338,10 @@ export const EldritchInsightOverlay: React.FC<EldritchInsightOverlayProps> = ({
   const [mildEyeVisible, setMildEyeVisible] = useState<boolean>(false);
   const whisperIdRef = useRef(0);
 
-  const isVisible = insight >= 30;
+  const isVisible = insight >= 45;
   const isEldritch = insight >= 70;
 
-  // Passive cursor tracker (active only when Insight >= 30)
+  // Passive cursor tracker (active only when Insight >= 45)
   useEffect(() => {
     if (!isVisible) return;
     const onPointerMove = (e: PointerEvent) => {
@@ -360,35 +360,10 @@ export const EldritchInsightOverlay: React.FC<EldritchInsightOverlayProps> = ({
     };
   }, [isEldritch, isMuted]);
 
-  // Brief intermittent eye peek strictly for Insight 30–69 (stays always on at 70+)
+  // Peeking eye stays clearly visible immediately once Insight >= 45
   useEffect(() => {
-    if (!isVisible || isEldritch) {
-      setMildEyeVisible(isEldritch);
-      return;
-    }
-    let alive = true;
-    let timerId: number;
-
-    const cyclePeek = (initial = false) => {
-      if (!alive) return;
-      const waitMs = initial ? 2600 : 10500 + Math.floor(Math.random() * 5500);
-      timerId = window.setTimeout(() => {
-        if (!alive) return;
-        setMildEyeVisible(true);
-        timerId = window.setTimeout(() => {
-          if (!alive) return;
-          setMildEyeVisible(false);
-          cyclePeek(false);
-        }, 3200);
-      }, waitMs);
-    };
-
-    cyclePeek(true);
-    return () => {
-      alive = false;
-      window.clearTimeout(timerId);
-    };
-  }, [isVisible, isEldritch]);
+    setMildEyeVisible(isVisible);
+  }, [isVisible]);
 
   useEffect(() => {
     if (!isVisible) {
@@ -396,7 +371,7 @@ export const EldritchInsightOverlay: React.FC<EldritchInsightOverlayProps> = ({
     }
   }, [isVisible]);
 
-  // Periodic Whisper: soft brief 0.8s half-volume whisper for 30–69; gentle ongoing eldritch whispers for 70+
+  // Periodic Whisper: clear whispers starting at Insight >= 45; intensified eldritch whispers for 70+
   useEffect(() => {
     if (!isVisible) return;
     let alive = true;
@@ -420,24 +395,24 @@ export const EldritchInsightOverlay: React.FC<EldritchInsightOverlayProps> = ({
 
       if (!isMuted) {
         if (isEldritch) {
-          audioManager.playEldritchFleshWhisper(0.36);
+          audioManager.playEldritchFleshWhisper(0.45);
         } else {
-          audioManager.playInsightWhisper(0.55);
+          audioManager.playInsightWhisper(0.62);
         }
       }
 
       clearTimer = window.setTimeout(() => {
         if (!alive) return;
         setWhisper((cur) => (cur && cur.id === nextId ? null : cur));
-      }, isEldritch ? 4200 : 2800);
+      }, isEldritch ? 4200 : 3200);
 
       const nextDelayMs = isEldritch
-        ? 9500 + Math.floor(Math.random() * 4500)
-        : 16500 + Math.floor(Math.random() * 6500);
+        ? 9000 + Math.floor(Math.random() * 4000)
+        : 14500 + Math.floor(Math.random() * 5500);
       spawnTimer = window.setTimeout(triggerWhisper, nextDelayMs);
     };
 
-    spawnTimer = window.setTimeout(triggerWhisper, isEldritch ? 2800 : 5200);
+    spawnTimer = window.setTimeout(triggerWhisper, isEldritch ? 2400 : 3800);
 
     return () => {
       alive = false;
@@ -448,10 +423,11 @@ export const EldritchInsightOverlay: React.FC<EldritchInsightOverlayProps> = ({
 
   if (!isVisible) return null;
 
-  // Insight 30–69: faint (0.25) corner strands, intermittent peeking eyes, max 0.4px blur
-  // Insight 70+: persistent (0.68) strands & (0.78) eyes, continuous murmur
-  const strandOpacity = isEldritch ? 0.68 : 0.25;
-  const eyeOpacity = isEldritch ? 0.78 : mildEyeVisible ? 0.48 : 0;
+  // Insight 0–44: hidden completely
+  // Insight 45–69: clearly visible right away (opacity: 0.55) for corner strands & cursor-tracking eyes
+  // Insight 70+: intensified (0.80 strands & 0.85 eyes), faster blink & continuous murmur
+  const strandOpacity = isEldritch ? 0.8 : 0.55;
+  const eyeOpacity = isEldritch ? 0.85 : mildEyeVisible ? 0.55 : 0;
   const activeStrands = SLENDER_STRANDS.filter((s) => insight >= s.minInsight);
   const activeEyes = PEEKING_EYES.filter((e) => insight >= e.minInsight);
 

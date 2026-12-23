@@ -181,10 +181,26 @@ export interface GameStats {
     brainFluid?: number;
     silverWhistle?: number;
     sinisterBell?: number;
+    basicBandage?: number;
+    coldbloodFlowerbud?: number;
+    tearStone?: number;
+    frozenBloodDreg?: number;
+    cainhurstSnowRosePetal?: number;
+    hunterOathCharm?: number;
+    ringOfBetrothal?: number;
+    thickBeastBlood?: number;
+    salineTincture?: number;
+    boneMarrowAsh?: number;
+    nightbloomPetals?: number;
+    craftedSedative?: number;
+    potentBloodVial?: number;
+    antidoteTonic?: number;
+    frenzySuppressant?: number;
   };
   readLetterIds?: string[];
   storyFlags?: Record<string, boolean>;
   triggeredSecretEvents?: string[];
+  triggeredInsightWhispers?: number[];
   lastJealousyDayHunter?: number;
   lastJealousyDayCrow?: number;
   lastWhistleSummonDay?: number;
@@ -194,6 +210,25 @@ export interface GameStats {
   secretDuelWounded?: boolean;
   secretDuelWoundedDay?: number;
   lastResearchHallDay?: number;
+  pendingErrandRequest?: {
+    from: 'hunter' | 'crow';
+    itemKey:
+      | 'bread'
+      | 'herb'
+      | 'lumenSeed'
+      | 'bloodSedative'
+      | 'thickBeastBlood'
+      | 'salineTincture'
+      | 'boneMarrowAsh'
+      | 'nightbloomPetals';
+    requestedDay: number;
+    trustLevel: 'high' | 'mid' | 'low';
+  } | null;
+  lastErrandRequestDayHunter?: number;
+  lastErrandRequestDayCrow?: number;
+  lastHuntGiftDayHunter?: number;
+  lastHuntGiftDayCrow?: number;
+  oathAccepted?: 'hunter' | 'crow' | null;
   cycleNumber?: number;
   playerName?: string;
   nameAskedBy?: 'hunter' | 'crow';

@@ -62,6 +62,8 @@ export function resolveDay30EndingId(stats: GameStats): number {
     (100 - (stats.crowGuardedness ?? 85)) * 0.1;
 
   const flags = stats.storyFlags || {};
+  if (stats.oathAccepted === 'crow') return 11;
+  if (stats.oathAccepted === 'hunter') return flags.accepted_golden_cage ? 5 : 10;
   if (flags.sworn_annalise_ritual && stats.crowAffinity >= 75) return 12;
   if (flags.begged_crow_escape && stats.crowAffinity >= 75) return 17;
   if ((flags.sworn_vileblood_consort || flags.chose_crow_over_hunter) && stats.crowAffinity >= 70) {
@@ -133,7 +135,7 @@ export function checkClimaxThresholds(stats: GameStats): ClimaxEventData | null 
   const declined = stats.climaxDeclined || {};
 
   // A. Cainhurst Royal Blood Consort & Executioner Climax (#11, #12, #13, #14, #17)
-  if (stats.crowAffinity >= 88 && !declined.crowConsort) {
+  if (stats.oathAccepted !== 'hunter' && stats.crowAffinity >= 88 && !declined.crowConsort) {
     return {
       key: 'crowConsort',
       title: 'ปราสาทหิมะเคนเฮิร์สต์และคำสาบานโลหิต (Cainhurst Royal Climax)',
@@ -171,7 +173,12 @@ export function checkClimaxThresholds(stats: GameStats): ClimaxEventData | null 
   }
 
   // B. Crow Chikage Curse & Possessive Dungeon Climax (#15, #16, #18)
-  if (stats.crowAffinity >= 68 && stats.crowGuardedness <= 38 && !declined.crowVileblood) {
+  if (
+    stats.oathAccepted !== 'hunter' &&
+    stats.crowAffinity >= 68 &&
+    stats.crowGuardedness <= 38 &&
+    !declined.crowVileblood
+  ) {
     return {
       key: 'crowVileblood',
       title: 'คำสาปคมดาบชิคาเงะและห้วงโลหิตมืด (Chikage Curse Climax)',
@@ -256,7 +263,12 @@ export function checkClimaxThresholds(stats: GameStats): ClimaxEventData | null 
   }
 
   // 1. True Bond Climax (Ending 10: บุปผาดารา)
-  if (stats.intimacy >= 95 && stats.guardedness <= 10 && !declined.bond) {
+  if (
+    stats.oathAccepted !== 'crow' &&
+    stats.intimacy >= 95 &&
+    stats.guardedness <= 10 &&
+    !declined.bond
+  ) {
     return {
       key: 'bond',
       title: 'บุปผาดาราผลิบานใต้แสงอรุณ (True Bond Climax)',
@@ -289,7 +301,12 @@ export function checkClimaxThresholds(stats: GameStats): ClimaxEventData | null 
   }
 
   // 3. Golden Cage Yandere Climax (Ending 5: กรงทองของเขา)
-  if (stats.yandereActive && stats.obsession >= 90 && !declined.yandere) {
+  if (
+    stats.oathAccepted !== 'crow' &&
+    stats.yandereActive &&
+    stats.obsession >= 90 &&
+    !declined.yandere
+  ) {
     return {
       key: 'yandere',
       title: 'โซ่ตรวนทองคำนิรันดร์ (Golden Cage Climax)',

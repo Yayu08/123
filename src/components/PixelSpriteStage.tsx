@@ -474,13 +474,13 @@ export function PixelSpriteStage({
   // Male Hunter 180cm & Crow 182cm -> mobile head-to-torso 70dvh, desktop 88dvh
   // Alfred 185cm & Valtr 188cm -> tall imposing stature
   const balancedSpriteClass =
-    'w-auto h-[70dvh] md:h-[88dvh] landscape:h-[80dvh] max-w-[94vw] md:max-w-none object-contain object-top';
+    'w-auto h-full max-h-full md:h-[88dvh] md:max-h-none landscape:h-full md:landscape:h-[80dvh] max-w-[94vw] md:max-w-none object-contain object-top';
   const eileenHeightClass =
-    'w-auto h-[60dvh] md:h-[75dvh] landscape:h-[70dvh] mt-[6dvh] md:mt-[11dvh] max-w-[92vw] md:max-w-none object-contain object-top';
+    'w-auto h-[90%] max-h-full md:h-[75dvh] md:max-h-none landscape:h-[90%] md:landscape:h-[70dvh] mt-2 md:mt-[11dvh] max-w-[92vw] md:max-w-none object-contain object-top';
   const alfredHeightClass =
-    'w-auto h-[72dvh] md:h-[90dvh] landscape:h-[82dvh] max-w-[94vw] md:max-w-none object-contain object-top';
+    'w-auto h-full max-h-full md:h-[90dvh] md:max-h-none landscape:h-full md:landscape:h-[82dvh] max-w-[94vw] md:max-w-none object-contain object-top';
   const valtrHeightClass =
-    'w-auto h-[74dvh] md:h-[92dvh] landscape:h-[84dvh] max-w-[94vw] md:max-w-none object-contain object-top';
+    'w-auto h-full max-h-full md:h-[92dvh] md:max-h-none landscape:h-full md:landscape:h-[84dvh] max-w-[94vw] md:max-w-none object-contain object-top';
 
   const isClashImpulse = slashFx?.variant === 'clash';
 
@@ -610,7 +610,7 @@ export function PixelSpriteStage({
               alt="ราชินี Annalise แห่ง Vilebloods"
               referrerPolicy="no-referrer"
               style={{ imageRendering: 'pixelated' }}
-              className={`w-auto h-[62dvh] md:h-[78dvh] landscape:h-[72dvh] max-w-[92vw] md:max-w-none object-contain object-top ${
+              className={`w-auto h-full max-h-full md:h-[78dvh] md:max-h-none landscape:h-full md:landscape:h-[72dvh] max-w-[92vw] md:max-w-none object-contain object-top ${
                 isWounded
                   ? 'drop-shadow-[0_0_28px_rgba(225,29,72,0.82)]'
                   : 'drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]'
@@ -681,7 +681,7 @@ export function PixelSpriteStage({
               alt="อีกาโลหิตปกป้องบัลลังก์ราชินี"
               referrerPolicy="no-referrer"
               style={{ imageRendering: 'pixelated' }}
-              className="w-auto h-[60dvh] md:h-[80dvh] landscape:h-[76dvh] max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(225,29,72,0.82)]"
+              className="w-auto h-full max-h-full md:h-[80dvh] md:max-h-none landscape:h-full md:landscape:h-[76dvh] max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(225,29,72,0.82)]"
             />
           )}
         </div>
@@ -706,7 +706,7 @@ export function PixelSpriteStage({
                 transform: 'scaleX(-1)',
                 transformOrigin: 'top center',
               }}
-              className="w-auto h-[60dvh] md:h-[80dvh] landscape:h-[76dvh] max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_26px_rgba(220,38,38,0.82)]"
+              className="w-auto h-full max-h-full md:h-[80dvh] md:max-h-none landscape:h-full md:landscape:h-[76dvh] max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_26px_rgba(220,38,38,0.82)]"
             />
           )}
         </div>

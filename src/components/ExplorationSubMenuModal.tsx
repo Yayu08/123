@@ -54,6 +54,29 @@ export function ExplorationSubMenuModal({
 
   const canEscort = guardedness <= 50 && isHunterPresent;
   const isSwitchLocation = travelMode === 'switch_location';
+  const isErasedEntityActive =
+    Math.max(stats.hunterAwareness ?? 0, stats.crowAwareness ?? 0) >= 95;
+
+  const ERASED_ENTITY_REGEX =
+    /(Eileen the Crow|ไอลีน|Eileen|Alfred|อัลเฟรด|Valtr|วอลเตอร์|วาลเทอร์|Queen Annalise|Annalise|แอนนาลีส|Lady Maria|มาเรีย|Iosefka|ไอโอเซฟกา|Oedon Chapel Dweller|ผู้ดูแลโบสถ์|Dweller|Arianna|อาเรียนนา|Adella|อเดลลา|Saint Adeline|Adeline|อเดลีน|Ebrietas,\s*Daughter of the Cosmos|Ebrietas|Vicar Amelia|Amelia)/gi;
+
+  const renderEntityText = (text: string | null | undefined): React.ReactNode => {
+    if (!text || !isErasedEntityActive) return text;
+    const parts = text.split(ERASED_ENTITY_REGEX);
+    if (parts.length <= 1) return text;
+    return parts.map((part, idx) =>
+      idx % 2 === 1 ? (
+        <span
+          key={idx}
+          className="line-through opacity-55 text-rose-300/70 decoration-rose-500"
+        >
+          {part}
+        </span>
+      ) : (
+        <React.Fragment key={idx}>{part}</React.Fragment>
+      )
+    );
+  };
 
   const locations = [
     {
@@ -445,6 +468,16 @@ export function ExplorationSubMenuModal({
           </button>
         </div>
 
+        {/* Erased Entity Warning Banner (awareness >= 95) */}
+        {isErasedEntityActive && (
+          <div className="px-3 sm:px-6 py-2 bg-black border-b border-rose-600/90 flex items-center space-x-2 text-xs font-mono text-rose-400 tracking-wide shadow-[inset_0_0_16px_rgba(225,29,72,0.28)] shrink-0">
+            <span className="inline-block w-2 h-2 rounded-full bg-rose-500 animate-pulse shrink-0" />
+            <span className="text-[11px] sm:text-xs font-bold">
+              [SYSTEM: ตัวตนอื่นถูกลบออกจากฝันร้ายนี้แล้ว]
+            </span>
+          </div>
+        )}
+
         {/* Hunter Escort Toggle Banner */}
         <div className="px-3 sm:px-6 py-2 sm:py-3 bg-zinc-950/80 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           <div className="flex items-center space-x-2">
@@ -521,10 +554,10 @@ export function ExplorationSubMenuModal({
                           ) : (
                             <Icon className="w-5 h-5 text-rose-500 shrink-0" />
                           )}
-                          <h3 className="font-semibold text-sm">{loc.title}</h3>
+                          <h3 className="font-semibold text-sm">{renderEntityText(loc.title)}</h3>
                         </div>
                         <p className="text-xs text-zinc-400 font-sans leading-relaxed">
-                          {loc.desc}
+                          {renderEntityText(loc.desc)}
                         </p>
                         {nearby.length > 0 && (
                           <div className="pt-2 border-t border-zinc-800/50 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono tabular-nums">
@@ -533,6 +566,10 @@ export function ExplorationSubMenuModal({
                               ผู้ที่อยู่ใกล้เคียง:
                             </span>
                             {nearby.map((entry, idx) => {
+                              const isProtectedMainLead =
+                                entry.id === 'hunter' ||
+                                entry.id === 'crow' ||
+                                /Male Hunter|Bloody Crow|นักล่าปริศนา|อีกาโลหิต/i.test(entry.name);
                               const toneClass =
                                 entry.status === 'hostile'
                                   ? 'text-rose-400 font-semibold'
@@ -544,7 +581,13 @@ export function ExplorationSubMenuModal({
                               return (
                                 <React.Fragment key={entry.id}>
                                   {idx > 0 && <span className="text-zinc-600">·</span>}
-                                  <span className={toneClass}>
+                                  <span
+                                    className={
+                                      isErasedEntityActive && !isProtectedMainLead
+                                        ? 'line-through opacity-55 text-rose-300/70 decoration-rose-500'
+                                        : toneClass
+                                    }
+                                  >
                                     {entry.name} ({entry.note})
                                   </span>
                                 </React.Fragment>
@@ -554,7 +597,7 @@ export function ExplorationSubMenuModal({
                         )}
                       </div>
                       <div className="mt-4 flex items-center justify-between gap-2 border-t border-zinc-800/80 pt-3 text-xs font-mono">
-                        <span className={`${loc.riskColor} min-w-0 truncate`}>{loc.risk}</span>
+                        <span className={`${loc.riskColor} min-w-0 truncate`}>{renderEntityText(loc.risk)}</span>
                         {isLocked ? (
                           <span className="inline-flex items-center gap-1 text-zinc-500 whitespace-nowrap shrink-0">
                             <Lock className="w-3.5 h-3.5" />
@@ -593,7 +636,7 @@ export function ExplorationSubMenuModal({
                   <div className="flex items-center space-x-2 min-w-0">
                     {currentLocationObj && <currentLocationObj.icon className="w-5 h-5 text-rose-500 shrink-0" />}
                     <h3 className="text-base font-bold text-zinc-100 truncate">
-                      {currentLocationObj?.title}
+                      {renderEntityText(currentLocationObj?.title)}
                     </h3>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
@@ -617,7 +660,7 @@ export function ExplorationSubMenuModal({
                 {lockedOutsideNpcLabel && travelMode === 'stay_here' && (
                   <div className="text-[11px] font-mono text-emerald-300/95 bg-emerald-950/35 border border-emerald-800/50 rounded px-2.5 py-1 inline-flex items-center gap-1.5">
                     <span>✦ ล็อกตัวละครในพื้นที่:</span>
-                    <span className="font-semibold">{lockedOutsideNpcLabel}</span>
+                    <span className="font-semibold">{renderEntityText(lockedOutsideNpcLabel)}</span>
                   </div>
                 )}
                 {currentLocationObj && (() => {
@@ -630,6 +673,10 @@ export function ExplorationSubMenuModal({
                         ร่องรอยผู้ที่อยู่ใกล้เคียง (ช่วยสูงสุด 45%):
                       </span>
                       {nearby.map((entry, idx) => {
+                        const isProtectedMainLead =
+                          entry.id === 'hunter' ||
+                          entry.id === 'crow' ||
+                          /Male Hunter|Bloody Crow|นักล่าปริศนา|อีกาโลหิต/i.test(entry.name);
                         const toneClass =
                           entry.status === 'hostile'
                             ? 'text-rose-400 font-semibold'
@@ -641,7 +688,13 @@ export function ExplorationSubMenuModal({
                         return (
                           <React.Fragment key={entry.id}>
                             {idx > 0 && <span className="text-zinc-600">·</span>}
-                            <span className={toneClass}>
+                            <span
+                              className={
+                                isErasedEntityActive && !isProtectedMainLead
+                                  ? 'line-through opacity-55 text-rose-300/70 decoration-rose-500'
+                                  : toneClass
+                              }
+                            >
                               {entry.name} · {entry.note}
                             </span>
                           </React.Fragment>
@@ -666,14 +719,14 @@ export function ExplorationSubMenuModal({
                     >
                       <div className="flex items-center justify-between gap-3">
                         <span className="font-semibold text-sm text-zinc-200 group-hover:text-rose-300">
-                          {sub.title}
+                          {renderEntityText(sub.title)}
                         </span>
                         <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition whitespace-nowrap shrink-0">
                           ลงมือกระทำ ▶
                         </span>
                       </div>
                       <p className="text-xs text-zinc-400 font-sans leading-relaxed">
-                        {sub.detail}
+                        {renderEntityText(sub.detail)}
                       </p>
                     </button>
                   ))}

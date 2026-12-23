@@ -31,6 +31,13 @@ export type PixelItemKey =
   | 'brainFluid'
   | 'silverWhistle'
   | 'sinisterBell'
+  | 'basicBandage'
+  | 'coldbloodFlowerbud'
+  | 'tearStone'
+  | 'frozenBloodDreg'
+  | 'cainhurstSnowRosePetal'
+  | 'hunterOathCharm'
+  | 'ringOfBetrothal'
   | 'emptySoil';
 
 interface PixelItemIconProps {
@@ -645,6 +652,228 @@ export function PixelItemIcon({ itemKey, size = 36, className = '' }: PixelItemI
             <rect x="11" y="18" width="2" height="3" fill="#be123c" />
             <rect x="4" y="9" width="1" height="2" fill="#fb7185" opacity="0.8" />
             <rect x="19" y="9" width="1" height="2" fill="#fb7185" opacity="0.8" />
+          </>
+        );
+
+      case 'basicBandage':
+        return (
+          <>
+            {/* Plain Rolled Linen Bandage */}
+            <rect x="5" y="9" width="12" height="9" fill="#d6d3d1" />
+            <rect x="7" y="7" width="10" height="3" fill="#f5f5f4" />
+            <rect x="4" y="11" width="3" height="7" fill="#a8a29e" />
+            <rect x="17" y="11" width="3" height="5" fill="#e7e5e4" />
+            <rect x="8" y="12" width="8" height="2" fill="#a8a29e" />
+            <rect x="11" y="11" width="2" height="4" fill="#b91c1c" opacity="0.8" />
+            <rect x="10" y="12" width="4" height="2" fill="#b91c1c" opacity="0.8" />
+          </>
+        );
+
+      case 'coldbloodFlowerbud':
+        return (
+          <>
+            {/* Pale Frost-Luminous Dream Flowerbud */}
+            <rect x="5" y="6" width="2" height="2" fill="#bae6fd" opacity="0.7" />
+            <rect x="17" y="5" width="2" height="2" fill="#e0f2fe" opacity="0.7" />
+            <rect x="11" y="14" width="2" height="7" fill="#334155" />
+            <rect x="9" y="16" width="2" height="2" fill="#475569" />
+            <rect x="13" y="17" width="2" height="2" fill="#475569" />
+            <rect x="9" y="5" width="6" height="9" fill="#7dd3fc" />
+            <rect x="8" y="7" width="8" height="6" fill="#bae6fd" />
+            <rect x="10" y="4" width="4" height="8" fill="#e0f2fe" />
+            <rect x="11" y="6" width="2" height="5" fill="#ffffff" />
+            <rect x="10" y="12" width="4" height="2" fill="#0284c7" />
+          </>
+        );
+
+      case 'tearStone':
+        return (
+          <>
+            {/* Luminous Blood-Crimson Teardrop Stone */}
+            <rect x="11" y="3" width="2" height="2" fill="#fecdd3" />
+            <rect x="10" y="5" width="4" height="3" fill="#e11d48" />
+            <rect x="8" y="8" width="8" height="5" fill="#be123c" />
+            <rect x="7" y="13" width="10" height="4" fill="#9f1239" />
+            <rect x="8" y="17" width="8" height="2" fill="#881337" />
+            <rect x="10" y="19" width="4" height="1" fill="#4c0519" />
+            <rect x="9" y="10" width="2" height="5" fill="#fda4af" />
+            <rect x="10" y="9" width="2" height="2" fill="#ffffff" />
+            <rect x="15" y="7" width="2" height="2" fill="#fde68a" opacity="0.7" />
+          </>
+        );
+
+      case 'frozenBloodDreg':
+        return (
+          <>
+            {/* Frost-Cased Crimson Blood Dreg */}
+            <rect x="5" y="7" width="2" height="2" fill="#7dd3fc" opacity="0.8" />
+            <rect x="17" y="6" width="2" height="2" fill="#bae6fd" opacity="0.8" />
+            <rect x="11" y="3" width="2" height="2" fill="#e0f2fe" />
+            <rect x="9" y="5" width="6" height="3" fill="#38bdf8" />
+            <rect x="7" y="8" width="10" height="9" fill="#0ea5e9" opacity="0.85" />
+            <rect x="8" y="9" width="8" height="7" fill="#be123c" />
+            <rect x="9" y="10" width="6" height="5" fill="#e11d48" />
+            <rect x="10" y="10" width="2" height="3" fill="#ffe4e6" />
+            <rect x="8" y="17" width="8" height="2" fill="#7dd3fc" />
+            <rect x="10" y="19" width="4" height="1" fill="#0284c7" />
+          </>
+        );
+
+      case 'cainhurstSnowRosePetal':
+        return (
+          <>
+            {/* Silver-Frosted Cainhurst Snow Rose Petal */}
+            <rect x="11" y="4" width="4" height="3" fill="#e11d48" />
+            <rect x="8" y="7" width="9" height="4" fill="#be123c" />
+            <rect x="6" y="11" width="10" height="5" fill="#9f1239" />
+            <rect x="8" y="16" width="6" height="3" fill="#4c0519" />
+            <rect x="10" y="6" width="4" height="2" fill="#e0f2fe" opacity="0.85" />
+            <rect x="7" y="10" width="2" height="3" fill="#f8fafc" opacity="0.8" />
+            <rect x="15" y="12" width="2" height="2" fill="#bae6fd" opacity="0.85" />
+            <rect x="11" y="11" width="2" height="3" fill="#fb7185" />
+          </>
+        );
+
+      case 'hunterOathCharm':
+        return (
+          <>
+            {/* Hunter Oath Silver Charm Entwined with White Dream Blossom */}
+            <rect x="6" y="5" width="2" height="2" fill="#bae6fd" opacity="0.8" />
+            <rect x="16" y="5" width="2" height="2" fill="#fef08a" opacity="0.8" />
+            <rect x="9" y="2" width="6" height="2" fill="#cbd5e1" />
+            <rect x="11" y="4" width="2" height="3" fill="#94a3b8" />
+            <rect x="7" y="7" width="10" height="12" fill="#334155" />
+            <rect x="8" y="8" width="8" height="10" fill="#cbd5e1" />
+            <rect x="10" y="9" width="4" height="8" fill="#1e293b" />
+            {/* White Lumen Blossom */}
+            <rect x="10" y="10" width="4" height="4" fill="#ffffff" />
+            <rect x="9" y="11" width="6" height="2" fill="#e0f2fe" />
+            <rect x="11" y="9" width="2" height="6" fill="#67e8f4" opacity="0.85" />
+            <rect x="11" y="11" width="2" height="2" fill="#fef08a" />
+          </>
+        );
+
+      case 'ringOfBetrothal':
+        return (
+          <>
+            {/* Cainhurst Ring of Betrothal — Silver/Gold Band & Crimson Ruby */}
+            <rect x="7" y="5" width="2" height="2" fill="#fde047" opacity="0.85" />
+            <rect x="15" y="5" width="2" height="2" fill="#fda4af" opacity="0.85" />
+            <rect x="9" y="4" width="6" height="5" fill="#fbbf24" />
+            <rect x="10" y="5" width="4" height="3" fill="#e11d48" />
+            <rect x="11" y="5" width="1" height="1" fill="#ffffff" />
+            <rect x="6" y="9" width="12" height="3" fill="#cbd5e1" />
+            <rect x="5" y="11" width="3" height="6" fill="#94a3b8" />
+            <rect x="16" y="11" width="3" height="6" fill="#94a3b8" />
+            <rect x="6" y="17" width="12" height="3" fill="#cbd5e1" />
+            <rect x="8" y="10" width="8" height="7" fill="#09090b" opacity="0.65" />
+            <rect x="9" y="18" width="6" height="1" fill="#fbbf24" />
+          </>
+        );
+
+      case 'thickBeastBlood':
+        return (
+          <>
+            <rect x="8" y="3" width="8" height="2" fill="#78350f" />
+            <rect x="9" y="5" width="6" height="3" fill="#9ca3af" />
+            <rect x="6" y="8" width="12" height="12" fill="#3f0a13" />
+            <rect x="7" y="9" width="10" height="10" fill="#7f1d1d" />
+            <rect x="7" y="13" width="10" height="6" fill="#450a0a" />
+            <rect x="8" y="10" width="2" height="6" fill="#ef4444" opacity="0.65" />
+            <rect x="12" y="12" width="3" height="3" fill="#991b1b" />
+          </>
+        );
+
+      case 'salineTincture':
+        return (
+          <>
+            <rect x="9" y="3" width="6" height="2" fill="#a8a29e" />
+            <rect x="10" y="5" width="4" height="3" fill="#cbd5e1" />
+            <rect x="7" y="8" width="10" height="12" fill="#0c4a6e" />
+            <rect x="8" y="9" width="8" height="10" fill="#38bdf8" opacity="0.85" />
+            <rect x="8" y="9" width="8" height="3" fill="#e0f2fe" />
+            <rect x="9" y="12" width="2" height="5" fill="#bae6fd" />
+            <rect x="7" y="18" width="10" height="2" fill="#0369a1" />
+          </>
+        );
+
+      case 'boneMarrowAsh':
+        return (
+          <>
+            <rect x="8" y="5" width="8" height="2" fill="#78716c" />
+            <rect x="6" y="7" width="12" height="12" fill="#44403c" />
+            <rect x="7" y="8" width="10" height="10" fill="#d6d3d1" />
+            <rect x="8" y="12" width="8" height="5" fill="#a8a29e" />
+            <rect x="9" y="10" width="6" height="2" fill="#f5f5f4" />
+            <rect x="11" y="13" width="2" height="2" fill="#78716c" />
+            <rect x="5" y="18" width="14" height="2" fill="#292524" />
+          </>
+        );
+
+      case 'nightbloomPetals':
+        return (
+          <>
+            <rect x="6" y="8" width="5" height="6" fill="#312e81" />
+            <rect x="13" y="8" width="5" height="6" fill="#3730a3" />
+            <rect x="9" y="5" width="6" height="8" fill="#4f46e5" />
+            <rect x="10" y="7" width="4" height="5" fill="#818cf8" />
+            <rect x="11" y="8" width="2" height="2" fill="#e0e7ff" />
+            <rect x="8" y="14" width="8" height="4" fill="#1e1b4b" />
+            <rect x="11" y="15" width="2" height="2" fill="#a5b4fc" />
+          </>
+        );
+
+      case 'craftedSedative':
+        return (
+          <>
+            <rect x="9" y="3" width="6" height="2" fill="#cbd5e1" />
+            <rect x="10" y="5" width="4" height="3" fill="#94a3b8" />
+            <rect x="6" y="8" width="12" height="12" fill="#1e3a8a" />
+            <rect x="7" y="9" width="10" height="10" fill="#60a5fa" />
+            <rect x="8" y="10" width="8" height="4" fill="#bae6fd" />
+            <rect x="10" y="13" width="4" height="4" fill="#e0f2fe" />
+            <rect x="11" y="12" width="2" height="6" fill="#38bdf8" />
+          </>
+        );
+
+      case 'potentBloodVial':
+        return (
+          <>
+            <rect x="9" y="2" width="6" height="2" fill="#fbbf24" />
+            <rect x="10" y="4" width="4" height="3" fill="#e5e7eb" />
+            <rect x="5" y="7" width="14" height="13" fill="#4c0519" />
+            <rect x="6" y="8" width="12" height="11" fill="#be123c" />
+            <rect x="7" y="9" width="10" height="9" fill="#e11d48" />
+            <rect x="8" y="10" width="3" height="6" fill="#fda4af" />
+            <rect x="11" y="12" width="4" height="2" fill="#ffffff" />
+            <rect x="12" y="11" width="2" height="4" fill="#ffffff" />
+          </>
+        );
+
+      case 'antidoteTonic':
+        return (
+          <>
+            <rect x="9" y="3" width="6" height="2" fill="#78350f" />
+            <rect x="10" y="5" width="4" height="3" fill="#a8a29e" />
+            <rect x="6" y="8" width="12" height="12" fill="#064e3b" />
+            <rect x="7" y="9" width="10" height="10" fill="#10b981" />
+            <rect x="8" y="10" width="3" height="6" fill="#6ee7b7" />
+            <rect x="12" y="11" width="4" height="6" fill="#047857" />
+            <rect x="9" y="14" width="6" height="2" fill="#ecfdf5" />
+          </>
+        );
+
+      case 'frenzySuppressant':
+        return (
+          <>
+            <rect x="8" y="2" width="8" height="2" fill="#e9d5ff" opacity="0.8" />
+            <rect x="9" y="4" width="6" height="2" fill="#fbbf24" />
+            <rect x="10" y="6" width="4" height="2" fill="#cbd5e1" />
+            <rect x="5" y="8" width="14" height="12" fill="#2e1065" />
+            <rect x="6" y="9" width="12" height="10" fill="#6d28d9" />
+            <rect x="7" y="10" width="10" height="8" fill="#8b5cf6" />
+            <rect x="8" y="10" width="2" height="6" fill="#ddd6fe" />
+            <rect x="10" y="12" width="4" height="4" fill="#fde047" />
           </>
         );
 
