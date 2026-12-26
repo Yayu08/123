@@ -21,6 +21,8 @@ import {
   AdellaPortraitEmotion,
   IosefkaPose,
   IosefkaPortraitEmotion,
+  ChoirPose,
+  ChoirPortraitEmotion,
   WeaponId,
   GameStats,
 } from '../types/game';
@@ -68,6 +70,12 @@ export const SPRITE_SHEET_PATHS = {
   iosefkaPortraitBeg: '/assets/aistudio/iosefka_emotion_beg_60fce91b.jpeg',
   iosefkaPortraitCold: '/assets/aistudio/iosefka_emotion_cold_774e4998.jpeg',
   iosefkaPortraitObsession: '/assets/aistudio/iosefka_emotion_obseesion_power_1ebc282b.jpeg',
+  choirPortraits: '/assets/aistudio/the_choir_4_emotion_71d203e9.jpeg',
+  choirStandFull: '/assets/aistudio/the_choir_stand_full4_21fe8995.jpeg',
+  choirCaneFull: '/assets/aistudio/the_choir_1_weapon_full2_6886fdfb.jpeg',
+  choirRosmarinusFull: '/assets/aistudio/the_choir_1_weapon_full3_336de613.jpeg',
+  choirDualFull: '/assets/aistudio/the_choir_2_weapon_full1_ebb65d97.jpeg',
+  choirWhipFull: '/assets/aistudio/the_choir_using_threadcane_full5_024aae3a.jpeg',
   weaponAtlas: '/assets/aistudio/character_weapon_32b17165.jpeg',
 } as const;
 
@@ -163,6 +171,15 @@ export interface ProcessedIosefkaSprites {
   portraits: Record<IosefkaPortraitEmotion, string>;
 }
 
+export interface ProcessedChoirSprites {
+  stand: string;
+  cane: string;
+  rosmarinus: string;
+  dual: string;
+  whip: string;
+  portraits: Record<ChoirPortraitEmotion, string>;
+}
+
 export type ProcessedWeaponAtlas = Record<WeaponId, string>;
 
 let hunterCachePromise: Promise<ProcessedHunterSprites> | null = null;
@@ -176,6 +193,7 @@ let dwellerCachePromise: Promise<ProcessedDwellerSprites> | null = null;
 let ariannaCachePromise: Promise<ProcessedAriannaSprites> | null = null;
 let adellaCachePromise: Promise<ProcessedAdellaSprites> | null = null;
 let iosefkaCachePromise: Promise<ProcessedIosefkaSprites> | null = null;
+let choirCachePromise: Promise<ProcessedChoirSprites> | null = null;
 let weaponCachePromise: Promise<ProcessedWeaponAtlas> | null = null;
 
 // Synchronous in-memory snapshots for instant 0ms first render after caching
@@ -190,6 +208,7 @@ let resolvedDwellerSprites: ProcessedDwellerSprites | null = null;
 let resolvedAriannaSprites: ProcessedAriannaSprites | null = null;
 let resolvedAdellaSprites: ProcessedAdellaSprites | null = null;
 let resolvedIosefkaSprites: ProcessedIosefkaSprites | null = null;
+let resolvedChoirSprites: ProcessedChoirSprites | null = null;
 let resolvedWeaponAtlas: ProcessedWeaponAtlas | null = null;
 
 export function getCachedHunterSprites(): ProcessedHunterSprites | null {
@@ -224,6 +243,9 @@ export function getCachedAdellaSprites(): ProcessedAdellaSprites | null {
 }
 export function getCachedIosefkaSprites(): ProcessedIosefkaSprites | null {
   return resolvedIosefkaSprites;
+}
+export function getCachedChoirSprites(): ProcessedChoirSprites | null {
+  return resolvedChoirSprites;
 }
 export function getCachedWeaponAtlas(): ProcessedWeaponAtlas | null {
   return resolvedWeaponAtlas;
@@ -2140,6 +2162,87 @@ export function getIosefkaSprites(): Promise<ProcessedIosefkaSprites> {
   return iosefkaCachePromise;
 }
 
+export function getChoirSprites(): Promise<ProcessedChoirSprites> {
+  if (resolvedChoirSprites) return Promise.resolve(resolvedChoirSprites);
+  if (choirCachePromise) return choirCachePromise;
+
+  const idbKey = `choir:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.choirPortraits}|${SPRITE_SHEET_PATHS.choirStandFull}|${SPRITE_SHEET_PATHS.choirCaneFull}|${SPRITE_SHEET_PATHS.choirRosmarinusFull}|${SPRITE_SHEET_PATHS.choirDualFull}|${SPRITE_SHEET_PATHS.choirWhipFull}`;
+
+  choirCachePromise = (async () => {
+    const cached = await idbGetSpriteBundle<ProcessedChoirSprites>(idbKey);
+    if (
+      cached &&
+      cached.stand &&
+      cached.cane &&
+      cached.rosmarinus &&
+      cached.dual &&
+      cached.whip &&
+      cached.portraits?.calm &&
+      cached.portraits?.blush &&
+      cached.portraits?.syringe &&
+      cached.portraits?.smirk
+    ) {
+      resolvedChoirSprites = cached;
+      warmPortraitUrlsInMemory([
+        cached.portraits.calm,
+        cached.portraits.blush,
+        cached.portraits.syringe,
+        cached.portraits.smirk,
+      ]);
+      return cached;
+    }
+
+    const [
+      cleanPortraits,
+      cleanStand,
+      cleanCane,
+      cleanRosmarinus,
+      cleanDual,
+      cleanWhip,
+    ] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.choirPortraits, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.choirStandFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.choirCaneFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.choirRosmarinusFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.choirDualFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.choirWhipFull, 'preserve_enclosed_whites'),
+    ]);
+
+    const portraitCells = extractGridSprites(cleanPortraits, 2, 2);
+    const standUrl = extractGridSprites(cleanStand, 1, 1)[0] || '';
+    const caneUrl = extractGridSprites(cleanCane, 1, 1)[0] || standUrl;
+    const rosmarinusUrl = extractGridSprites(cleanRosmarinus, 1, 1)[0] || standUrl;
+    const dualUrl = extractGridSprites(cleanDual, 1, 1)[0] || caneUrl;
+    const whipUrl = extractGridSprites(cleanWhip, 1, 1)[0] || caneUrl;
+
+    const calmUrl = portraitCells[0] || standUrl;
+    const blushUrl = portraitCells[1] || calmUrl;
+    const syringeUrl = portraitCells[2] || calmUrl;
+    const smirkUrl = portraitCells[3] || calmUrl;
+
+    const result: ProcessedChoirSprites = {
+      stand: standUrl,
+      cane: caneUrl,
+      rosmarinus: rosmarinusUrl,
+      dual: dualUrl,
+      whip: whipUrl,
+      portraits: {
+        calm: calmUrl,
+        blush: blushUrl,
+        syringe: syringeUrl,
+        smirk: smirkUrl,
+      },
+    };
+
+    resolvedChoirSprites = result;
+    warmPortraitUrlsInMemory([calmUrl, blushUrl, syringeUrl, smirkUrl]);
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
+  })();
+
+  return choirCachePromise;
+}
+
 export function getWeaponAtlas(): Promise<ProcessedWeaponAtlas> {
   if (resolvedWeaponAtlas) return Promise.resolve(resolvedWeaponAtlas);
   if (weaponCachePromise) return weaponCachePromise;
@@ -2231,6 +2334,7 @@ export function preloadCoreGameAssets(
     await getAriannaSprites().catch(() => {});
     await getAdellaSprites().catch(() => {});
     await getIosefkaSprites().catch(() => {});
+    await getChoirSprites().catch(() => {});
   })();
 
   return corePreloadPromise;
@@ -2631,4 +2735,67 @@ export function resolveIosefkaPortraitEmotion(
     return 'beg';
   }
   return 'normal';
+}
+
+export function isChoirInfatuated(
+  stats?: Pick<GameStats, 'choirAffinity' | 'choirControl' | 'choirInsightDependence'>
+): boolean {
+  if (!stats) return false;
+  const affinity = stats.choirAffinity ?? 0;
+  const control = stats.choirControl ?? 0;
+  const dependence = stats.choirInsightDependence ?? 0;
+  const stage3OrHigher =
+    Math.max(control, dependence) >= 50 || affinity + control + dependence >= 115;
+  return stage3OrHigher || affinity >= 65 || dependence >= 65;
+}
+
+export function resolveChoirPortraitEmotion(
+  pose: ChoirPose | undefined,
+  text: string,
+  stats?: Pick<GameStats, 'choirAffinity' | 'choirControl' | 'choirInsightDependence'>
+): ChoirPortraitEmotion {
+  if (isChoirInfatuated(stats)) {
+    return 'blush';
+  }
+  const control = stats?.choirControl ?? 0;
+  const dependence = stats?.choirInsightDependence ?? 0;
+  const cleanText = text.replace(/\(\s*💡[^)]*\)/g, '').trim();
+
+  if (
+    /สั่นไหว|สั่นเทา|กระตุกเบาๆ|ลืมวิธีหลับตา|กลัว|ถอยหลังไปครึ่งก้าว|ยื่น|ส่งมอบ|สำเนาจดหมาย|สายตาที่มองย้อน|หวั่นไหว|เหงื่อ|Mensis|หลุดออกจากสายตา/.test(
+      cleanText
+    )
+  ) {
+    return 'blush';
+  }
+  if (
+    /เข็ม|เจาะเลือด|หลอดแก้ว|หลอดฉีดยา|ดูดเข้าสู่|Brain Fluid|ขวดเลือด|เลือดสีคล้ำ|ข้อพับแขน|น้ำเกลือ|ผ้าก๊อซ|ตรวจแผล|ฉลากขวด/.test(
+      cleanText
+    )
+  ) {
+    return 'syringe';
+  }
+  if (
+    pose === 'whip' ||
+    control >= 45 ||
+    dependence >= 45 ||
+    /ระฆัง|คลื่นความถี่|แผน|หอสูง|Upper Cathedral|ไม่ปล่อย|เกราะแห่งหอสูง|สะพาน|ห้องกระจกขุ่น|คำสั่งเคลื่อนย้าย|ข้อมูลนี้ไม่สอดคล้อง|จำกัดสิทธิ์/.test(
+      cleanText
+    )
+  ) {
+    return 'smirk';
+  }
+  return 'calm';
+}
+
+export function resolveChoirPose(
+  stats?: Pick<GameStats, 'choirAffinity' | 'choirControl' | 'choirInsightDependence'>,
+  fallbackPose: ChoirPose = 'stand'
+): ChoirPose {
+  const control = stats?.choirControl ?? 0;
+  const affinity = stats?.choirAffinity ?? 0;
+  const dependence = stats?.choirInsightDependence ?? 0;
+  if (control >= 50 || dependence >= 50) return 'dual';
+  if (affinity >= 40) return 'rosmarinus';
+  return fallbackPose;
 }

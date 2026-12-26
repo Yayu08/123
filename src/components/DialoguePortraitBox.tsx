@@ -8,6 +8,8 @@ import {
   AnnalisePose,
   AriannaPortraitEmotion,
   AriannaPose,
+  ChoirPose,
+  ChoirPortraitEmotion,
   CompanionId,
   CrowPose,
   CrowPortraitEmotion,
@@ -37,6 +39,7 @@ import {
   getAriannaSprites,
   getAdellaSprites,
   getIosefkaSprites,
+  getChoirSprites,
   getCachedHunterSprites,
   getCachedCrowSprites,
   getCachedEileenSprites,
@@ -48,6 +51,7 @@ import {
   getCachedAriannaSprites,
   getCachedAdellaSprites,
   getCachedIosefkaSprites,
+  getCachedChoirSprites,
   ProcessedHunterSprites,
   ProcessedCrowSprites,
   ProcessedEileenSprites,
@@ -59,6 +63,7 @@ import {
   ProcessedAriannaSprites,
   ProcessedAdellaSprites,
   ProcessedIosefkaSprites,
+  ProcessedChoirSprites,
   resolveHunterPortraitEmotion,
   resolveCrowPortraitEmotion,
   resolveEileenPortraitEmotion,
@@ -70,6 +75,8 @@ import {
   resolveAriannaPortraitEmotion,
   resolveAdellaPortraitEmotion,
   resolveIosefkaPortraitEmotion,
+  resolveChoirPortraitEmotion,
+  isChoirInfatuated,
 } from '../utils/spriteProcessor';
 import {
   GREAT_ONE_ASSETS,
@@ -91,6 +98,7 @@ interface DialoguePortraitBoxProps {
   ariannaPoseOverride?: AriannaPose;
   adellaPoseOverride?: AdellaPose;
   iosefkaPoseOverride?: IosefkaPose;
+  choirPoseOverride?: ChoirPose;
   isAlfredGoldArdeo?: boolean;
   stats: GameStats;
   fourthWallDirectGaze: boolean;
@@ -105,6 +113,7 @@ interface DialoguePortraitBoxProps {
   ariannaEmotionOverride?: AriannaPortraitEmotion;
   adellaEmotionOverride?: AdellaPortraitEmotion;
   iosefkaEmotionOverride?: IosefkaPortraitEmotion;
+  choirEmotionOverride?: ChoirPortraitEmotion;
 }
 
 export type PortraitLayoutMode = 'none' | 'single' | 'dual';
@@ -171,6 +180,22 @@ export function getDialoguePortraitLayoutMode({
       !isHunterSpeaking &&
       !isCrowSpeaking &&
       !speaker.includes('ผู้บรรยาย'));
+  const isChoirSpeaking =
+    !isIosefkaSpeaking &&
+    !isHunterSpeaking &&
+    !isCrowSpeaking &&
+    !isEileenSpeaking &&
+    !isAlfredSpeaking &&
+    !isValtrSpeaking &&
+    !isAnnaliseSpeaking &&
+    !isMariaSpeaking &&
+    !isDwellerSpeaking &&
+    !isAriannaSpeaking &&
+    !isAdellaSpeaking &&
+    (speaker.includes('ผู้ส่งสารแห่ง The Choir') ||
+      speaker.includes('ผู้ส่งสาร') ||
+      (speaker.includes('The Choir') && !speaker.includes('ผู้บรรยาย')) ||
+      (companion === 'choir' && !speaker.includes('ผู้บรรยาย')));
 
   if (
     isHunterSpeaking &&
@@ -192,7 +217,8 @@ export function getDialoguePortraitLayoutMode({
     !isDwellerSpeaking &&
     !isAriannaSpeaking &&
     !isAdellaSpeaking &&
-    !isIosefkaSpeaking
+    !isIosefkaSpeaking &&
+    !isChoirSpeaking
   ) {
     return 'none';
   }
@@ -659,6 +685,7 @@ export function DialoguePortraitBox({
   ariannaPoseOverride,
   adellaPoseOverride,
   iosefkaPoseOverride,
+  choirPoseOverride,
   isAlfredGoldArdeo = false,
   stats,
   fourthWallDirectGaze,
@@ -672,6 +699,7 @@ export function DialoguePortraitBox({
   ariannaEmotionOverride,
   adellaEmotionOverride,
   iosefkaEmotionOverride,
+  choirEmotionOverride,
 }: DialoguePortraitBoxProps) {
   const [hunterSprites, setHunterSprites] = useState<ProcessedHunterSprites | null>(() =>
     getCachedHunterSprites()
@@ -705,6 +733,9 @@ export function DialoguePortraitBox({
   );
   const [iosefkaSprites, setIosefkaSprites] = useState<ProcessedIosefkaSprites | null>(() =>
     getCachedIosefkaSprites()
+  );
+  const [choirSprites, setChoirSprites] = useState<ProcessedChoirSprites | null>(() =>
+    getCachedChoirSprites()
   );
 
   useEffect(() => {
@@ -763,6 +794,11 @@ export function DialoguePortraitBox({
       if (!iosefkaSprites) {
         const res = await getIosefkaSprites().catch(() => null);
         if (active && res) setIosefkaSprites(res);
+      }
+      if (!active) return;
+      if (!choirSprites) {
+        const res = await getChoirSprites().catch(() => null);
+        if (active && res) setChoirSprites(res);
       }
     };
     void loadInPriorityOrder();
@@ -880,6 +916,22 @@ export function DialoguePortraitBox({
     speaker.includes('Iosefka') ||
     speaker.includes('ไอโอเซฟกา') ||
     (companion === 'iosefka' && !isHunterSpeaking && !isCrowSpeaking && !speaker.includes('ผู้บรรยาย'));
+  const isChoirSpeaking =
+    !isIosefkaSpeaking &&
+    !isHunterSpeaking &&
+    !isCrowSpeaking &&
+    !isEileenSpeaking &&
+    !isAlfredSpeaking &&
+    !isValtrSpeaking &&
+    !isAnnaliseSpeaking &&
+    !isMariaSpeaking &&
+    !isDwellerSpeaking &&
+    !isAriannaSpeaking &&
+    !isAdellaSpeaking &&
+    (speaker.includes('ผู้ส่งสารแห่ง The Choir') ||
+      speaker.includes('ผู้ส่งสาร') ||
+      (speaker.includes('The Choir') && !speaker.includes('ผู้บรรยาย')) ||
+      (companion === 'choir' && !speaker.includes('ผู้บรรยาย')));
 
   // Hide Male Hunter portrait when he is out patrolling (not in cell)
   if (
@@ -902,7 +954,8 @@ export function DialoguePortraitBox({
     !isDwellerSpeaking &&
     !isAriannaSpeaking &&
     !isAdellaSpeaking &&
-    !isIosefkaSpeaking
+    !isIosefkaSpeaking &&
+    !isChoirSpeaking
   ) {
     return null;
   }
@@ -945,6 +998,10 @@ export function DialoguePortraitBox({
     adellaEmotionOverride ?? resolveAdellaPortraitEmotion(adellaPoseOverride, text);
   const iosefkaEmotion =
     iosefkaEmotionOverride ?? resolveIosefkaPortraitEmotion(iosefkaPoseOverride, text);
+  const choirInfatuated = isChoirInfatuated(stats);
+  const choirEmotion = choirInfatuated
+    ? 'blush'
+    : choirEmotionOverride ?? resolveChoirPortraitEmotion(choirPoseOverride, text, stats);
 
   const showDual = (isHunterSpeaking && isCrowSpeaking) || companion === 'crow_vs_alfred';
   const hunterPortraitSrc = hunterSprites ? hunterSprites.portraits[hunterEmotion] : '';
@@ -1022,6 +1079,20 @@ export function DialoguePortraitBox({
     stats,
     fourthWallDirectGaze,
     isIosefkaObsession: iosefkaEmotion === 'obsession',
+  });
+
+  const choirMood = resolveFrameEldritchMood({
+    isCrimsonEmotion:
+      choirEmotion === 'syringe' ||
+      choirPoseOverride === 'whip' ||
+      (choirEmotion === 'blush' && choirInfatuated),
+    stats,
+    fourthWallDirectGaze,
+    isIosefkaObsession:
+      (stats.choirControl ?? 0) >= 40 ||
+      (stats.choirInsightDependence ?? 0) >= 40 ||
+      choirEmotion === 'smirk' ||
+      (choirEmotion === 'blush' && choirInfatuated),
   });
 
   const annaliseMood = resolveFrameEldritchMood({
@@ -1126,6 +1197,15 @@ export function DialoguePortraitBox({
           src={iosefkaSprites.portraits[iosefkaEmotion]}
           alt="iosefka-portrait"
           mood={iosefkaMood}
+          portraitScale={1.24}
+          bottomOverlapPx={4}
+        />
+      )}
+      {isChoirSpeaking && choirSprites && (
+        <PortraitCard
+          src={choirSprites.portraits[choirEmotion]}
+          alt="choir-portrait"
+          mood={choirMood}
           portraitScale={1.24}
           bottomOverlapPx={4}
         />

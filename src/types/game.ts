@@ -49,7 +49,8 @@ export type CompanionId =
   | 'dweller'
   | 'arianna'
   | 'adella'
-  | 'iosefka';
+  | 'iosefka'
+  | 'choir';
 
 export type HunterPose = 'guard' | 'conflict' | 'soft' | 'beast' | 'fog' | 'yandere' | 'combat';
 
@@ -72,6 +73,8 @@ export type AriannaPose = 'sit' | 'stand';
 export type AdellaPose = 'stand' | 'knife';
 
 export type IosefkaPose = 'real' | 'imposter';
+
+export type ChoirPose = 'stand' | 'cane' | 'rosmarinus' | 'dual' | 'whip';
 
 export type HunterPortraitEmotion =
   | 'cold'
@@ -126,6 +129,8 @@ export type AriannaPortraitEmotion = 'smile' | 'softsmile' | 'sad' | 'pain';
 export type AdellaPortraitEmotion = 'normal' | 'not_ok' | 'shy' | 'yandere' | 'yandere_knife';
 
 export type IosefkaPortraitEmotion = 'normal' | 'beg' | 'cold' | 'obsession';
+
+export type ChoirPortraitEmotion = 'calm' | 'blush' | 'syringe' | 'smirk';
 
 export function getCrowTrust(crowGuardedness = 100): number {
   return Math.max(0, Math.min(100, 100 - crowGuardedness));

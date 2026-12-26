@@ -5,6 +5,7 @@ import {
   AnnalisePose,
   AriannaPose,
   CompanionId,
+  ChoirPose,
   CrowPose,
   DwellerPose,
   EileenPose,
@@ -27,6 +28,7 @@ import {
   getAriannaSprites,
   getAdellaSprites,
   getIosefkaSprites,
+  getChoirSprites,
   getCachedHunterSprites,
   getCachedCrowSprites,
   getCachedEileenSprites,
@@ -38,6 +40,7 @@ import {
   getCachedAriannaSprites,
   getCachedAdellaSprites,
   getCachedIosefkaSprites,
+  getCachedChoirSprites,
   ProcessedHunterSprites,
   ProcessedCrowSprites,
   ProcessedEileenSprites,
@@ -49,6 +52,7 @@ import {
   ProcessedAriannaSprites,
   ProcessedAdellaSprites,
   ProcessedIosefkaSprites,
+  ProcessedChoirSprites,
   resolveHunterSpriteKey,
   resolveCrowSpriteKey,
 } from '../utils/spriteProcessor';
@@ -74,6 +78,7 @@ interface PixelSpriteStageProps {
   ariannaPoseOverride?: AriannaPose;
   adellaPoseOverride?: AdellaPose;
   iosefkaPoseOverride?: IosefkaPose;
+  choirPoseOverride?: ChoirPose;
   crowAffinity: number;
   crowGuardedness: number;
   hunterObsession: number;
@@ -169,6 +174,7 @@ export function PixelSpriteStage({
   ariannaPoseOverride = 'sit',
   adellaPoseOverride = 'stand',
   iosefkaPoseOverride = 'real',
+  choirPoseOverride = 'stand',
   crowAffinity,
   crowGuardedness,
   hunterObsession,
@@ -214,6 +220,9 @@ export function PixelSpriteStage({
   );
   const [iosefkaSprites, setIosefkaSprites] = useState<ProcessedIosefkaSprites | null>(() =>
     getCachedIosefkaSprites()
+  );
+  const [choirSprites, setChoirSprites] = useState<ProcessedChoirSprites | null>(() =>
+    getCachedChoirSprites()
   );
   const [isBlinking, setIsBlinking] = useState(false);
 
@@ -273,6 +282,11 @@ export function PixelSpriteStage({
       if (!iosefkaSprites) {
         const res = await getIosefkaSprites().catch(() => null);
         if (active && res) setIosefkaSprites(res);
+      }
+      if (!active) return;
+      if (!choirSprites) {
+        const res = await getChoirSprites().catch(() => null);
+        if (active && res) setChoirSprites(res);
       }
     };
     void loadInPriorityOrder();
@@ -1024,6 +1038,46 @@ export function PixelSpriteStage({
         ) : (
           <div className="text-xs font-mono text-zinc-400 animate-pulse mt-28">
             กำลังปรากฏร่าง Iosefka...
+          </div>
+        )}
+        {renderForegroundAtmosphere()}
+        {renderSlashOverlay()}
+      </div>
+    );
+  }
+
+  // 3.78. Choir Envoy (Stand / Threaded Cane / Rosmarinus / Dual / Threaded Cane Whip Form)
+  if (companion === 'choir') {
+    const choirSrc = choirSprites ? choirSprites[choirPoseOverride] : '';
+    const isWhip = choirPoseOverride === 'whip';
+    const isHighTension = isWhip || choirPoseOverride === 'dual';
+    return (
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
+        {choirSrc ? (
+          <div className="relative flex flex-col items-center justify-start h-full">
+            <div
+              key={`choir-pulse-${speakPulseKey}-${choirPoseOverride}`}
+              className={`relative flex flex-col items-center justify-start h-full ${
+                speakPulseKey > 0 ? 'fx-speak-bounce' : ''
+              }`}
+            >
+              <img
+                src={choirSrc}
+                alt="ผู้ส่งสารแห่ง The Choir"
+                referrerPolicy="no-referrer"
+                className={`w-auto ${
+                  isWhip ? 'h-[140%]' : 'h-[150%]'
+                } shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel ${
+                  isHighTension
+                    ? 'drop-shadow-[0_0_24px_rgba(148,163,184,0.48)] drop-shadow-[0_12px_26px_rgba(0,0,0,0.95)]'
+                    : 'drop-shadow-[0_0_18px_rgba(56,189,248,0.22)] drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]'
+                }`}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs font-mono text-zinc-400 animate-pulse mt-28">
+            กำลังปรากฏร่างผู้ส่งสารแห่ง The Choir...
           </div>
         )}
         {renderForegroundAtmosphere()}

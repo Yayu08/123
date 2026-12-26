@@ -1,4 +1,6 @@
 import type {
+  ChoirPose,
+  ChoirPortraitEmotion,
   CrowPortraitEmotion,
   CrowPose,
   GameStats,
@@ -16,6 +18,8 @@ export interface ChoirChoice {
   outcomeSpeaker: string;
   outcomeText: string;
   outcomeTag: string;
+  choirPose?: ChoirPose;
+  choirEmotion?: ChoirPortraitEmotion;
   triggersEnding32?: boolean;
   requiresControlOrDependenceForEnding?: boolean;
 }
@@ -27,6 +31,8 @@ export interface ChoirStageEvent {
   speaker: string;
   eventTag: string;
   introText: string;
+  choirPose?: ChoirPose;
+  choirEmotion?: ChoirPortraitEmotion;
   choices: ChoirChoice[];
 }
 
@@ -36,6 +42,8 @@ export interface ChoirInquiryTopic {
   requiredInsight: number;
   sanityLoss: number;
   insightGain: number;
+  choirPose?: ChoirPose;
+  choirEmotion?: ChoirPortraitEmotion;
   responseText: string;
   eventTag: string;
 }
@@ -46,6 +54,8 @@ export interface ChoirOfferOption {
   consumeInventoryKey?: keyof GameStats['inventory'];
   letterFlagKey?: string;
   statDelta: Partial<GameStats>;
+  choirPose?: ChoirPose;
+  choirEmotion?: ChoirPortraitEmotion;
   responseText: string;
   eventTag: string;
 }
@@ -74,7 +84,7 @@ export interface RivalChoirJealousyEvent {
 export const CHOIR_SPEAKER = 'ผู้ส่งสารแห่ง The Choir';
 
 export const CHOIR_LOCK_REASON =
-  'ยังไม่ปลดล็อคจนถึงวันที่ 4 หรือหลังผ่านการสกัดเลือดของหอวิจัย';
+  'ยังอยู่ในช่วงเฝ้าสังเกตการณ์และเก็บข้อมูลเบื้องต้น รอการทดสอบคลื่นความถี่ในวันที่ 4 ของการกักขัง';
 
 export function isChoirRouteUnlocked(stats: GameStats): boolean {
   if (stats.hunterBetrayedChurch) return false;
@@ -155,6 +165,8 @@ const CHOIR_ESCAPE_CHOICES = (stage: ChoirStage): ChoirChoice[] => [
     outcomeText:
       'เขาหยุดปากกาไว้เหนือหน้ากระดาษครู่หนึ่ง บันทึกถ้อยคำบิดเบือนของคุณลงไปด้วยความสงบเยือกเย็น\n\n"ข้อมูลนี้ไม่สอดคล้องกับกราฟรอบก่อน... เราคงต้องส่งเรื่องตรวจสอบเพิ่มเติม แต่คืนนี้จะหยุดการบันทึกไว้เพียงเท่านี้ครับ"',
     outcomeTag: '✦ The Choir · ข้อมูลเท็จ',
+    choirPose: 'whip',
+    choirEmotion: 'smirk',
   },
   {
     id: `choir_s${stage}_stop_exp`,
@@ -169,6 +181,8 @@ const CHOIR_ESCAPE_CHOICES = (stage: ChoirStage): ChoirChoice[] => [
     outcomeText:
       'ปลายเข็มถอนออกช้าๆ ทิ้งรอยเจ็บแปลบที่ข้อพับแขน เขาพับสมุดลงอย่างเป็นระเบียบโดยไม่แสดงความขุ่นเคือง\n\n"รับทราบครับ การฝืนตัวอย่างที่อ่อนล้าเกินไปไม่ให้ค่าที่แม่นยำนัก พักแขนไว้จนถึงรอบถัดไปเถิด"',
     outcomeTag: '✦ The Choir · ชะลอการทดลอง',
+    choirPose: 'whip',
+    choirEmotion: 'calm',
   },
 ];
 
@@ -180,6 +194,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 1 · สังเกต',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (1/3) · การสังเกต',
+      choirPose: 'stand',
+      choirEmotion: 'syringe',
       introText:
         'เสียงฝีเท้าสม่ำเสมอหยุดอยู่หน้าซี่กรง ชายชุดคลุมขาวผู้สวมผ้าคาดตาเดินเข้ามาพร้อมกระเป๋าโลหะสีเงิน\n\nไม่มีคำทักทาย ไม่มีอารมณ์ใดในน้ำเสียง เขาสวมถุงมือยางสีซีด หยิบหลอดแก้วและเข็มขนาดยาวออกจากผ้าห่อสะอาด\n\n"อย่าเกร็ง... ยิ่งเกร็ง เข็มยิ่งหาทางได้ยาก"\n\nปลายนิ้วเย็นเฉียบจับข้อมือคุณนิ่งสนิทราวกับจับภาชนะทดลองมากกว่าสิ่งมีชีวิต',
       choices: [
@@ -200,6 +216,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เลือดสีคล้ำไหลลงสู่หลอดแก้วอย่างเชื่องช้า เขาปิดจุกแก้วด้วยขี้ผึ้งขาวแล้วจรดปากกาลงบนสมุดหนัง\n\n"ชีพจรคงที่ ค่าความต้านทานสูงกว่าตัวอย่างชุดก่อนหน้า... เป็นผลลัพธ์ที่น่าพึงพอใจ"\n\nเขาเก็บเข็มกลับเข้ากล่องโดยไม่เหลียวมองรอยเข็มบนแขนคุณ ทิ้งไว้เพียงกลิ่นน้ำยาฆ่าเชื้อที่เย็นจัดและบาดจมูก',
           outcomeTag: '✦ The Choir · บันทึกตัวอย่าง (ระยะที่ 1)',
+          choirPose: 'stand',
+          choirEmotion: 'syringe',
         },
         {
           id: 'choir_s1_observe',
@@ -217,6 +235,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'คุณไม่พูดแม้แต่คำเดียว ปล่อยให้เข็มผ่านผิวหนังไปพร้อมกับจ้องมองใต้ขอบผ้าคาดตาของเขา\n\nชั่ววินาทีสั้นๆ ปลายนิ้วที่จับปากกาของเขาสั่นเล็กน้อยก่อนจะนิ่งกลับไปเหมือนเดิม\n\n"ไม่ต้องจดจ้องขนาดนั้น... คุณเพียงแค่ต้องคงสภาพเลือดชุดนี้ไว้ก็พอ" เขาปิดสมุดบันทึกแล้วถอยออกจากแสงตะเกียงอย่างไร้เสียง',
           outcomeTag: '✦ The Choir · การสังเกตสองทาง (ระยะที่ 1)',
+          choirPose: 'stand',
+          choirEmotion: 'blush',
         },
         ...CHOIR_ESCAPE_CHOICES(1),
       ],
@@ -227,6 +247,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 1 · สังเกต',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (1/3) · บันทึกค่าความต้านทาน',
+      choirPose: 'cane',
+      choirEmotion: 'calm',
       introText:
         'ตะเกียงในห้องขังถูกปรับให้สว่างขึ้นเล็กน้อย ผู้ส่งสารแห่ง The Choir นั่งอยู่บนเก้าอี้เหล็กห่างออกไปสองก้าว ในมือมีเอกสารปึกหนาที่มีเลขรหัสแทนชื่อของคุณ\n\n"เมื่อคืนมีการกระเพื่อมของระดับการหยั่งรู้ในเขตนี้ ผู้ช่วยสองคนของเราเสียสติก่อนรุ่งสาง"\n\nเขาหันหน้ามาทางคุณแม้ดวงตาจะถูกปิดไว้\n\n"แต่ชีพจรของคุณกลับไม่เปลี่ยนเลย... ช่วยยื่นแขนออกมาสักครู่ครับ"',
       choices: [
@@ -245,6 +267,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             '"ความร่วมมือช่วยประหยัดเวลาของเราได้มาก" เขาขีดเส้นใต้ข้อความบางอย่างลงบนกระดาษแล้วซ่อนไว้ในอกเสื้อ\n\n"หากรู้สึกมึนศีรษะ ให้หลับตาลง อย่าฟังเสียงจากข้างนอกมากเกินไป... เราไม่ต้องการให้ตัวอย่างเสียหายก่อนเวลา"',
           outcomeTag: '✦ The Choir · ตัวอย่างสมบูรณ์ (ระยะที่ 1)',
+          choirPose: 'stand',
+          choirEmotion: 'syringe',
         },
         {
           id: 'choir_s1b_ask_code',
@@ -262,6 +286,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขาวางปากกาลงอย่างนุ่มนวล\n\n"ชื่อทำให้ผู้บันทึกเกิดความลำเอียงครับ เมื่อปราศจากชื่อ เราย่อมเห็นคุณค่าที่แท้จริงของคุณได้ชัดกว่า"\n\nเข็มถูกดึงออก ทิ้งรอยแดงจางๆ ไว้ที่ข้อพับแขนราวกับตราประทับ',
           outcomeTag: '✦ The Choir · รหัสแทนตัวตน (ระยะที่ 1)',
+          choirPose: 'cane',
+          choirEmotion: 'calm',
         },
         ...CHOIR_ESCAPE_CHOICES(1),
       ],
@@ -272,6 +298,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 1 · สังเกต',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (1/3) · ทดสอบการตอบสนอง',
+      choirPose: 'rosmarinus',
+      choirEmotion: 'smirk',
       introText:
         'คืนนี้เขาถือระฆังเงินขนาดเล็กที่ไร้ลิ้นโลหะเดินเข้ามาหยุดห่างจากเตียงฟางสามก้าว ก่อนเคาะขอบระฆังด้วยเล็บมือหนึ่งครั้ง\n\nเสียงแหลมบางแผ่กระจายจนผนังหินสั่นสะเทือนเบาๆ คล้ายมีบางสิ่งขยับตัวเหนือเพดาน\n\n"ม่านตาไม่ขยาย ชีพจรเพิ่มเพียงสี่จังหวะ..." เขาเอ่ยพึมพำพลางจรดปากกาลงบนกระดาษสีงาช้าง "เป็นคุณสมบัติที่พบได้ยากมากในหมู่มนุษย์ที่ยังมีลมหายใจ"',
       choices: [
@@ -290,6 +318,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขาเก็บระฆังลงในกล่องบุผ้ากำมะหยี่สีเทา\n\n"น่าสนใจ... คุณไม่ได้ปิดหูเหมือนตัวอย่างรายก่อนๆ" เขาหันหลังเดินออกจากกรงอย่างเรียบร้อย ทิ้งเสียงก้องบางๆ ค้างไว้ในกะโหลกของคุณ',
           outcomeTag: '✦ The Choir · คลื่นความถี่ (ระยะที่ 1)',
+          choirPose: 'rosmarinus',
+          choirEmotion: 'smirk',
         },
         ...CHOIR_ESCAPE_CHOICES(1),
       ],
@@ -300,6 +330,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 1 · สังเกต',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (1/3) · อุณหภูมิของเลือด',
+      choirPose: 'cane',
+      choirEmotion: 'calm',
       introText:
         'ชายชุดคลุมขาววางถ้วยแก้วใส่น้ำแข็งบดไว้ข้างโต๊ะเหล็ก ก่อนกดแผ่นโลหะเย็นเฉียบลงบนหลังมือของคุณอย่างสุภาพ\n\n"ตัวอย่างทั่วไปจะมีไข้สูงเมื่อใกล้คืนจันทร์สีเลือด แต่ผิวของคุณกลับเย็นสม่ำเสมอเหมือนหินในห้องใต้ดิน"\n\nเขามองดูคราบไอน้ำที่เกาะขอบแก้วเงียบๆ\n\n"ขออนุญาตบันทึกระยะเวลาที่ชีพจรคืนตัวครับ"',
       choices: [
@@ -318,6 +350,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             '"คงที่เกินคาดครับ... แม้แต่ความหนาวเย็นก็แทบไม่ทำให้จังหวะหัวใจของคุณเปลี่ยนไป" เขาพับกระดาษเก็บใส่ซองอย่างระมัดระวัง',
           outcomeTag: '✦ The Choir · บันทึกอุณหภูมิ (ระยะที่ 1)',
+          choirPose: 'cane',
+          choirEmotion: 'calm',
         },
         ...CHOIR_ESCAPE_CHOICES(1),
       ],
@@ -328,6 +362,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 1 · สังเกต',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (1/3) · ตรวจคราบน้ำยาฆ่าเชื้อ',
+      choirPose: 'cane',
+      choirEmotion: 'syringe',
       introText:
         'เขาวางผ้าก๊อซสะอาดและขวดน้ำเกลือใสลงตรงช่องลูกกรงก่อนเริ่มเอ่ยด้วยน้ำเสียงราบเรียบ\n\n"ผู้ดูแลชั้นล่างรายงานว่ามีร่องรอยการกรีดเก็บเลือดเองภายในห้องนี้... ขออนุญาตตรวจรอยแผลเพื่อไม่ให้เกิดการติดเชื้อซึ่งอาจทำลายคุณภาพตัวอย่างครับ"\n\nปลายนิ้วสวมถุงมือขาวหยุดอยู่หน้าแขนของคุณ รอคอยอย่างอดทนและไร้ความเร่งรีบ',
       choices: [
@@ -346,6 +382,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขาซับรอบรอยแผลอย่างคล่องแคล่วและเย็นชา\n\n"รอยตัดเรียบดี แสดงว่าคุณยังมีสติครบถ้วน... หากต้องเก็บเลือดอีก โปรดรักษาความสะอาดให้มากกว่านี้นะครับ"',
           outcomeTag: '✦ The Choir · การดูแลตัวอย่าง (ระยะที่ 1)',
+          choirPose: 'stand',
+          choirEmotion: 'calm',
         },
         ...CHOIR_ESCAPE_CHOICES(1),
       ],
@@ -358,6 +396,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 2 · พึ่งพา',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (2/3) · สิ่งที่ทำให้ไม่แตกสลาย',
+      choirPose: 'rosmarinus',
+      choirEmotion: 'blush',
       introText:
         'คืนนี้เขาไม่ได้นำสมุดบันทึกเล่มหนาเข้ามาด้วย มีเพียงกล่องโลหะใบเล็กกับผ้าเช็ดหน้าขาวที่มีรอยเลือดจางๆ เปื้อนอยู่ตรงมุมผ้า\n\nลมหายใจของเขาช้าผิดปกติ ปลายนิ้วที่ปลดถุงมือออกสั่นไหวเป็นครั้งแรกเมื่อแตะลงบนขอบซี่กรง\n\n"เลือดของคุณไม่ได้มีไว้เพื่อมีชีวิตอยู่ตามปกติ"\n\nเขาเว้นจังหวะยาวนานก่อนเอ่ยต่อด้วยน้ำเสียงราบเรียบและเยือกเย็น\n\n"ด้วยคุณ เราเข้าใกล้สิ่งนั้นได้โดยยังไม่ต้องบ้าทั้งหมด... และนั่นหมายความว่าคุณไม่ควรเข้าไปใกล้นักล่าหรือผู้ใดที่พาความแปดเปื้อนเข้ามาอีก"',
       choices: [
@@ -377,6 +417,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เลือดสดของคุณถูกดูดเข้าสู่หลอดฉีดยาอย่างเร่งร้อนกว่าทุกครั้ง ทันทีที่เขาส่งมันเข้าสู่เส้นเลือดตัวเอง เสียงหายใจที่ติดขัดก็กลับมานิ่งสนิทจนน่าขนลุก\n\n"...ความเงียบกลับมาแล้ว"\n\nเขาค่อยๆ โน้มศีรษะลงใกล้ซี่กรงโดยไม่แตะต้องตัวคุณ\n\n"อย่าทำให้เราต้องแบ่งปันสิ่งที่สำคัญที่สุดให้ใครอีกเลยครับ"',
           outcomeTag: '✦ The Choir · การพึ่งพา (ระยะที่ 2)',
+          choirPose: 'rosmarinus',
+          choirEmotion: 'syringe',
         },
         {
           id: 'choir_s2_bargain',
@@ -394,6 +436,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขาเงียบไปอึดใจหนึ่ง ริมฝีปากยกขึ้นเพียงเล็กน้อยจนแทบไม่เรียกว่ารอยยิ้ม\n\n"เหนือท้องฟ้าของยาร์นัมไม่ได้ว่างเปล่าอย่างที่คนทั่วไปคิด พวกเราพยายามปลูกดวงตาไว้ข้างในศีรษะเพื่อให้เห็นมัน แต่สายตามนุษย์มักแตกสลายก่อนจะเข้าใจ"\n\nเขาลดขวดเลือดของคุณลงใส่กระเป๋าเสื้อด้านใน\n\n"ต่างจากคุณ... เลือดของคุณทำให้เราจ้องมันได้นานขึ้นอีกหนึ่งลมหายใจ"',
           outcomeTag: '✦ The Choir · ดวงตาภายใน (ระยะที่ 2)',
+          choirPose: 'dual',
+          choirEmotion: 'smirk',
         },
         ...CHOIR_ESCAPE_CHOICES(2),
       ],
@@ -404,6 +448,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 2 · พึ่งพา',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (2/3) · เสียงกระซิบที่เริ่มดังขึ้น',
+      choirPose: 'rosmarinus',
+      choirEmotion: 'blush',
       introText:
         'หลอดแก้วในมือของเขาชนกันดังกรุ๊งกริ๊งเบาๆ ใต้ผ้าคาดตามีคราบน้ำใสซึมออกมาเล็กน้อย\n\n"คืนนี้บนหอสูง... เสียงนั้นดังขึ้นจนผู้ช่วยอาวุโสคนหนึ่งฉีกบันทึกตัวเองทิ้งทั้งหมด"\n\nเขาสูดหายใจลึก พยายามคุมน้ำเสียงให้สุภาพดังเดิมทว่ากลับสั่นพร่า\n\n"ผมจำเป็นต้องใช้ตัวอย่างของคุณเพิ่มอีกเล็กน้อย เพื่อให้สายตายังจ้องต่อไปได้จนถึงเช้าครับ"',
       choices: [
@@ -423,6 +469,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขารีบปิดฝาหลอดแก้วอย่างเรียบร้อย เสียงลมหายใจกลับมานิ่งสนิทอีกครั้ง\n\n"ขอบคุณครับ... ดูเหมือนผมจะพึ่งพาความสงบจากเลือดของคุณมากเกินไปเสียแล้ว"',
           outcomeTag: '✦ The Choir · ตัวกรองความคลั่ง (ระยะที่ 2)',
+          choirPose: 'rosmarinus',
+          choirEmotion: 'syringe',
         },
         ...CHOIR_ESCAPE_CHOICES(2),
       ],
@@ -433,6 +481,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 2 · พึ่งพา',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (2/3) · ข้อห้ามเรื่องการปนเปื้อน',
+      choirPose: 'dual',
+      choirEmotion: 'smirk',
       introText:
         'เขาหยุดนิ่งเมื่อก้าวเข้าใกล้ประตูกรง ศีรษะเอียงเล็กน้อยราวกับกำลังตรวจสอบกลิ่นที่ลอยในอากาศ\n\n"คุณยังอนุญาตให้คนนอกเข้าใกล้เกินไป... ทั้งกลิ่นคาวอสูรของนักล่าและเลือดต้องสาปจากเคนเฮิร์สต์ ล้วนเพิ่มความเสี่ยงต่อการปนเปื้อน"\n\nน้ำเสียงยังนุ่มนวลแต่เด็ดขาด\n\n"หากคุณภาพตัวอย่างลดลง เราอาจจำเป็นต้องจำกัดสิทธิ์การเยี่ยมทั้งหมดครับ"',
       choices: [
@@ -451,6 +501,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             '"เป็นคำตอบที่มีเหตุผลครับ" เขาโค้งศีรษะลงเพียงเล็กน้อยก่อนถอยกลับไปในเงามืด "ความบริสุทธิ์ของเลือดคุณคือสิ่งเดียวที่ทำให้พวกเรายังคงมองขึ้นไปได้"',
           outcomeTag: '✦ The Choir · เขตกักกันสะอาด (ระยะที่ 2)',
+          choirPose: 'dual',
+          choirEmotion: 'smirk',
         },
         ...CHOIR_ESCAPE_CHOICES(2),
       ],
@@ -461,6 +513,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 2 · พึ่งพา',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (2/3) · ฉลากขวดแก้ว',
+      choirPose: 'cane',
+      choirEmotion: 'calm',
       introText:
         'เขาหยิบขวดแก้วสามใบออกมาเรียงบนโต๊ะเหล็ก ข้างขวดมีฉลากเขียนวันที่เรียงต่อกันเป็นระเบียบ\n\n"ผมเริ่มแยกเก็บเลือดของคุณไว้คนละชั้นกับตัวอย่างอื่นแล้ว"\n\nเขาไล่ปลายนิ้วไปตามขอบจุกขี้ผึ้งอย่างแผ่วเบา\n\n"บางคนบอกว่านี่คือความลำเอียงทางวิชาการ... แต่ถ้าคุณเห็นสิ่งที่ผมเห็นตอนไม่มีเลือดนี้ คุณจะเข้าใจครับ"',
       choices: [
@@ -479,6 +533,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขาหยุดนิ่งครู่หนึ่ง\n\n"ไม่ได้เปลี่ยนครับ... แต่ผมเริ่มลืมวิธีหลับตาโดยไม่ถือขวดนี้ไว้ข้างตัวแล้ว"\n\nคำพูดนั้นราบเรียบเกินกว่าจะเรียกว่าความกลัว แต่กลับทำให้ห้องขังเย็นลงกว่าเดิม',
           outcomeTag: '✦ The Choir · ขวดที่แยกเก็บ (ระยะที่ 2)',
+          choirPose: 'rosmarinus',
+          choirEmotion: 'blush',
         },
         ...CHOIR_ESCAPE_CHOICES(2),
       ],
@@ -491,6 +547,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 3 · ลุ่มหลง',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (3/3) · สะพานที่ยังไม่ตื่น',
+      choirPose: 'dual',
+      choirEmotion: 'smirk',
       introText:
         'ประตูลูกกรงไม่ถูกล็อคอีกต่อไปเมื่อเขาเดินเข้ามา แต่ความหนักอึ้งในอากาศกลับทำให้คุณไม่อาจก้าวผ่านออกไปได้\n\nผ้าคาดตาของเขาซึมไปด้วยสีเลือดจางๆ ทว่าน้ำเสียงกลับสงบนิ่งยิ่งกว่าทุกคืนที่ผ่านมา\n\n"ห้องขังนี้แคบเกินไปแล้วสำหรับสิ่งที่คุณเป็น... คุณไม่ใช่แค่ตัวอย่างที่ต้องจดบันทึกอีกต่อไป"\n\nเขาหยุดยืนตรงหน้าคุณ รักษาระยะห่างอย่างมีมารยาทราวกับกำลังยืนอยู่หน้าแท่นบูชา\n\n"คุณคือสะพาน คือภาชนะของสิ่งที่ยังไม่ตื่น และเราจะไม่ปล่อยให้ใครหน้าไหนนำคุณไปจาก The Choir... คุณจะก้าวขึ้นไปกับเราโดยดี หรือจะให้เราจัดการพาคุณขึ้นไปเองครับ"',
       choices: [
@@ -509,6 +567,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขาไม่รีบร้อนคว้าตัวคุณ เพียงแต่ผายมืออย่างสุภาพไปยังบันไดมืดที่ทอดขึ้นสู่ยอดมหาวิหาร\n\n"เป็นการตัดสินใจที่สุขุมครับ... คุณไม่ต้องกลัวความมืดข้างบนอีกต่อไป เพราะต่อจากนี้ หน้าที่ของคุณมีเพียงอย่างเดียว — คงสติของตัวเองไว้ เพื่อให้พวกเราได้มองทะลุผ่านม่านท้องฟ้าไปตลอดกาล"',
           outcomeTag: '✦ The Choir · ยอมจำนน (ระยะที่ 3)',
+          choirPose: 'dual',
+          choirEmotion: 'smirk',
           triggersEnding32: true,
           requiresControlOrDependenceForEnding: true,
         },
@@ -527,6 +587,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เป็นครั้งแรกในทุกค่ำคืนที่เขานิ่งเงียบนานเกินไป\n\nปลายนิ้วที่ไขว้ไว้ด้านหลังกระตุกเบาๆ ก่อนจะคลายลง\n\n"...การกลัวในสิ่งที่ยังไม่ตื่น ถือเป็นความระมัดระวังตามหลักวิทยาศาสตร์ครับ" น้ำเสียงของเขายังคงสุภาพ ทว่าเบื้องหลังผ้าคาดตานั้นกลับสั่นไหวจนคุณรู้สึกได้\n\n"และเพราะเหตุนั้นเอง เราจึงยิ่งปล่อยให้คุณหลุดออกจากสายตาไม่ได้"',
           outcomeTag: '✦ The Choir · รอยร้าวหลังผ้าคาดตา (ระยะที่ 3)',
+          choirPose: 'whip',
+          choirEmotion: 'blush',
         },
         ...CHOIR_ESCAPE_CHOICES(3),
       ],
@@ -537,6 +599,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 3 · ลุ่มหลง',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (3/3) · คำสั่งเคลื่อนย้ายถาวร',
+      choirPose: 'dual',
+      choirEmotion: 'smirk',
       introText:
         'เขาไม่ได้ถือสมุดบันทึกมาด้วยในคืนนี้ มีเพียงกุญแจทองเหลืองดอกยาวสำหรับประตูชั้นบนของมหาวิหารวางสงบอยู่บนฝ่ามือ\n\n"ห้องกระจกขุ่นใน Upper Cathedral Ward จัดเตรียมเสร็จแล้วครับ ไม่มีเสียงฝีเท้านักล่า ไม่มีเสียงกระดิ่งเคนเฮิร์สต์ และไม่มีสายตาจาก Mensis จะเอื้อมถึง"\n\nน้ำเสียงสุภาพจนน่าหวาดหวั่น\n\n"หากคุณยินยอมเป็นภาชนะที่นั่น เราจะยังคงรักษาชีวิตของคุณไว้อย่างดีที่สุด"',
       choices: [
@@ -555,6 +619,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขาปิดฝ่ามือรอบกุญแจก่อนผายมืออย่างนอบน้อม\n\n"นับแต่นี้ คุณจะไม่ถูกเรียกว่าตัวอย่างอีกแล้วครับ... คุณคือเกราะแห่งหอสูง"',
           outcomeTag: '✦ The Choir · ยอมจำนน (ระยะที่ 3)',
+          choirPose: 'dual',
+          choirEmotion: 'smirk',
           triggersEnding32: true,
           requiresControlOrDependenceForEnding: true,
         },
@@ -567,6 +633,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
       stageLabel: 'ระยะที่ 3 · ลุ่มหลง',
       speaker: CHOIR_SPEAKER,
       eventTag: '✦ The Choir (3/3) · สายตาที่มองย้อนกลับ',
+      choirPose: 'rosmarinus',
+      choirEmotion: 'blush',
       introText:
         'ขณะเตรียมหลอดฉีดยาในความมืด ชายชุดคลุมขาวชะงักค้างและถอยหลังไปครึ่งก้าวโดยไม่รู้ตัว\n\n"...เมื่อครู่ ผมไม่ได้ยินเสียงจากท้องฟ้าเลยครับ"\n\nเขาเอ่ยช้าๆ น้ำเสียงยังคุมไว้ให้เรียบแต่ปลายนิ้วกลับกำชายผ้าคลุมแน่น\n\n"ผมได้ยินเพียงเสียงจังหวะหัวใจของคุณสะท้อนออกมาแทน... สิ่งที่อยู่ในเลือดของคุณกำลังเริ่มตื่นขึ้นแล้ว และผมไม่สามารถปล่อยให้คุณเดินกลับออกไปเป็นคนธรรมดาได้อีก"',
       choices: [
@@ -585,6 +653,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             '"โปรดอย่าขยับครับ..." เขาเอ่ยด้วยเสียงที่ทั้งยำเกรงและครอบครอง "เราจะเฝ้าดูคุณจนกว่าคุณจะกลายเป็นสิ่งที่เราไม่อาจเข้าใจได้อีกต่อไป"',
           outcomeTag: '✦ The Choir · ยอมจำนน (ระยะที่ 3)',
+          choirPose: 'dual',
+          choirEmotion: 'smirk',
           triggersEnding32: true,
           requiresControlOrDependenceForEnding: true,
         },
@@ -604,6 +674,8 @@ export const CHOIR_STAGE_EVENTS: Record<ChoirStage, ChoirStageEvent[]> = {
           outcomeText:
             'เขาค่อยๆ ก้าวถอยหลังไปจนชิดประตูเหล็ก ความเงียบยาวนานกว่าทุกครั้งก่อนเอ่ยสั้นๆ\n\n"เข้าใจแล้วครับ... คืนนี้ผมจะไม่แตะต้องคุณ แต่เราทั้งคู่ต่างรู้ดีว่าประตูนี้ไม่มีวันเปิดทิ้งไว้ตลอดไป"',
           outcomeTag: '✦ The Choir · ยื้อเวลา (ระยะที่ 3)',
+          choirPose: 'whip',
+          choirEmotion: 'smirk',
         },
         ...CHOIR_ESCAPE_CHOICES(3),
       ],
@@ -637,6 +709,8 @@ export const CHOIR_INQUIRY_TOPICS: ChoirInquiryTopic[] = [
     sanityLoss: 4,
     insightGain: 2,
     eventTag: '✦ ถามไถ่ The Choir · ที่มาของคำสาปเลือด',
+    choirPose: 'cane',
+    choirEmotion: 'calm',
     responseText:
       'ชายชุดคลุมขาววางปากกาลงและตอบอย่างเป็นกลาง\n\n"เลือดโบราณไม่ได้ถูกขุดขึ้นมาเพื่อรักษาโรค แต่มันคือร่องรอยของสิ่งที่หลงเหลืออยู่ใต้สุสานเมื่อมนุษย์บังอาจหยิบมาฉีดเข้าเส้นเลือด สัญชาตญาณและดวงตาก็เริ่มฉีกออกจากกัน... เราไม่ได้สร้างคำสาปครับ เราแค่พยายามจัดการผลข้างเคียงของมัน"',
   },
@@ -647,6 +721,8 @@ export const CHOIR_INQUIRY_TOPICS: ChoirInquiryTopic[] = [
     sanityLoss: 5,
     insightGain: 2,
     eventTag: '✦ ถามไถ่ The Choir · Great Ones',
+    choirPose: 'rosmarinus',
+    choirEmotion: 'smirk',
     responseText:
       'เขานิ่งฟังเสียงลมเหนือเพดานครู่หนึ่งก่อนเอ่ยเสียงต่ำ\n\n"พวกเขาไม่ได้มองมนุษย์เหมือนศัตรู แต่เหมือนหยดน้ำบนกระจก บางตนโหยหาลูกหลาน บางตนเพียงแค่ลอยอยู่ตรงนั้นเกินกว่าร่างมนุษย์จะเข้าใจได้โดยไม่พัง... นั่นจึงเป็นเหตุผลว่าทำไมพวกเราต้องปลูกดวงตาไว้ข้างใน และต้องการเลือดของคุณเพื่อไม่ให้สายตาขาดผึง"',
   },
@@ -657,6 +733,8 @@ export const CHOIR_INQUIRY_TOPICS: ChoirInquiryTopic[] = [
     sanityLoss: 6,
     insightGain: 3,
     eventTag: '✦ ถามไถ่ The Choir · School of Mensis',
+    choirPose: 'whip',
+    choirEmotion: 'blush',
     responseText:
       'ปลายนิ้วใต้ถุงมือขาวกระตุกเบาๆ ทันทีที่ได้ยินคำถามนี้\n\n"The Choir พยายามฟังเสียงอย่างระมัดระวัง... แต่ Mensis พยายามตะโกนเรียกมันลงมาทั้งเมือง พวกเขาร้อยเรียงฝันร้ายจนไม่เหลือเส้นแบ่งระหว่างคนเป็นกับซากศพ หากคุณหลุดเข้าไปในมือของพวกเขา จะไม่มีการบันทึกชีพจร ไม่มีคำขออนุญาต มีเพียงการใช้จนไม่เหลือแม้แต่เถ้า"',
   },
@@ -667,6 +745,8 @@ export const CHOIR_INQUIRY_TOPICS: ChoirInquiryTopic[] = [
     sanityLoss: 6,
     insightGain: 3,
     eventTag: '✦ ถามไถ่ The Choir · อดีตของนักล่า',
+    choirPose: 'cane',
+    choirEmotion: 'smirk',
     responseText:
       'เขาก้มหน้าลงเล็กน้อย คล้ายกำลังเปิดแฟ้มเก่าในความทรงจำ\n\n"ก่อนจะถูกส่งลงมายืนหน้าห้องขังนี้ เขาเคยเป็นเพียงมือมีดที่ปฏิบัติตามคำสั่งศาสนจักรโดยไม่เคยตั้งคำถาม... เราไม่เคยคาดคิดว่าเขาจะเริ่มหันหลังให้บันทึกของเราเพื่อเฝ้าปกป้องตัวอย่างเพียงรายเดียว และในทางวิชาการ นั่นถือเป็นตัวแปรที่อันตรายมากครับ"',
   },
@@ -683,6 +763,8 @@ export function getChoirOfferOptions(stats: GameStats): ChoirOfferOption[] {
       consumeInventoryKey: 'brainFluid',
       statDelta: { choirAffinity: 12, insight: 1 },
       eventTag: '✦ ยื่นสิ่งของ · Brain Fluid',
+      choirPose: 'rosmarinus',
+      choirEmotion: 'syringe',
       responseText:
         'เขารับขวดแก้วขึ้นส่องกับแสงตะเกียงอย่างสุขุม ไม่มีรอยยิ้ม มีเพียงความพึงพอใจเชิงวิชาการ\n\n"ความบริสุทธิ์ของของเหลวระดับนี้หาได้ยากมากครับ ขอบคุณสำหรับตัวอย่างเสริม มันช่วยยืนยันสมมติฐานหลายข้อของเราได้โดยไม่จำเป็นต้องเพิ่มแรงกดดันกับคุณ"',
     });
@@ -709,6 +791,8 @@ export function getChoirOfferOptions(stats: GameStats): ChoirOfferOption[] {
       consumeInventoryKey: bloodKey,
       statDelta: { choirAffinity: 8 },
       eventTag: '✦ ยื่นสิ่งของ · ขวดเลือด',
+      choirPose: 'stand',
+      choirEmotion: 'syringe',
       responseText:
         'เขาหมุนขวดเลือดดูความหนืดอย่างใจเย็นแล้วผนึกจุกขี้ผึ้ง\n\n"การส่งมอบอย่างเป็นระบบช่วยลดความจำเป็นในการเจาะซ้ำครับ ผมจะบันทึกไว้ว่าคุณให้ความร่วมมือด้วยเหตุผล"',
     });
@@ -727,6 +811,8 @@ export function getChoirOfferOptions(stats: GameStats): ChoirOfferOption[] {
       letterFlagKey: 'choir_offered_letter_once',
       statDelta: { choirAffinity: 6, insight: 1 },
       eventTag: '✦ ยื่นสิ่งของ · สำเนาจดหมาย',
+      choirPose: 'cane',
+      choirEmotion: 'blush',
       responseText:
         'เขากวาดอ่านตัวอักษรอย่างรวดเร็ว ก่อนพับกระดาษเก็บเข้าอกเสื้อ\n\n"เอกสารเหล่านี้ไม่ควรตกมาถึงห้องขังชั้นล่างเลยครับ แต่การที่คุณส่งมันคืนให้ช่วยยืนยันว่ายังไม่มีฝ่ายอื่นแทรกแซงโดยเราไม่รู้ตัว"',
     });

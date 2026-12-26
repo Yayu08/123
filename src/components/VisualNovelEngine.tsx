@@ -30,6 +30,8 @@ import {
   AdellaPortraitEmotion,
   IosefkaPose,
   IosefkaPortraitEmotion,
+  ChoirPose,
+  ChoirPortraitEmotion,
   WeaponId,
   CrossCycleBetrayalTrace,
   MonsterId,
@@ -132,6 +134,7 @@ import { HYPOGEAN_GAOL_COPY, MONSTER_ENCOUNTER_COPY } from '../data/monsterEvent
 export { computeStatBadges };
 import { PixelSpriteStage, SlashFxState } from './PixelSpriteStage';
 import { DialoguePortraitBox, getDialoguePortraitLayoutMode } from './DialoguePortraitBox';
+import { isChoirInfatuated, resolveChoirPose } from '../utils/spriteProcessor';
 import { LocationBackground, LocationType } from './LocationBackground';
 import { PixelItemIcon } from './PixelItemIcon';
 import { BloodRitualModal, isCainhurstBloodUnlocked } from './BloodRitualModal';
@@ -460,6 +463,10 @@ export function VisualNovelEngine({
   const [iosefkaEmotionOverride, setIosefkaEmotionOverride] = useState<
     IosefkaPortraitEmotion | undefined
   >(undefined);
+  const [choirPoseOverride, setChoirPoseOverride] = useState<ChoirPose | undefined>(undefined);
+  const [choirEmotionOverride, setChoirEmotionOverride] = useState<
+    ChoirPortraitEmotion | undefined
+  >(undefined);
 
   // Break the 4th Wall Horror State (Stage 0-3, real-time clock, hijack/blackout state)
   const {
@@ -504,6 +511,7 @@ export function VisualNovelEngine({
   const pendingOutsideAlfredCheckRef = React.useRef<boolean>(false);
   const pendingResearchHallEscortRef = React.useRef<boolean>(false);
   const outsideAlfredRetreatedRef = React.useRef<boolean>(false);
+  const autoTriggeredChoirDayRef = React.useRef<number | null>(null);
   const [showGarden, setShowGarden] = useState<boolean>(false);
   const [showGallery, setShowGallery] = useState<boolean>(false);
   const [showSaveModal, setShowSaveModal] = useState<boolean>(false);
@@ -632,6 +640,15 @@ export function VisualNovelEngine({
       pendingEventQueueRef.current.push(fn);
     }
   };
+
+  const isChoirStandingAtCell =
+    currentLocation === 'cell' &&
+    !stats.hunterBetrayedChurch &&
+    !stats.isFugitiveMode &&
+    isChoirRouteUnlocked(stats) &&
+    stats.lastChoirVisitDay !== stats.day &&
+    (stats.timePhase === 'กลางวัน' || stats.timePhase === 'ยามเย็น') &&
+    stats.ap >= 1;
 
   useEffect(() => {
     return () => {
@@ -1980,6 +1997,7 @@ export function VisualNovelEngine({
     emotionOverrides?: {
       hunter?: HunterPortraitEmotion;
       crow?: CrowPortraitEmotion;
+      choir?: ChoirPortraitEmotion;
     }
   ) => {
     isSceneReadingRef.current = true;
@@ -1987,6 +2005,9 @@ export function VisualNovelEngine({
     hasChoicesRef.current = Boolean(customChoices && customChoices.length > 0);
     setSceneHunterEmotionOverride(emotionOverrides?.hunter);
     setSceneCrowEmotionOverride(emotionOverrides?.crow);
+    if (emotionOverrides?.choir !== undefined) {
+      setChoirEmotionOverride(emotionOverrides.choir);
+    }
     setLockedChoiceIntercepted({});
     setFourthWallWarning(null);
     if (speaker && speaker !== 'ผู้บรรยาย') {
@@ -2506,6 +2527,8 @@ export function VisualNovelEngine({
     setAdellaEmotionOverride(undefined);
     setIosefkaPoseOverride(undefined);
     setIosefkaEmotionOverride(undefined);
+    setChoirPoseOverride(undefined);
+    setChoirEmotionOverride(undefined);
     setFourthWallDirectGaze(false);
     setLockedChoiceIntercepted({});
     setFourthWallWarning(null);
@@ -2564,7 +2587,8 @@ export function VisualNovelEngine({
       activeCompanion === 'dweller' ||
       activeCompanion === 'arianna' ||
       activeCompanion === 'adella' ||
-      activeCompanion === 'iosefka'
+      activeCompanion === 'iosefka' ||
+      activeCompanion === 'choir'
     ) {
       // Immediately clear outside NPC sprite & lock when closing conversation so it never sticks on screen
       outsideNpcLockRef.current = null;
@@ -6261,6 +6285,9 @@ export function VisualNovelEngine({
           scholar_pending_choir_reaction: false,
           choir_mensis_anxiety_seen: true,
         });
+        setActiveCompanion('choir');
+        setChoirPoseOverride('whip');
+        setChoirEmotionOverride('blush');
         openResultReading(
           mensisEv.speaker,
           mensisEv.introText,
@@ -6270,19 +6297,26 @@ export function VisualNovelEngine({
               audioManager.playClick();
               ch(c.statDelta);
               if (c.setFlag) setStoryFlag(c.setFlag);
+              const isSilent = c.id === 'ch_mensis_silent';
+              setChoirPoseOverride(isSilent ? 'stand' : 'whip');
+              setChoirEmotionOverride(isSilent ? 'calm' : 'blush');
               openResultReading(
                 c.outcomeSpeaker,
                 c.outcomeText,
                 undefined,
                 mensisEv.eventTag,
                 computeStatBadges(c.statDelta),
-                true
+                true,
+                false,
+                { choir: isSilent ? 'calm' : 'blush' }
               );
             },
           })),
           mensisEv.eventTag,
           undefined,
-          true
+          true,
+          false,
+          { choir: 'blush' }
         );
         return;
       }
@@ -6294,6 +6328,16 @@ export function VisualNovelEngine({
         ...(stageResetNeeded ? getChoirEventResetFlags(ev.stage) : {}),
         [`choir_ev_${ev.id}`]: true,
       });
+
+      const introPose: ChoirPose =
+        ev.choirPose ??
+        (ev.stage === 3 ? 'dual' : (snap.choirAffinity ?? 0) >= 40 ? 'rosmarinus' : 'stand');
+      const introEmotion: ChoirPortraitEmotion = isChoirInfatuated(snap)
+        ? 'blush'
+        : ev.choirEmotion ?? 'syringe';
+      setActiveCompanion('choir');
+      setChoirPoseOverride(introPose);
+      setChoirEmotionOverride(introEmotion);
 
       openResultReading(
         ev.speaker,
@@ -6330,6 +6374,18 @@ export function VisualNovelEngine({
               Boolean(choice.triggersEnding32) &&
               (!choice.requiresControlOrDependenceForEnding || canTriggerEnding32(projected));
 
+            const outPose: ChoirPose =
+              choice.choirPose ??
+              ((projected.choirControl ?? 0) >= 50 ||
+              (projected.choirInsightDependence ?? 0) >= 50
+                ? 'dual'
+                : introPose);
+            const outEmotion: ChoirPortraitEmotion = isChoirInfatuated(projected)
+              ? 'blush'
+              : choice.choirEmotion ?? ((projected.choirControl ?? 0) >= 45 ? 'smirk' : 'calm');
+            setChoirPoseOverride(outPose);
+            setChoirEmotionOverride(outEmotion);
+
             openResultReading(
               choice.outcomeSpeaker,
               choice.outcomeText,
@@ -6342,27 +6398,34 @@ export function VisualNovelEngine({
                     {
                       text: 'ยังไม่ยอมจำนน... กลับห้องขังใต้ดินก่อน',
                       action: () => {
-                        viewModeRef.current = 'HUB';
-                        setViewMode('HUB');
+                        closeResultReading();
                       },
                     },
                   ]
                 : undefined,
               choice.outcomeTag,
               computeStatBadges(choice.statDelta),
-              true
+              true,
+              false,
+              { choir: outEmotion }
             );
           },
         })),
         ev.eventTag,
         undefined,
-        true
+        true,
+        false,
+        { choir: introEmotion }
       );
     };
 
     const openInquiryMenu = () => {
       const snap = statsRef.current;
       const curInsight = snap.insight ?? 0;
+      const inquiryEmotion: ChoirPortraitEmotion = isChoirInfatuated(snap) ? 'blush' : 'calm';
+      setActiveCompanion('choir');
+      setChoirPoseOverride('cane');
+      setChoirEmotionOverride(inquiryEmotion);
       openResultReading(
         CHOIR_SPEAKER,
         `"มีข้อสงสัยใดที่อยากบันทึกไว้ก่อนเริ่มการตรวจครับ"\n\n(ถามไถ่ได้วันละ 1 หัวข้อ · เสียสติและเพิ่ม Insight ตามความลึกของข้อมูล)`,
@@ -6388,13 +6451,25 @@ export function VisualNovelEngine({
                   choirAffinity: 3,
                 };
                 ch(delta);
+                const topicPose: ChoirPose = topic.choirPose ?? 'cane';
+                const projectedAfterAsk = {
+                  ...statsRef.current,
+                  choirAffinity: Math.min(100, (statsRef.current.choirAffinity ?? 0) + 3),
+                };
+                const topicEmotion: ChoirPortraitEmotion = isChoirInfatuated(projectedAfterAsk)
+                  ? 'blush'
+                  : topic.choirEmotion ?? 'calm';
+                setChoirPoseOverride(topicPose);
+                setChoirEmotionOverride(topicEmotion);
                 openResultReading(
                   CHOIR_SPEAKER,
                   topic.responseText,
                   undefined,
                   topic.eventTag,
                   computeStatBadges(delta),
-                  true
+                  true,
+                  false,
+                  { choir: topicEmotion }
                 );
               },
             };
@@ -6404,13 +6479,20 @@ export function VisualNovelEngine({
             action: () => handleChoirCellVisit(),
           },
         ],
-        '✦ The Choir · ถามไถ่'
+        '✦ The Choir · ถามไถ่',
+        undefined,
+        false,
+        false,
+        { choir: inquiryEmotion }
       );
     };
 
     const openOfferMenu = () => {
       const snap = statsRef.current;
       const items = getChoirOfferOptions(snap);
+      setActiveCompanion('choir');
+      setChoirPoseOverride('stand');
+      setChoirEmotionOverride('blush');
       openResultReading(
         CHOIR_SPEAKER,
         '"หากคุณมีตัวอย่างเสริมหรือเอกสารที่ควรส่งคืน โปรดยื่นผ่านช่องเหล็กนี้ครับ"\n\n(เพิ่มเฉพาะความเข้ากันกับ The Choir — ไม่เพิ่มการควบคุม)',
@@ -6421,6 +6503,7 @@ export function VisualNovelEngine({
               audioManager.playClick();
               setStats((prev) => ({
                 ...prev,
+                lastChoirVisitDay: prev.day,
                 inventory: opt.consumeInventoryKey
                   ? {
                       ...prev.inventory,
@@ -6432,16 +6515,25 @@ export function VisualNovelEngine({
                   : prev.inventory,
                 storyFlags: {
                   ...(prev.storyFlags || {}),
+                  choir_visited_pending_hunter_jealousy: true,
+                  choir_visited_pending_crow_jealousy: true,
                   ...(opt.letterFlagKey ? { [opt.letterFlagKey]: true } : {}),
                 },
               }));
               ch(opt.statDelta);
+              const optPose: ChoirPose = opt.choirPose ?? 'stand';
+              const optEmotion: ChoirPortraitEmotion = opt.choirEmotion ?? 'syringe';
+              setChoirPoseOverride(optPose);
+              setChoirEmotionOverride(optEmotion);
               openResultReading(
                 CHOIR_SPEAKER,
                 opt.responseText,
                 undefined,
                 opt.eventTag,
-                computeStatBadges(opt.statDelta)
+                computeStatBadges(opt.statDelta),
+                false,
+                false,
+                { choir: optEmotion }
               );
             },
           })),
@@ -6450,11 +6542,19 @@ export function VisualNovelEngine({
             action: () => handleChoirCellVisit(),
           },
         ],
-        '✦ The Choir · ยื่นสิ่งของ'
+        '✦ The Choir · ยื่นสิ่งของ',
+        undefined,
+        false,
+        false,
+        { choir: 'blush' }
       );
     };
 
+    const greetingEmotion: ChoirPortraitEmotion = isChoirInfatuated(curSnap) ? 'blush' : 'calm';
     audioManager.playClick();
+    setActiveCompanion('choir');
+    setChoirPoseOverride('stand');
+    setChoirEmotionOverride(greetingEmotion);
     openResultReading(
       CHOIR_SPEAKER,
       `ชายชุดคลุมขาวหยุดยืนตรงหน้าซี่กรงด้วยท่าทีสุภาพและเยือกเย็น\n\nสถานะปัจจุบัน: ระยะ${choirSummary.stageName} · ${choirSummary.tendencyLabel}\n\n"คุณต้องการเริ่มขั้นตอนใดในคืนนี้ครับ"`,
@@ -6486,12 +6586,17 @@ export function VisualNovelEngine({
             markChoirVisitedToday();
             const delta = { choirControl: -8, churchSuspicion: 6, sanity: -1 };
             ch(delta);
+            setChoirPoseOverride('whip');
+            setChoirEmotionOverride('smirk');
             openResultReading(
               CHOIR_SPEAKER,
               'เขาบันทึกคำบอกเล่าบิดเบือนของคุณลงบนกระดาษอย่างเรียบเฉย\n\n"ค่าตัวเลขดูผิดเพี้ยนไปมาก เราคงต้องแจ้งหัวหน้าเวรตรวจสอบเพิ่มเติม แต่คืนนี้จะหยุดไว้เท่านี้ครับ"',
               undefined,
               '✦ The Choir · ข้อมูลเท็จ',
-              computeStatBadges(delta)
+              computeStatBadges(delta),
+              false,
+              false,
+              { choir: 'smirk' }
             );
           },
         },
@@ -6503,19 +6608,93 @@ export function VisualNovelEngine({
             markChoirVisitedToday();
             const delta = { choirControl: -5, hp: -4, sanity: -2 };
             ch(delta);
+            setChoirPoseOverride('whip');
+            setChoirEmotionOverride('calm');
             openResultReading(
               CHOIR_SPEAKER,
               'เข็มถูกถอนออกช้าๆ พร้อมรอยเจ็บแปลบบนข้อพับแขน\n\n"รับทราบครับ การฝืนร่างกายที่อ่อนล้าเกินไปไม่เป็นผลดีต่อข้อมูล พักแขนไว้ก่อนเถิด"',
               undefined,
               '✦ The Choir · ชะลอการทดลอง',
-              computeStatBadges(delta)
+              computeStatBadges(delta),
+              false,
+              false,
+              { choir: 'calm' }
             );
           },
         },
+        {
+          text: 'ขอตรวจดูสภาพห้องขังสักครู่ (ผู้ส่งสารยังคงยืนรอหน้าซี่กรง)',
+          action: () => {
+            audioManager.playClick();
+            closeResultReading();
+          },
+        },
       ],
-      '✦ The Choir · ผู้ส่งสารหน้าซี่กรง'
+      '✦ The Choir · ผู้ส่งสารหน้าซี่กรง',
+      undefined,
+      false,
+      false,
+      { choir: greetingEmotion }
     );
   };
+
+  // Automatic Daily Choir Envoy Visit (Daytime / Dusk at cell bars — no manual summon button)
+  useEffect(() => {
+    if (
+      !isChoirStandingAtCell ||
+      viewMode !== 'HUB' ||
+      isSleeping ||
+      Boolean(activeQTE) ||
+      Boolean(activeInlineChapelQTE) ||
+      Boolean(activeEpilogue) ||
+      showEnding30Glitch ||
+      showExploration ||
+      showGarden ||
+      showBloodRitual ||
+      showMedicalCrafting ||
+      showInventory ||
+      showRelationships ||
+      showGiftModal
+    ) {
+      return;
+    }
+    if (autoTriggeredChoirDayRef.current === stats.day) {
+      return;
+    }
+    autoTriggeredChoirDayRef.current = stats.day;
+    const timer = window.setTimeout(() => {
+      const snap = statsRef.current;
+      if (
+        currentLocation === 'cell' &&
+        !snap.hunterBetrayedChurch &&
+        !snap.isFugitiveMode &&
+        isChoirRouteUnlocked(snap) &&
+        snap.lastChoirVisitDay !== snap.day &&
+        (snap.timePhase === 'กลางวัน' || snap.timePhase === 'ยามเย็น') &&
+        snap.ap >= 1
+      ) {
+        enqueueOrRunEvent(() => handleChoirCellVisit());
+      }
+    }, 240);
+    return () => window.clearTimeout(timer);
+  }, [
+    isChoirStandingAtCell,
+    stats.day,
+    currentLocation,
+    viewMode,
+    isSleeping,
+    activeQTE,
+    activeInlineChapelQTE,
+    activeEpilogue,
+    showEnding30Glitch,
+    showExploration,
+    showGarden,
+    showBloodRitual,
+    showMedicalCrafting,
+    showInventory,
+    showRelationships,
+    showGiftModal,
+  ]);
 
   // Action 3: Healing Church Blood Ministration & Alchemy Ritual (-2 AP)
   const handleBloodRitualExecute = (
@@ -7727,6 +7906,9 @@ export function VisualNovelEngine({
               },
             }));
           }
+          setActiveCompanion('choir');
+          setChoirPoseOverride(choirObsessedNow ? 'whip' : 'rosmarinus');
+          setChoirEmotionOverride(choirObsessedNow ? 'smirk' : 'syringe');
           openResultReading(
             choirObsessedNow ? 'นักบวชระดับสูงผู้เสพติดโลหิต · The Choir' : 'นักวิจัยระดับสูง The Choir',
             choirObsessedNow
@@ -7763,7 +7945,10 @@ export function VisualNovelEngine({
               },
             ],
             '👁️ หอวิจัย: แผนสร้าง Great One เทียมของ The Choir',
-            [...computeStatBadges(delta), ...extraBadges]
+            [...computeStatBadges(delta), ...extraBadges],
+            false,
+            false,
+            { choir: choirObsessedNow ? 'smirk' : 'syringe' }
           );
         };
         if (maybeTriggerSoloQTE('church_altar', (p, eb) => resolveChoirConfront(p, eb))) {
@@ -10789,6 +10974,10 @@ export function VisualNovelEngine({
   // Male Hunter Yandere Lockdown when attempting to sneak out (Obsession >= 65 or ??? >= 60)
   const handleTryOpenExploration = () => {
     const cur = statsRef.current;
+    if (isChoirStandingAtCell) {
+      showToast('ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน', '🔒');
+      return;
+    }
     if (!isExplorationUnlocked(cur.day)) {
       showToast(EARLY_GAME_LOCK_MESSAGES.exploration, '🔒');
       return;
@@ -11578,7 +11767,8 @@ export function VisualNovelEngine({
     viewMode === 'RESULT_READING' ||
     Boolean(liveChatCompanion) ||
     Boolean(activeQTE) ||
-    Boolean(activeInlineChapelQTE);
+    Boolean(activeInlineChapelQTE) ||
+    isChoirStandingAtCell;
   const isNoteOrSlipInReading =
     readingContent.speaker.includes('เศษกระดาษ') ||
     readingContent.speaker.includes('สาส์นลับ') ||
@@ -12138,7 +12328,9 @@ export function VisualNovelEngine({
                       : 'bg-amber-950/70 hover:bg-amber-900 border-amber-800 text-amber-200 cursor-pointer'
                   }`}
                   title={
-                    isPhaseControlLocked
+                    isChoirStandingAtCell
+                      ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                      : isPhaseControlLocked
                       ? 'กรุณาอ่านบทสนทนาปัจจุบันให้จบก่อนเปลี่ยนช่วงเวลา'
                       : 'ข้ามช่วงเวลาถัดไป (ก้าวข้ามตามระดับ AP)'
                   }
@@ -12202,22 +12394,32 @@ export function VisualNovelEngine({
                     <div className="grid grid-cols-2 gap-2">
                       <button
                         type="button"
+                        disabled={isChoirStandingAtCell}
                         onClick={() => {
                           setMobileMenuOpen(false);
                           audioManager.playClick();
+                          if (isChoirStandingAtCell) {
+                            showToast(
+                              'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน',
+                              '🔒'
+                            );
+                            return;
+                          }
                           if (!isGardenUnlocked(stats.day)) {
                             showToast(EARLY_GAME_LOCK_MESSAGES.garden, '🔒');
                             return;
                           }
                           setShowGarden(true);
                         }}
-                        className={`min-h-[44px] flex items-center gap-2 px-3 py-2 border rounded-lg text-xs font-semibold cursor-pointer ${
-                          isGardenUnlocked(stats.day)
-                            ? 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-800 text-emerald-200'
-                            : 'bg-zinc-950/80 border-zinc-800 text-zinc-500'
+                        className={`min-h-[44px] flex items-center gap-2 px-3 py-2 border rounded-lg text-xs font-semibold ${
+                          isChoirStandingAtCell
+                            ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
+                            : isGardenUnlocked(stats.day)
+                            ? 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-800 text-emerald-200 cursor-pointer'
+                            : 'bg-zinc-950/80 border-zinc-800 text-zinc-500 cursor-pointer'
                         }`}
                       >
-                        {isGardenUnlocked(stats.day) ? (
+                        {isGardenUnlocked(stats.day) && !isChoirStandingAtCell ? (
                           <Sprout className="w-4 h-4 text-emerald-400 shrink-0" />
                         ) : (
                           <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
@@ -12360,6 +12562,7 @@ export function VisualNovelEngine({
                           markSaveJustLoaded();
                           playerActedAfterLoadRef.current = false;
                           ending30FiredRef.current = false;
+                          autoTriggeredChoirDayRef.current = null;
                           prevMaxAwareRef.current = Math.max(
                             loaded.stats.hunterAwareness ?? 0,
                             loaded.stats.crowAwareness ?? 0
@@ -12638,7 +12841,9 @@ export function VisualNovelEngine({
                         : 'bg-amber-950/60 hover:bg-amber-900 border-amber-800 text-amber-200 cursor-pointer'
                     }`}
                     title={
-                      isPhaseControlLocked
+                      isChoirStandingAtCell
+                        ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                        : isPhaseControlLocked
                         ? 'กรุณาอ่านบทสนทนาปัจจุบันให้จบก่อนเปลี่ยนช่วงเวลา'
                         : 'ข้ามช่วงเวลาถัดไป (ก้าวข้ามตามระดับ AP)'
                     }
@@ -12676,6 +12881,7 @@ export function VisualNovelEngine({
                     markSaveJustLoaded();
                     playerActedAfterLoadRef.current = false;
                     ending30FiredRef.current = false;
+                    autoTriggeredChoirDayRef.current = null;
                     prevMaxAwareRef.current = Math.max(
                       loaded.stats.hunterAwareness ?? 0,
                       loaded.stats.crowAwareness ?? 0
@@ -12728,8 +12934,16 @@ export function VisualNovelEngine({
                 </button>
 
                 <button
+                  disabled={isChoirStandingAtCell}
                   onClick={() => {
                     audioManager.playClick();
+                    if (isChoirStandingAtCell) {
+                      showToast(
+                        'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน',
+                        '🔒'
+                      );
+                      return;
+                    }
                     if (!isGardenUnlocked(stats.day)) {
                       showToast(EARLY_GAME_LOCK_MESSAGES.garden, '🔒');
                       return;
@@ -12737,17 +12951,21 @@ export function VisualNovelEngine({
                     setShowGarden(true);
                   }}
                   title={
-                    isGardenUnlocked(stats.day)
+                    isChoirStandingAtCell
+                      ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                      : isGardenUnlocked(stats.day)
                       ? 'แปลงสมุนไพรริมกำแพง'
                       : EARLY_GAME_LOCK_MESSAGES.garden
                   }
-                  className={`min-h-[36px] flex items-center space-x-1 px-2.5 py-1 border rounded text-xs transition cursor-pointer ${
-                    isGardenUnlocked(stats.day)
-                      ? 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-800 text-emerald-300'
-                      : 'bg-zinc-950/80 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                  className={`min-h-[36px] flex items-center space-x-1 px-2.5 py-1 border rounded text-xs transition ${
+                    isChoirStandingAtCell
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
+                      : isGardenUnlocked(stats.day)
+                      ? 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-800 text-emerald-300 cursor-pointer'
+                      : 'bg-zinc-950/80 border-zinc-800 text-zinc-500 hover:border-zinc-700 cursor-pointer'
                   }`}
                 >
-                  {isGardenUnlocked(stats.day) ? (
+                  {isGardenUnlocked(stats.day) && !isChoirStandingAtCell ? (
                     <Sprout className="w-3.5 h-3.5 text-emerald-400" />
                   ) : (
                     <Lock className="w-3.5 h-3.5 text-zinc-500" />
@@ -12954,7 +13172,7 @@ export function VisualNovelEngine({
           );
         })()}
         <PixelSpriteStage
-          companion={activeCompanion}
+          companion={viewMode === 'HUB' && isChoirStandingAtCell ? 'choir' : activeCompanion}
           hunterPose={currentPose}
           crowPoseOverride={crowPoseOverride}
           eileenPoseOverride={eileenPoseOverride}
@@ -12966,10 +13184,13 @@ export function VisualNovelEngine({
           ariannaPoseOverride={ariannaPoseOverride}
           adellaPoseOverride={adellaPoseOverride}
           iosefkaPoseOverride={iosefkaPoseOverride}
+          choirPoseOverride={
+            choirPoseOverride ?? (isChoirStandingAtCell ? resolveChoirPose(stats, 'stand') : undefined)
+          }
           crowAffinity={stats.crowAffinity}
           crowGuardedness={stats.crowGuardedness}
           hunterObsession={stats.obsession}
-          isHunterPresent={stats.isHunterPresent || isActiveHunterScene}
+          isHunterPresent={(stats.isHunterPresent || isActiveHunterScene) && !isChoirStandingAtCell}
           hideCharacter={
             Boolean(activeSceneCgSrc) ||
             Boolean(activeMonster && activeMonster.pose !== 'fall') ||
@@ -13033,6 +13254,7 @@ export function VisualNovelEngine({
 
       {/* Face Hover / Touch-Hold Sensor Hitbox (>3s poke reaction on Desktop & Mobile/iPad) */}
       {!hideUiMode &&
+        !isChoirStandingAtCell &&
         (activeCompanion === 'crow' ||
           (activeCompanion === 'hunter' &&
             stats.isHunterPresent &&
@@ -13114,6 +13336,7 @@ export function VisualNovelEngine({
                   ariannaPoseOverride={ariannaPoseOverride}
                   adellaPoseOverride={adellaPoseOverride}
                   iosefkaPoseOverride={iosefkaPoseOverride}
+                  choirPoseOverride={choirPoseOverride}
                   stats={portraitStats}
                   fourthWallDirectGaze={fourthWallDirectGaze}
                   speakPulseKey={speakPulseKey}
@@ -13134,6 +13357,7 @@ export function VisualNovelEngine({
                   ariannaEmotionOverride={ariannaEmotionOverride}
                   adellaEmotionOverride={adellaEmotionOverride}
                   iosefkaEmotionOverride={iosefkaEmotionOverride}
+                  choirEmotionOverride={choirEmotionOverride}
                   hide={portraitHidden}
                 />
               </div>
@@ -13958,6 +14182,8 @@ export function VisualNovelEngine({
                 <span className="text-[10px] sm:text-[11px] font-mono text-zinc-400">
                   {currentLocation === 'hunter_safehouse'
                     ? `🔥 การไล่ล่าของศาสนจักร ${stats.churchSuspicion}/100 · ยกเลิกการเจาะเลือดหอวิจัย`
+                    : isChoirStandingAtCell
+                    ? '👁️ ผู้ส่งสารแห่ง The Choir ยืนเฝ้าหน้าซี่กรง (นักล่าหลีกทางออกไปชั่วคราว)'
                     : stats.isHunterPresent
                     ? fourthWallStage >= 2
                       ? 'สายตาของเขามองทะลุเงา... ราวกับเห็นสิ่งใดซ่อนอยู่หลังนัยน์ตาคุณ'
@@ -13971,6 +14197,8 @@ export function VisualNovelEngine({
               <p className="text-xs sm:text-sm text-zinc-300 font-serif leading-relaxed line-clamp-2 sm:line-clamp-none">
                 {stats.ap === 0
                   ? 'แต้มการกระทำ (AP) ในช่วงเวลานี้หมดลงแล้ว โปรดกดปุ่ม "หลับตาพักผ่อน" ด้านล่างเพื่อก้าวข้ามคืนสู่วันใหม่'
+                  : isChoirStandingAtCell
+                  ? 'ผู้ส่งสารแห่ง The Choir ในชุดคลุมขาวเดินลงมายืนเฝ้าหน้าซี่กรงด้วยท่าทีสุภาพแต่เข้มงวด นักล่าถอยหลีกทางออกจากห้องขังชั่วคราว... คุณไม่สามารถทำกิจกรรมอิสระใดๆ ได้จนกว่าจะทำรายการกับผู้ส่งสารให้เสร็จสิ้น'
                   : currentLocation === 'hunter_safehouse'
                   ? stats.isHunterPresent
                     ? fourthWallStage >= 2
@@ -13994,9 +14222,14 @@ export function VisualNovelEngine({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-2.5 pt-1">
                 <button
                   onClick={handleTalkToHunter}
-                  disabled={stats.ap < 1 || !stats.isHunterPresent}
+                  disabled={stats.ap < 1 || !stats.isHunterPresent || isChoirStandingAtCell}
+                  title={
+                    isChoirStandingAtCell
+                      ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง (นักล่าหลีกทางชั่วคราว)'
+                      : undefined
+                  }
                   className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
-                    stats.ap < 1 || !stats.isHunterPresent
+                    stats.ap < 1 || !stats.isHunterPresent || isChoirStandingAtCell
                       ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
                       : fourthWallStage >= 2
                       ? 'bg-rose-950/40 hover:bg-[#881337]/50 border-rose-800/80 hover:border-rose-500 text-rose-100 cursor-pointer'
@@ -14011,7 +14244,9 @@ export function VisualNovelEngine({
                         : fourthWallStage >= 2
                         ? 'สบตาเอ่ยถามท่ามกลางความมืด (-1 AP)'
                         : 'พูดคุยกับนักล่า (-1 AP)'}{' '}
-                      {!stats.isHunterPresent && '(นักล่าไม่อยู่ในห้องขัง)'}
+                      {isChoirStandingAtCell
+                        ? '(นักล่าหลีกทางให้ผู้ส่งสาร)'
+                        : !stats.isHunterPresent && '(นักล่าไม่อยู่ในห้องขัง)'}
                     </span>
                   </div>
                   <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
@@ -14021,13 +14256,15 @@ export function VisualNovelEngine({
                   const treatedToday = stats.lastTreatDayHunter === stats.day;
                   const hasMed = hasWoundCareSupply(stats.inventory);
                   const hunterTreatDisabled =
-                    !stats.isHunterPresent || treatedToday || !hasMed || stats.ap < 1;
+                    isChoirStandingAtCell || !stats.isHunterPresent || treatedToday || !hasMed || stats.ap < 1;
                   return (
                     <button
                       onClick={handleTreatHunter}
                       disabled={hunterTreatDisabled}
                       title={
-                        !stats.isHunterPresent
+                        isChoirStandingAtCell
+                          ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง (นักล่าหลีกทางชั่วคราว)'
+                          : !stats.isHunterPresent
                           ? 'นักล่าไม่อยู่ในห้องขัง'
                           : treatedToday
                           ? 'ทำแผลให้นักล่าแล้ววันนี้ (1 ครั้ง/วัน)'
@@ -14050,7 +14287,9 @@ export function VisualNovelEngine({
                           }`}
                         />
                         <span className="truncate">
-                          {!stats.isHunterPresent
+                          {isChoirStandingAtCell
+                            ? 'ทำแผลดูแลอาการบาดเจ็บ (นักล่าหลีกทางให้ผู้ส่งสาร)'
+                            : !stats.isHunterPresent
                             ? 'ทำแผลดูแลอาการบาดเจ็บ (นักล่าไม่อยู่ในห้องขัง)'
                             : treatedToday
                             ? 'ทำแผลให้นักล่าแล้ววันนี้ (1/1)'
@@ -14071,12 +14310,22 @@ export function VisualNovelEngine({
                 <button
                   onClick={() => {
                     audioManager.playClick();
+                    if (isChoirStandingAtCell) return;
                     setShowBloodRitual(true);
                   }}
-                  disabled={stats.ap < (currentLocation === 'hunter_safehouse' ? 1 : 2)}
-                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                  disabled={
+                    isChoirStandingAtCell ||
                     stats.ap < (currentLocation === 'hunter_safehouse' ? 1 : 2)
-                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                  }
+                  title={
+                    isChoirStandingAtCell
+                      ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                      : undefined
+                  }
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    isChoirStandingAtCell ||
+                    stats.ap < (currentLocation === 'hunter_safehouse' ? 1 : 2)
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
                       : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
                   }`}
                 >
@@ -14092,7 +14341,9 @@ export function VisualNovelEngine({
                         : 'ถ่ายเลือดลงขวดเก็บไว้ (-2 AP)'}
                     </span>
                   </div>
-                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                  {!isChoirStandingAtCell && (
+                    <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                  )}
                 </button>
 
                 <button
@@ -14101,16 +14352,21 @@ export function VisualNovelEngine({
                     handleTryOpenExploration();
                   }}
                   disabled={
-                    isExplorationUnlocked(stats.day) &&
-                    stats.ap < (currentLocation === 'hunter_safehouse' ? 2 : 3)
+                    isChoirStandingAtCell ||
+                    (isExplorationUnlocked(stats.day) &&
+                      stats.ap < (currentLocation === 'hunter_safehouse' ? 2 : 3))
                   }
                   title={
-                    isExplorationUnlocked(stats.day)
+                    isChoirStandingAtCell
+                      ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                      : isExplorationUnlocked(stats.day)
                       ? undefined
                       : EARLY_GAME_LOCK_MESSAGES.exploration
                   }
                   className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
-                    !isExplorationUnlocked(stats.day)
+                    isChoirStandingAtCell
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
+                      : !isExplorationUnlocked(stats.day)
                       ? 'bg-zinc-950/90 border-zinc-800/80 text-zinc-500 hover:border-zinc-700 cursor-pointer'
                       : stats.ap < (currentLocation === 'hunter_safehouse' ? 2 : 3)
                       ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
@@ -14118,7 +14374,7 @@ export function VisualNovelEngine({
                   }`}
                 >
                   <div className="flex items-center space-x-2">
-                    {isExplorationUnlocked(stats.day) ? (
+                    {isExplorationUnlocked(stats.day) && !isChoirStandingAtCell ? (
                       <Compass className="w-4 h-4 text-amber-500 shrink-0" />
                     ) : (
                       <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
@@ -14131,7 +14387,7 @@ export function VisualNovelEngine({
                         : 'แอบลอบออกไปข้างนอก (4 สถานที่) (-3 AP)'}
                     </span>
                   </div>
-                  {isExplorationUnlocked(stats.day) && (
+                  {isExplorationUnlocked(stats.day) && !isChoirStandingAtCell && (
                     <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
                   )}
                 </button>
@@ -14143,10 +14399,15 @@ export function VisualNovelEngine({
                     <button
                       type="button"
                       onClick={handleWaitInSilence}
-                      disabled={stats.ap < 1}
+                      disabled={stats.ap < 1 || isChoirStandingAtCell}
+                      title={
+                        isChoirStandingAtCell
+                          ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                          : undefined
+                      }
                       className={`text-left min-h-[42px] px-3 py-2 rounded text-xs font-serif border transition flex items-center gap-2 ${
-                        stats.ap < 1
-                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                        stats.ap < 1 || isChoirStandingAtCell
+                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
                           : 'bg-zinc-900/85 hover:bg-zinc-800/90 border-zinc-700/80 hover:border-zinc-500 text-zinc-200 cursor-pointer'
                       }`}
                     >
@@ -14156,10 +14417,15 @@ export function VisualNovelEngine({
                     <button
                       type="button"
                       onClick={handleInspectCell}
-                      disabled={stats.ap < 1}
+                      disabled={stats.ap < 1 || isChoirStandingAtCell}
+                      title={
+                        isChoirStandingAtCell
+                          ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                          : undefined
+                      }
                       className={`text-left min-h-[42px] px-3 py-2 rounded text-xs font-serif border transition flex items-center gap-2 ${
-                        stats.ap < 1
-                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                        stats.ap < 1 || isChoirStandingAtCell
+                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
                           : 'bg-zinc-900/85 hover:bg-zinc-800/90 border-zinc-700/80 hover:border-amber-700/60 text-zinc-200 cursor-pointer'
                       }`}
                     >
@@ -14169,10 +14435,15 @@ export function VisualNovelEngine({
                     <button
                       type="button"
                       onClick={handleReadCellNotes}
-                      disabled={stats.ap < 1}
+                      disabled={stats.ap < 1 || isChoirStandingAtCell}
+                      title={
+                        isChoirStandingAtCell
+                          ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                          : undefined
+                      }
                       className={`text-left min-h-[42px] px-3 py-2 rounded text-xs font-serif border transition flex items-center gap-2 ${
-                        stats.ap < 1
-                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                        stats.ap < 1 || isChoirStandingAtCell
+                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
                           : 'bg-zinc-900/85 hover:bg-zinc-800/90 border-zinc-700/80 hover:border-indigo-700/60 text-zinc-200 cursor-pointer'
                       }`}
                     >
@@ -14182,46 +14453,21 @@ export function VisualNovelEngine({
                       </span>
                     </button>
                   </div>
-                  {!stats.hunterBetrayedChurch && (
+                  {isChoirStandingAtCell && (
                     <button
                       type="button"
                       onClick={handleChoirCellVisit}
-                      disabled={
-                        isChoirRouteUnlocked(stats) &&
-                        (stats.ap < 1 || stats.lastChoirVisitDay === stats.day)
-                      }
-                      title={
-                        isChoirRouteUnlocked(stats)
-                          ? 'ผู้ส่งสารแห่ง The Choir ลงมาเก็บเลือดและบันทึกค่าความต้านทานความคลั่ง'
-                          : CHOIR_LOCK_REASON
-                      }
-                      className={`w-full text-left min-h-[40px] px-3.5 py-2 rounded text-xs font-serif border transition flex items-center justify-between gap-2 ${
-                        !isChoirRouteUnlocked(stats)
-                          ? 'bg-zinc-950/90 border-zinc-800/80 text-zinc-500 hover:border-zinc-700 cursor-pointer'
-                          : stats.ap < 1 || stats.lastChoirVisitDay === stats.day
-                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
-                          : 'bg-slate-950/90 hover:bg-slate-900 border-slate-700/80 hover:border-slate-400/70 text-slate-200 cursor-pointer'
-                      }`}
+                      className="w-full text-left min-h-[42px] px-3.5 py-2 rounded text-xs font-serif border border-indigo-500/80 bg-indigo-950/60 hover:bg-indigo-900/70 text-indigo-100 shadow-[0_0_16px_rgba(99,102,241,0.3)] transition flex items-center justify-between gap-2 cursor-pointer"
                     >
                       <div className="flex items-center gap-2 min-w-0">
-                        {isChoirRouteUnlocked(stats) ? (
-                          <Eye className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                        ) : (
-                          <Lock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                        )}
-                        <span className="truncate">
-                          {!isChoirRouteUnlocked(stats)
-                            ? 'ผู้ส่งสารแห่ง The Choir (ยังไม่ปลดล็อคจนถึงวันที่ 4)'
-                            : stats.lastChoirVisitDay === stats.day
-                            ? 'ผู้ส่งสารแห่ง The Choir (ตรวจแล้ววันนี้)'
-                            : `ผู้ส่งสารแห่ง The Choir · ระยะ ${getChoirStage(stats)} (${getChoirStageName(getChoirStage(stats))}) (-1 AP)`}
+                        <Eye className="w-4 h-4 text-indigo-300 animate-pulse shrink-0" />
+                        <span className="truncate font-semibold">
+                          สนทนา / ทำรายการกับผู้ส่งสารแห่ง The Choir (กำลังยืนรอหน้าซี่กรง)
                         </span>
                       </div>
-                      {isChoirRouteUnlocked(stats) && stats.lastChoirVisitDay !== stats.day && (
-                        <span className="text-[11px] font-mono text-slate-400 shrink-0">
-                          1 ครั้ง/วัน
-                        </span>
-                      )}
+                      <span className="text-[11px] font-mono text-indigo-200 shrink-0">
+                        ระยะ {getChoirStage(stats)} · {getChoirStageName(getChoirStage(stats))}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -14233,9 +14479,9 @@ export function VisualNovelEngine({
                     audioManager.playClick();
                     setShowGiftModal(true);
                   }}
-                  disabled={!stats.isHunterPresent}
+                  disabled={!stats.isHunterPresent || isChoirStandingAtCell}
                   className={`flex-1 min-h-[40px] px-4 py-2 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-center gap-2 ${
-                    !stats.isHunterPresent
+                    !stats.isHunterPresent || isChoirStandingAtCell
                       ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
                       : 'border-amber-700/70 bg-amber-950/40 hover:bg-amber-900/50 text-amber-100 cursor-pointer'
                   }`}
@@ -14243,7 +14489,9 @@ export function VisualNovelEngine({
                   <Gift className="w-4 h-4 text-amber-300 shrink-0" />
                   <span>
                     มอบของขวัญให้นักล่า{' '}
-                    {!stats.isHunterPresent
+                    {isChoirStandingAtCell
+                      ? '(นักล่าหลีกทางให้ผู้ส่งสาร)'
+                      : !stats.isHunterPresent
                       ? '(ต้องมีนักล่าอยู่ในห้องก่อน)'
                       : '(ดอกไม้ / โอสถ / ของกำนัล)'}
                   </span>
@@ -14251,16 +14499,24 @@ export function VisualNovelEngine({
                 <button
                   type="button"
                   onClick={() => handleOpenErrandRequest('hunter')}
-                  disabled={!stats.isHunterPresent || stats.lastErrandRequestDayHunter === stats.day}
+                  disabled={
+                    isChoirStandingAtCell ||
+                    !stats.isHunterPresent ||
+                    stats.lastErrandRequestDayHunter === stats.day
+                  }
                   className={`min-h-[40px] px-3.5 py-2 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-center gap-1.5 ${
-                    !stats.isHunterPresent || stats.lastErrandRequestDayHunter === stats.day
+                    isChoirStandingAtCell ||
+                    !stats.isHunterPresent ||
+                    stats.lastErrandRequestDayHunter === stats.day
                       ? 'bg-zinc-950 border-zinc-800 text-zinc-500 cursor-not-allowed'
                       : 'border-sky-700/70 bg-sky-950/40 hover:bg-sky-900/55 text-sky-100 cursor-pointer'
                   }`}
                 >
                   <Package className="w-4 h-4 text-sky-300 shrink-0" />
                   <span>
-                    {!stats.isHunterPresent
+                    {isChoirStandingAtCell
+                      ? 'ฝากหาของ (นักล่าหลีกทางให้ผู้ส่งสาร)'
+                      : !stats.isHunterPresent
                       ? 'ฝากหาของ (นักล่าไม่อยู่ในห้องขัง)'
                       : stats.lastErrandRequestDayHunter === stats.day
                       ? 'ฝากหาของแล้ววันนี้'
@@ -14274,6 +14530,7 @@ export function VisualNovelEngine({
                   </div>
                 ) : (
                   !stats.oathAccepted &&
+                  !isChoirStandingAtCell &&
                   stats.isHunterPresent &&
                   stats.intimacy >= 85 &&
                   stats.obsession >= 80 && (
@@ -14287,7 +14544,7 @@ export function VisualNovelEngine({
                     </button>
                   )
                 )}
-                {canCrowAppearAtHomeBase(stats) && (
+                {!isChoirStandingAtCell && canCrowAppearAtHomeBase(stats) && (
                   <button
                     onClick={() => {
                       if (!canCrowAppearAtHomeBase(statsRef.current)) return;
@@ -14340,11 +14597,22 @@ export function VisualNovelEngine({
               )}
               <button
                 type="button"
+                disabled={isChoirStandingAtCell}
                 onClick={() => {
                   audioManager.playClick();
+                  if (isChoirStandingAtCell) return;
                   handleSleepAndAdvanceDay();
                 }}
-                className="w-full min-h-[42px] px-4 py-2 rounded text-xs sm:text-sm font-serif border border-indigo-700/70 bg-indigo-950/45 hover:bg-indigo-900/60 text-indigo-100 transition flex items-center justify-between gap-2 cursor-pointer group"
+                title={
+                  isChoirStandingAtCell
+                    ? 'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน'
+                    : undefined
+                }
+                className={`w-full min-h-[42px] px-4 py-2 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between gap-2 group ${
+                  isChoirStandingAtCell
+                    ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
+                    : 'border-indigo-700/70 bg-indigo-950/45 hover:bg-indigo-900/60 text-indigo-100 cursor-pointer'
+                }`}
               >
                 <div className="flex items-center space-x-2 min-w-0">
                   <BedDouble className="w-4 h-4 text-indigo-300 shrink-0" />
@@ -14358,7 +14626,7 @@ export function VisualNovelEngine({
                   ข้ามถึงเช้า · HP +20
                 </span>
               </button>
-              {isHunterLiveChatUnlocked && stats.isHunterPresent && (
+              {isHunterLiveChatUnlocked && stats.isHunterPresent && !isChoirStandingAtCell && (
                 <button
                   type="button"
                   onClick={() => openLiveFourthWallChat('hunter')}
@@ -14418,8 +14686,16 @@ export function VisualNovelEngine({
               <div className="flex items-center gap-2 shrink-0">
                 <button
                   type="button"
+                  disabled={isChoirStandingAtCell}
                   onClick={() => {
                     audioManager.playClick();
+                    if (isChoirStandingAtCell) {
+                      showToast(
+                        'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน',
+                        '🔒'
+                      );
+                      return;
+                    }
                     if (!isCraftingUnlocked(stats.day)) {
                       showToast(EARLY_GAME_LOCK_MESSAGES.crafting, '🔒');
                       return;
@@ -14427,13 +14703,15 @@ export function VisualNovelEngine({
                     setShowInventory(false);
                     setShowMedicalCrafting(true);
                   }}
-                  className={`min-h-[38px] px-3 py-1.5 border rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
-                    isCraftingUnlocked(stats.day)
-                      ? 'bg-emerald-950/75 hover:bg-emerald-900/80 border-emerald-600/70 text-emerald-200'
-                      : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                  className={`min-h-[38px] px-3 py-1.5 border rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition shrink-0 ${
+                    isChoirStandingAtCell
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-60'
+                      : isCraftingUnlocked(stats.day)
+                      ? 'bg-emerald-950/75 hover:bg-emerald-900/80 border-emerald-600/70 text-emerald-200 cursor-pointer'
+                      : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-700 cursor-pointer'
                   }`}
                 >
-                  {isCraftingUnlocked(stats.day) ? (
+                  {isCraftingUnlocked(stats.day) && !isChoirStandingAtCell ? (
                     <FlaskConical className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
                   ) : (
                     <Lock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
@@ -14634,6 +14912,13 @@ export function VisualNovelEngine({
           onExecute={handleBloodRitualExecute}
           onOpenCrafting={() => {
             audioManager.playClick();
+            if (isChoirStandingAtCell) {
+              showToast(
+                'ผู้ส่งสารแห่ง The Choir กำลังยืนเฝ้าหน้าซี่กรง — กรุณาทำรายการให้เสร็จสิ้นก่อน',
+                '🔒'
+              );
+              return;
+            }
             if (!isCraftingUnlocked(stats.day)) {
               showToast(EARLY_GAME_LOCK_MESSAGES.crafting, '🔒');
               return;
@@ -14925,6 +15210,7 @@ export function VisualNovelEngine({
             markSaveJustLoaded();
             playerActedAfterLoadRef.current = false;
             ending30FiredRef.current = false;
+            autoTriggeredChoirDayRef.current = null;
             prevMaxAwareRef.current = Math.max(
               loadedStats.hunterAwareness ?? 0,
               loadedStats.crowAwareness ?? 0
@@ -14953,6 +15239,10 @@ export function VisualNovelEngine({
             setAriannaEmotionOverride(undefined);
             setAdellaPoseOverride(undefined);
             setAdellaEmotionOverride(undefined);
+            setIosefkaPoseOverride(undefined);
+            setIosefkaEmotionOverride(undefined);
+            setChoirPoseOverride(undefined);
+            setChoirEmotionOverride(undefined);
             setIsEscortedOutside(
               Boolean(
                 loadedLocation &&
@@ -15224,9 +15514,17 @@ export function VisualNovelEngine({
       {showRelationships && (
         <RelationshipsModal
           stats={stats}
-          initialTab={activeCompanion === 'crow' ? 'crow' : 'hunter'}
+          initialTab={
+            isChoirStandingAtCell || activeCompanion === 'choir'
+              ? 'choir'
+              : activeCompanion === 'crow'
+              ? 'crow'
+              : 'hunter'
+          }
           presentCompanion={
-            activeCompanion === 'crow'
+            isChoirStandingAtCell || activeCompanion === 'choir'
+              ? 'choir'
+              : activeCompanion === 'crow'
               ? 'crow'
               : activeCompanion === 'hunter' &&
                   stats.isHunterPresent &&

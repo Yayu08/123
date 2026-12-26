@@ -8,6 +8,7 @@ import {
   getValtrSprites,
   getDwellerSprites,
   getMariaSprites,
+  getChoirSprites,
   ProcessedHunterSprites,
   ProcessedCrowSprites,
   ProcessedEileenSprites,
@@ -15,6 +16,9 @@ import {
   ProcessedValtrSprites,
   ProcessedDwellerSprites,
   ProcessedMariaSprites,
+  ProcessedChoirSprites,
+  resolveChoirPortraitEmotion,
+  isChoirInfatuated,
 } from '../utils/spriteProcessor';
 import {
   calculateAlfredFrenzy,
@@ -22,6 +26,14 @@ import {
   getAlfredSuspicionTier,
   getCompanionTrustStage,
 } from '../data/companionEncounters';
+import {
+  CHOIR_LOCK_REASON,
+  canTriggerEnding32,
+  getChoirStage,
+  getChoirStageName,
+  getChoirStatusSummary,
+  isChoirRouteUnlocked,
+} from '../data/choirRoute';
 import { Heart, Shield, Sparkles, X, Flame, Crown, Eye, Lock, Users, AlertTriangle } from 'lucide-react';
 import { audioManager } from './AudioController';
 import { loadCrossRunMemory } from '../utils/saveSystem';
@@ -31,8 +43,8 @@ import { personalizeTextWithPlayerName } from '../utils/playerName';
 
 interface RelationshipsModalProps {
   stats: GameStats;
-  initialTab?: 'hunter' | 'crow' | 'factions' | 'cosmic';
-  presentCompanion?: 'hunter' | 'crow' | null;
+  initialTab?: 'hunter' | 'crow' | 'factions' | 'choir' | 'cosmic';
+  presentCompanion?: 'hunter' | 'crow' | 'choir' | null;
   onClose: () => void;
 }
 
@@ -232,7 +244,7 @@ export function RelationshipsModal({
   onClose,
 }: RelationshipsModalProps) {
   const cosmicUnlocked = (stats.insight ?? 0) >= 50;
-  const [activeTab, setActiveTab] = useState<'hunter' | 'crow' | 'factions' | 'cosmic'>(
+  const [activeTab, setActiveTab] = useState<'hunter' | 'crow' | 'factions' | 'choir' | 'cosmic'>(
     initialTab === 'cosmic' && !cosmicUnlocked ? 'hunter' : initialTab
   );
   const [hunterSprites, setHunterSprites] = useState<ProcessedHunterSprites | null>(null);
@@ -242,6 +254,7 @@ export function RelationshipsModal({
   const [valtrSprites, setValtrSprites] = useState<ProcessedValtrSprites | null>(null);
   const [dwellerSprites, setDwellerSprites] = useState<ProcessedDwellerSprites | null>(null);
   const [mariaSprites, setMariaSprites] = useState<ProcessedMariaSprites | null>(null);
+  const [choirSprites, setChoirSprites] = useState<ProcessedChoirSprites | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -278,6 +291,11 @@ export function RelationshipsModal({
     getMariaSprites()
       .then((res) => {
         if (mounted) setMariaSprites(res);
+      })
+      .catch(() => {});
+    getChoirSprites()
+      .then((res) => {
+        if (mounted) setChoirSprites(res);
       })
       .catch(() => {});
     return () => {
@@ -482,7 +500,11 @@ export function RelationshipsModal({
 
         <div className="p-3 sm:p-5 flex-1 min-h-0 flex flex-col space-y-3 overflow-hidden">
         {/* Character Switch Tabs */}
-        <div className={`grid gap-2 shrink-0 ${cosmicUnlocked ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
+        <div
+          className={`grid gap-2 shrink-0 ${
+            cosmicUnlocked ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-4'
+          }`}
+        >
           <button
             type="button"
             onClick={() => setActiveTab('hunter')}
@@ -519,6 +541,19 @@ export function RelationshipsModal({
           >
             <Users className="w-4 h-4 text-emerald-400 shrink-0" />
             <span className="truncate">พันธมิตร & ภาคี</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('choir')}
+            title="ผู้ส่งสารแห่ง The Choir (Research & Dependence)"
+            className={`min-h-[44px] px-2 py-2 rounded-lg border text-[11px] sm:text-xs font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer ${
+              activeTab === 'choir'
+                ? 'bg-slate-900 border-indigo-400 text-indigo-100 shadow-[0_0_16px_rgba(129,140,248,0.3)]'
+                : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:border-zinc-700'
+            }`}
+          >
+            <Eye className="w-4 h-4 text-indigo-300 shrink-0" />
+            <span className="truncate">The Choir</span>
           </button>
           {cosmicUnlocked && (
             <button
@@ -826,6 +861,124 @@ export function RelationshipsModal({
                 <MysteryAwarenessBar value={stats.crowAwareness ?? 0} />
               </div>
             </>
+          ) : activeTab === 'choir' ? (
+            /* The Choir Tab */
+            (() => {
+              const choirUnlocked = isChoirRouteUnlocked(stats);
+              const choirStage = getChoirStage(stats);
+              const choirStageName = getChoirStageName(choirStage);
+              const choirSummary = getChoirStatusSummary(stats);
+              const choirAffinityVal = stats.choirAffinity ?? 0;
+              const choirControlVal = stats.choirControl ?? 0;
+              const choirDependenceVal = stats.choirInsightDependence ?? 0;
+              const choirPortraitKey = isChoirInfatuated(stats)
+                ? 'blush'
+                : resolveChoirPortraitEmotion(
+                    choirControlVal >= 45 || choirDependenceVal >= 45 ? 'whip' : 'stand',
+                    '',
+                    stats
+                  );
+              const choirStageDesc =
+                choirStage === 3
+                  ? 'พวกเขาไม่ยอมปล่อย "เครื่องมือสำคัญ" ให้หลุดมืออีกต่อไป พร้อมทำทุกวิถีทางเพื่อควบคุมและผูกมัดคุณไว้กับหอวิจัยเบื้องบน'
+                  : choirStage === 2
+                  ? 'The Choir เริ่มพึ่งพาตัวอย่างโลหิตของคุณเป็นเกราะต้านความคลั่งของคณะนักวิจัย ความต้องการที่มีต่อคุณเริ่มเด่นชัดขึ้น'
+                  : 'นักวิจัยชุดคลุมขาวบันทึกระดับเลือดต้านความคลั่งของคุณอย่างสุขุม รักษาระยะห่างและประเมินผลอย่างเยือกเย็น';
+
+              const choirBadgeClass =
+                choirStage === 3
+                  ? 'bg-rose-950/90 text-rose-200 border-rose-500'
+                  : choirStage === 2
+                  ? 'bg-indigo-950/90 text-indigo-200 border-indigo-400'
+                  : 'bg-slate-900 text-slate-200 border-slate-600';
+
+              return (
+                <>
+                  {/* Portrait + Choir Stage Card */}
+                  <div className="flex flex-col sm:flex-row items-center sm:items-stretch gap-4 bg-zinc-950/75 border border-indigo-950/80 rounded-xl p-4">
+                    <div className="relative w-28 h-28 sm:w-32 sm:h-32 shrink-0 rounded-lg border-2 border-indigo-500/70 bg-[#0b0b12] overflow-hidden flex items-end justify-center shadow-lg">
+                      <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_35%,rgba(99,102,241,0.32)_0%,rgba(10,10,16,0.95)_75%)] pointer-events-none" />
+                      {choirSprites?.portraits[choirPortraitKey] ? (
+                        <img
+                          src={choirSprites.portraits[choirPortraitKey]}
+                          alt="Choir Envoy Portrait"
+                          className="relative z-10 w-full h-full object-cover object-top transition-none crisp-pixel"
+                        />
+                      ) : (
+                        <Eye className="w-8 h-8 text-indigo-300 m-auto relative z-10" />
+                      )}
+                    </div>
+
+                    <div className="flex-1 flex flex-col justify-center space-y-2 text-center sm:text-left">
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                        <h3 className="text-base sm:text-lg font-bold text-indigo-100">
+                          ผู้ส่งสารแห่ง The Choir (Choir Envoy)
+                        </h3>
+                        <span
+                          className={`px-2.5 py-0.5 rounded border text-[11px] font-mono ${choirBadgeClass}`}
+                        >
+                          ระยะที่ {choirStage}: {choirStageName}
+                        </span>
+                      </div>
+                      <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
+                        {choirStageDesc}
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1 text-[11px] font-mono">
+                        <span
+                          className={`px-2 py-0.5 rounded border ${
+                            choirSummary.isNearControl
+                              ? 'bg-rose-950/85 border-rose-500 text-rose-200'
+                              : 'bg-zinc-900 border-zinc-700 text-indigo-200'
+                          }`}
+                        >
+                          แนวโน้ม: {choirSummary.tendencyLabel}
+                        </span>
+                        <span className="px-2.5 py-1 rounded bg-zinc-900 border border-zinc-800 text-zinc-300 font-sans leading-relaxed text-left">
+                          {stats.hunterBetrayedChurch
+                            ? 'ถูกตัดขาดหลังแปรพักตร์จากศาสนจักร'
+                            : !choirUnlocked
+                            ? CHOIR_LOCK_REASON
+                            : stats.lastChoirVisitDay === stats.day
+                            ? 'ลงตรวจที่ห้องขังแล้ววันนี้ (1/1)'
+                            : 'กำหนดลงตรวจอัตโนมัติ: ช่วงกลางวัน / ยามเย็น (ที่ห้องขัง)'}
+                        </span>
+                        {canTriggerEnding32(stats) && (
+                          <span className="px-2 py-0.5 rounded bg-rose-950 border border-rose-500 text-rose-100 animate-pulse flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3 shrink-0" />
+                            เกณฑ์ยอมจำนนครบแล้ว (≥ 55)
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Three Core Choir Gauges (0–100) */}
+                  <div className="space-y-2.5">
+                    <LargeStatBar
+                      label="ความเข้ากันกับ The Choir (Choir Affinity)"
+                      value={choirAffinityVal}
+                      barClass="bg-gradient-to-r from-slate-600 via-sky-500 to-indigo-400"
+                      valueClass="text-sky-300"
+                      hint="ระดับการยอมรับและความร่วมมือในการตรวจทดลอง (การยื่น Brain Fluid / ขวดเลือด / จดหมาย จะเพิ่มค่านี้โดยไม่เพิ่มการควบคุม)"
+                    />
+                    <LargeStatBar
+                      label="การควบคุมของ The Choir (Choir Control)"
+                      value={choirControlVal}
+                      barClass="bg-gradient-to-r from-indigo-800 via-violet-600 to-rose-500"
+                      valueClass="text-violet-300"
+                      hint="อำนาจควบคุมและพันธนาการจากหอวิจัย (ลดลงได้ด้วยการให้ข้อมูลเท็จหรือขอหยุดการทดลอง · ≥ 55 เปิดทางสู่ฉากจบหอสูง)"
+                    />
+                    <LargeStatBar
+                      label="การพึ่งพาโลหิตกันคลั่ง (Insight Dependence)"
+                      value={choirDependenceVal}
+                      barClass="bg-gradient-to-r from-teal-700 via-emerald-500 to-amber-400"
+                      valueClass="text-emerald-300"
+                      hint="ระดับที่คณะ The Choir ต้องพึ่งพาโลหิตของคุณในการต้านความคลั่งเบื้องบน (≥ 55 จะทำให้ไม่ยอมปล่อยคุณไป)"
+                    />
+                  </div>
+                </>
+              );
+            })()
           ) : activeTab === 'cosmic' ? (
             /* Cosmic Resonance Tab — The 4 Great Ones (Unlocked at Insight >= 50) */
             (() => {
