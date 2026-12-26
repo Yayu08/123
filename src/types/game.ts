@@ -18,9 +18,21 @@ export type LocationType =
   | 'oedon_chapel'
   | 'iosefkas_clinic'
   | 'astral_clocktower'
-  | 'altar_of_despair';
+  | 'altar_of_despair'
+  | 'hypogean_gaol'
+  | 'hunter_safehouse';
 
-export type TimePhase = 'รุ่งสาง' | 'เช้า' | 'บ่าย' | 'พลบค่ำ' | 'รัตติกาล';
+export type MonsterId = 'snatcher' | 'huntsman' | 'snake_huntsman' | 'scourge_beast';
+export type MonsterPose = 'stand' | 'attack' | 'fall';
+
+export type TimePhase =
+  | 'รุ่งสาง'
+  | 'กลางวัน'
+  | 'ยามเย็น'
+  | 'รัตติกาล'
+  | 'เช้า'
+  | 'บ่าย'
+  | 'พลบค่ำ';
 
 export type ViewMode = 'HUB' | 'RESULT_READING';
 
@@ -32,7 +44,12 @@ export type CompanionId =
   | 'alfred'
   | 'valtr'
   | 'annalise'
-  | 'crow_vs_alfred';
+  | 'crow_vs_alfred'
+  | 'maria'
+  | 'dweller'
+  | 'arianna'
+  | 'adella'
+  | 'iosefka';
 
 export type HunterPose = 'guard' | 'conflict' | 'soft' | 'beast' | 'fog' | 'yandere' | 'combat';
 
@@ -46,9 +63,43 @@ export type ValtrPose = 'cane' | 'salute' | 'whirligig' | 'blunderbuss';
 
 export type AnnalisePose = 'seated' | 'beckon' | 'chalice' | 'wounded';
 
-export type HunterPortraitEmotion = 'cold' | 'gentle' | 'yandere' | 'furious' | 'serious';
+export type MariaPose = 'seated' | 'standing' | 'rakuyo';
 
-export type CrowPortraitEmotion = 'normal' | 'mocking' | 'noble' | 'invite';
+export type DwellerPose = 'kneel' | 'cower';
+
+export type AriannaPose = 'sit' | 'stand';
+
+export type AdellaPose = 'stand' | 'knife';
+
+export type IosefkaPose = 'real' | 'imposter';
+
+export type HunterPortraitEmotion =
+  | 'cold'
+  | 'tired'
+  | 'blush'
+  | 'sigh'
+  | 'suspicious'
+  | 'shocked'
+  | 'furious'
+  | 'jealous'
+  | 'yandere'
+  | 'wounded'
+  | 'gentle'
+  | 'serious';
+
+export type CrowPortraitEmotion =
+  | 'normal'
+  | 'amused'
+  | 'haughty'
+  | 'invite'
+  | 'disdain'
+  | 'guarded'
+  | 'bloodlust'
+  | 'jealous'
+  | 'yandere'
+  | 'wounded'
+  | 'mocking'
+  | 'noble';
 
 export type EileenPortraitEmotion = 'calm' | 'heart' | 'advise' | 'pained';
 
@@ -65,6 +116,20 @@ export type AlfredPortraitEmotion =
 export type ValtrPortraitEmotion = 'calm' | 'oath' | 'rally' | 'grip';
 
 export type AnnalisePortraitEmotion = 'regal' | 'amused' | 'solemn' | 'wounded';
+
+export type MariaPortraitEmotion = 'calm' | 'sorrow';
+
+export type DwellerPortraitEmotion = 'smile' | 'cry' | 'happy' | 'worried';
+
+export type AriannaPortraitEmotion = 'smile' | 'softsmile' | 'sad' | 'pain';
+
+export type AdellaPortraitEmotion = 'normal' | 'not_ok' | 'shy' | 'yandere' | 'yandere_knife';
+
+export type IosefkaPortraitEmotion = 'normal' | 'beg' | 'cold' | 'obsession';
+
+export function getCrowTrust(crowGuardedness = 100): number {
+  return Math.max(0, Math.min(100, 100 - crowGuardedness));
+}
 
 export type WeaponId =
   | 'sawCleaver'
@@ -113,7 +178,7 @@ export interface GameStats {
   obsession: number;      // 0 -> 100 (Sealed until intimacy > 60)
   toxic: number;          // 0 -> 100 (Sealed until intimacy > 60)
   yandereActive: boolean;
-  crowGuardedness: number; // 100 -> 0 (ความหยิ่งผยองอีกา)
+  crowGuardedness: number; // 100 -> 0 (เกราะป้องกันใจ -> ความไว้ใจอีกา Crow Trust = 100 - crowGuardedness)
   crowAffinity: number;    // 0 -> 100 (ความลุ่มหลงโลหิต)
   crowIntimacy: number;    // 0 -> 100 (ความผูกพัน)
   crowObsession: number;   // 0 -> 100 (ความหมกมุ่น)
@@ -178,6 +243,7 @@ export interface GameStats {
     bloodPetal?: number;
     ariannaBlood?: number;
     adellaBlood?: number;
+    iosefkaBloodVial?: number;
     brainFluid?: number;
     silverWhistle?: number;
     sinisterBell?: number;
@@ -190,6 +256,7 @@ export interface GameStats {
     ringOfBetrothal?: number;
     thickBeastBlood?: number;
     salineTincture?: number;
+    usedGlassVial?: number;
     boneMarrowAsh?: number;
     nightbloomPetals?: number;
     craftedSedative?: number;
@@ -210,6 +277,7 @@ export interface GameStats {
   secretDuelWounded?: boolean;
   secretDuelWoundedDay?: number;
   lastResearchHallDay?: number;
+  choirExtractionCount?: number;
   pendingErrandRequest?: {
     from: 'hunter' | 'crow';
     itemKey:
@@ -228,6 +296,14 @@ export interface GameStats {
   lastErrandRequestDayCrow?: number;
   lastHuntGiftDayHunter?: number;
   lastHuntGiftDayCrow?: number;
+  lastTreatDayHunter?: number;
+  lastTreatDayCrow?: number;
+  lastOfferElixirDayCrow?: number;
+  lastVisitedCrowDay?: number;
+  lastDwellerGiftDay?: number;
+  lastChapelChatDayDweller?: number;
+  lastChapelChatDayArianna?: number;
+  lastChapelChatDayAdella?: number;
   oathAccepted?: 'hunter' | 'crow' | null;
   cycleNumber?: number;
   playerName?: string;
@@ -236,6 +312,25 @@ export interface GameStats {
   pillowRelicKey?: 'dreamNote' | 'bloodPetal';
   lastBetrayalTrace?: CrossCycleBetrayalTrace;
   branchCheckpoints?: BranchCheckpoint[];
+  salineCharges?: number;
+  chapelTrust?: number;
+  isFugitiveMode?: boolean;
+  dwellerDeceased?: boolean;
+  ariannaFriendship?: number;
+  hunterBetrayedChurch?: boolean;
+  adellaAbdomenWound?: boolean;
+  playerAngryAtHunter?: boolean;
+  playerAngryAtCrow?: boolean;
+  hunterHoldingReturnedWhistle?: boolean;
+  crowHoldingReturnedBell?: boolean;
+  hunterAngerDay?: number;
+  hunterAngerPhase?: TimePhase;
+  crowAngerDay?: number;
+  crowAngerPhase?: TimePhase;
+  lastHunterApologyDay?: number;
+  lastHunterApologyPhase?: TimePhase;
+  lastCrowApologyDay?: number;
+  lastCrowApologyPhase?: TimePhase;
   gardenPlots: GardenPlot[];
 }
 

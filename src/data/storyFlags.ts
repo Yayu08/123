@@ -70,7 +70,7 @@ export const STORY_FLAG_META: Record<string, StoryFlagMeta> = {
     key: 'touched_crow_mask',
     label: 'สัมผัสหน้ากากอีกาโลหิต',
     route: 'crow',
-    impactHint: 'ลดเกราะหยิ่งผยองและปลดล็อกบทสนทนาอ่อนโยน',
+    impactHint: 'เพิ่มความไว้ใจของอีกาและปลดล็อกบทสนทนาอ่อนโยน',
   },
   defied_vileblood_pride: {
     key: 'defied_vileblood_pride',

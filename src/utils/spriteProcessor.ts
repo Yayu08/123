@@ -11,6 +11,16 @@ import {
   AlfredPortraitEmotion,
   ValtrPortraitEmotion,
   AnnalisePortraitEmotion,
+  MariaPose,
+  DwellerPose,
+  AriannaPose,
+  AdellaPose,
+  MariaPortraitEmotion,
+  DwellerPortraitEmotion,
+  AriannaPortraitEmotion,
+  AdellaPortraitEmotion,
+  IosefkaPose,
+  IosefkaPortraitEmotion,
   WeaponId,
   GameStats,
 } from '../types/game';
@@ -18,9 +28,11 @@ import {
 export const SPRITE_SHEET_PATHS = {
   hunterFull: '/assets/aistudio/hunter_full_761e0009.jpeg',
   hunterPortraits: '/assets/aistudio/_______4_0803adb5.jpeg',
+  hunterPortraits10: '/assets/aistudio/10_emotion_hunter_bcf3929a.jpeg',
   hunterCloseup: '/assets/aistudio/_____a0bf0141.jpeg',
   crowFull: '/assets/aistudio/bloody_full_1ba00f63.jpeg',
   crowPortraits: '/assets/aistudio/_______eec6d7f8.jpeg',
+  crowPortraits10: '/assets/aistudio/10_emotion_bloody_crown_6aedf386.jpeg',
   eileenFull: '/assets/aistudio/Elieen_full_f31792bd.jpeg',
   eileenPortraits: '/assets/aistudio/_______eileen_7ec89bd1.jpeg',
   alfredFull: '/assets/aistudio/Alfred_cd40be64.jpeg',
@@ -30,6 +42,32 @@ export const SPRITE_SHEET_PATHS = {
   valtrPortraits: '/assets/aistudio/_______valtr_fd39bbb4.jpeg',
   annaliseFull: '' as string,
   annalisePortraits: '' as string,
+  mariaDualFull: '/assets/aistudio/ladymaria_full_6aeef059.jpeg',
+  mariaStandingFull: '/assets/aistudio/ladymaria_full_1_1ec3ed5d.jpeg',
+  mariaPortraitNormal: '/assets/aistudio/normal_f6d97e1f.jpeg',
+  mariaPortraitCold: '/assets/aistudio/cold_542841d3.jpeg',
+  dwellerKneelFull: '/assets/aistudio/Dweller_full_f190f96a.jpeg',
+  dwellerCowerFull: '/assets/aistudio/Dweller_full_2_1aacb532.jpeg',
+  dwellerEmotions: '/assets/aistudio/4_emotion_dweller_951fc586.jpeg',
+  ariannaSitFull: '/assets/aistudio/Arian_sit_full_6243ca42.jpeg',
+  ariannaStandFull: '/assets/aistudio/ariana_full_stand_a8231370.jpeg',
+  ariannaPortraitSmile: '/assets/aistudio/Arian_emotion_smile_c5e4682a.jpeg',
+  ariannaPortraitSoftsmile: '/assets/aistudio/Arian_emotion_softsmile_d1f72c53.jpeg',
+  ariannaPortraitSad: '/assets/aistudio/Arian_emotion_sad_0601e101.jpeg',
+  ariannaPortraitPain: '/assets/aistudio/Arian_emotion_pain_ee03ee0d.jpeg',
+  adellaStandFull: '/assets/aistudio/Adella_full_1_49c78379.jpeg',
+  adellaKnifeFull: '/assets/aistudio/Adella_full_2_00aced8f.jpeg',
+  adellaPortraitNormal: '/assets/aistudio/Adella_emotion_normol_3748f8c7.jpeg',
+  adellaPortraitNotOk: '/assets/aistudio/Adella_emotion_not_ok_b2807fc0.jpeg',
+  adellaPortraitShy: '/assets/aistudio/Adella_emotion_shy_c77a8c96.jpeg',
+  adellaPortraitYandere: '/assets/aistudio/Adella_emotion_yandere_51c544fe.jpeg',
+  adellaPortraitYandereKnife: '/assets/aistudio/Adella_too_emotion_15a529d8.jpeg',
+  iosefkaRealFull: '/assets/aistudio/iosefka_full_1_75aad039.jpeg',
+  iosefkaImposterFull: '/assets/aistudio/iosefka_full_2_b143584f.jpeg',
+  iosefkaPortraitNormal: '/assets/aistudio/iosefka_emotion_normol_817467e3.jpeg',
+  iosefkaPortraitBeg: '/assets/aistudio/iosefka_emotion_beg_60fce91b.jpeg',
+  iosefkaPortraitCold: '/assets/aistudio/iosefka_emotion_cold_774e4998.jpeg',
+  iosefkaPortraitObsession: '/assets/aistudio/iosefka_emotion_obseesion_power_1ebc282b.jpeg',
   weaponAtlas: '/assets/aistudio/character_weapon_32b17165.jpeg',
 } as const;
 
@@ -94,6 +132,37 @@ export interface ProcessedAnnaliseSprites {
   portraits: Record<AnnalisePortraitEmotion, string>;
 }
 
+export interface ProcessedMariaSprites {
+  seated: string;
+  standing: string;
+  rakuyo: string;
+  portraits: Record<MariaPortraitEmotion, string>;
+}
+
+export interface ProcessedDwellerSprites {
+  kneel: string;
+  cower: string;
+  portraits: Record<DwellerPortraitEmotion, string>;
+}
+
+export interface ProcessedAriannaSprites {
+  sit: string;
+  stand: string;
+  portraits: Record<AriannaPortraitEmotion, string>;
+}
+
+export interface ProcessedAdellaSprites {
+  stand: string;
+  knife: string;
+  portraits: Record<AdellaPortraitEmotion, string>;
+}
+
+export interface ProcessedIosefkaSprites {
+  real: string;
+  imposter: string;
+  portraits: Record<IosefkaPortraitEmotion, string>;
+}
+
 export type ProcessedWeaponAtlas = Record<WeaponId, string>;
 
 let hunterCachePromise: Promise<ProcessedHunterSprites> | null = null;
@@ -102,6 +171,11 @@ let eileenCachePromise: Promise<ProcessedEileenSprites> | null = null;
 let alfredCachePromise: Promise<ProcessedAlfredSprites> | null = null;
 let valtrCachePromise: Promise<ProcessedValtrSprites> | null = null;
 let annaliseCachePromise: Promise<ProcessedAnnaliseSprites | null> | null = null;
+let mariaCachePromise: Promise<ProcessedMariaSprites> | null = null;
+let dwellerCachePromise: Promise<ProcessedDwellerSprites> | null = null;
+let ariannaCachePromise: Promise<ProcessedAriannaSprites> | null = null;
+let adellaCachePromise: Promise<ProcessedAdellaSprites> | null = null;
+let iosefkaCachePromise: Promise<ProcessedIosefkaSprites> | null = null;
 let weaponCachePromise: Promise<ProcessedWeaponAtlas> | null = null;
 
 // Synchronous in-memory snapshots for instant 0ms first render after caching
@@ -111,6 +185,11 @@ let resolvedEileenSprites: ProcessedEileenSprites | null = null;
 let resolvedAlfredSprites: ProcessedAlfredSprites | null = null;
 let resolvedValtrSprites: ProcessedValtrSprites | null = null;
 let resolvedAnnaliseSprites: ProcessedAnnaliseSprites | null = null;
+let resolvedMariaSprites: ProcessedMariaSprites | null = null;
+let resolvedDwellerSprites: ProcessedDwellerSprites | null = null;
+let resolvedAriannaSprites: ProcessedAriannaSprites | null = null;
+let resolvedAdellaSprites: ProcessedAdellaSprites | null = null;
+let resolvedIosefkaSprites: ProcessedIosefkaSprites | null = null;
 let resolvedWeaponAtlas: ProcessedWeaponAtlas | null = null;
 
 export function getCachedHunterSprites(): ProcessedHunterSprites | null {
@@ -131,12 +210,31 @@ export function getCachedValtrSprites(): ProcessedValtrSprites | null {
 export function getCachedAnnaliseSprites(): ProcessedAnnaliseSprites | null {
   return resolvedAnnaliseSprites;
 }
+export function getCachedMariaSprites(): ProcessedMariaSprites | null {
+  return resolvedMariaSprites;
+}
+export function getCachedDwellerSprites(): ProcessedDwellerSprites | null {
+  return resolvedDwellerSprites;
+}
+export function getCachedAriannaSprites(): ProcessedAriannaSprites | null {
+  return resolvedAriannaSprites;
+}
+export function getCachedAdellaSprites(): ProcessedAdellaSprites | null {
+  return resolvedAdellaSprites;
+}
+export function getCachedIosefkaSprites(): ProcessedIosefkaSprites | null {
+  return resolvedIosefkaSprites;
+}
 export function getCachedWeaponAtlas(): ProcessedWeaponAtlas | null {
   return resolvedWeaponAtlas;
 }
 
 // Canvas Transparency Cache: avoids recalculating white-background removal on repeated renders
-type TransparencyMode = 'global_loose' | 'global_strict' | 'preserve_whites';
+type TransparencyMode =
+  | 'global_loose'
+  | 'global_strict'
+  | 'preserve_whites'
+  | 'preserve_enclosed_whites';
 const transparencyCanvasCache = new Map<string, HTMLCanvasElement>();
 const transparencyCanvasPromiseCache = new Map<string, Promise<HTMLCanvasElement>>();
 const preloadedImageCache = new Map<string, Promise<void>>();
@@ -144,7 +242,22 @@ const preloadedImageCache = new Map<string, Promise<void>>();
 // Persistent IndexedDB cache so processed transparent cutouts survive browser refreshes
 const SPRITE_IDB_NAME = 'blood_lumenflower_sprite_cache_v1';
 const SPRITE_IDB_STORE = 'processed_sprites';
-const SPRITE_CACHE_VERSION = 'v2';
+const SPRITE_CACHE_VERSION = 'v6';
+
+const decodedDataUrlCache = new Map<string, HTMLImageElement>();
+
+function warmPortraitUrlsInMemory(urls: Array<string | null | undefined>): void {
+  if (typeof Image === 'undefined') return;
+  for (const url of urls) {
+    if (!url || decodedDataUrlCache.has(url)) continue;
+    const img = new Image();
+    img.src = url;
+    if (typeof img.decode === 'function') {
+      img.decode().catch(() => {});
+    }
+    decodedDataUrlCache.set(url, img);
+  }
+}
 
 function openSpriteCacheDB(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
@@ -305,8 +418,10 @@ function getTransparentCanvas(
   const task = loadImage(src)
     .then((img) => {
       const clean =
-        mode === 'preserve_whites'
-          ? removeBackgroundPreservingWhites(img)
+        mode === 'preserve_enclosed_whites'
+          ? removeBackgroundPreservingWhites(img, true)
+          : mode === 'preserve_whites'
+          ? removeBackgroundPreservingWhites(img, false)
           : removeWhiteBackgroundToCanvas(img, mode === 'global_strict');
       transparencyCanvasCache.set(key, clean);
       return clean;
@@ -324,15 +439,15 @@ function isNearWhiteBg(r: number, g: number, b: number, strict = false): boolean
   const minC = Math.min(r, g, b);
   const maxC = Math.max(r, g, b);
   if (strict) {
-    return minC >= 238 && maxC - minC <= 18;
+    return minC >= 235 && maxC - minC <= 20;
   }
-  return minC >= 224 && maxC - minC <= 26;
+  return minC >= 222 && maxC - minC <= 28;
 }
 
 /**
  * Global White/Near-White Removal:
  * Scans every pixel across the entire sprite sheet (including enclosed gaps
- * around Bloody Crow's underarms, neck, collar, and coat folds) + 1px anti-fringe cleanup.
+ * around Bloody Crow's underarms, neck, collar, and coat folds) + 2px anti-fringe cleanup.
  */
 function removeWhiteBackgroundToCanvas(
   img: HTMLImageElement,
@@ -352,7 +467,7 @@ function removeWhiteBackgroundToCanvas(
   const total = w * h;
   const cleared = new Uint8Array(total);
 
-  // Global scan: clear every white / near-white pixel anywhere in the image
+  // Global scan: clear white / near-white pixels (RGB > 235 threshold)
   for (let i = 0; i < total; i++) {
     const p = i * 4;
     if (isNearWhiteBg(data[p], data[p + 1], data[p + 2], strictMode)) {
@@ -361,7 +476,7 @@ function removeWhiteBackgroundToCanvas(
     }
   }
 
-  // 1px fringe cleanup for light halos directly bordering cleared pixels
+  // Smooth anti-aliasing edge cleanup along cleared pixels
   for (let y = 1; y < h - 1; y++) {
     for (let x = 1; x < w - 1; x++) {
       const idx = y * w + x;
@@ -372,14 +487,16 @@ function removeWhiteBackgroundToCanvas(
       const b = data[p + 2];
       const minC = Math.min(r, g, b);
       const maxC = Math.max(r, g, b);
-      if (minC >= 195 && maxC - minC <= 24) {
+      if (minC >= 195 && maxC - minC <= 26) {
         const touchesBg =
           cleared[idx - 1] || cleared[idx + 1] || cleared[idx - w] || cleared[idx + w];
         if (touchesBg) {
-          if (minC >= 214) {
+          if (minC >= 228) {
             data[p + 3] = 0;
+            cleared[idx] = 1;
           } else {
-            data[p + 3] = Math.min(data[p + 3], 90);
+            const alpha = Math.round(Math.max(0, Math.min(255, (235 - minC) * 6.5)));
+            data[p + 3] = Math.min(data[p + 3], alpha);
           }
         }
       }
@@ -391,12 +508,15 @@ function removeWhiteBackgroundToCanvas(
 }
 
 /**
- * Flood-fill + Enclosed Pure-White Loop Removal:
- * Protects cream robes (Alfred) & white gloves (Valtr) inside outlines,
- * while removing outer white backdrops AND enclosed pure-white gaps (wheel spokes,
- * between legs/canes, between arms/blades).
+ * Flood-fill + Smart Enclosed Cavity Removal:
+ * Protects white and cream attire (Iosefka's church gown, Adella's robes, Maria's jabot)
+ * while hollowing out negative spaces between arms, body, hair, weapons, and chair legs,
+ * followed by anti-aliasing edge cleanup.
  */
-function removeBackgroundPreservingWhites(img: HTMLImageElement): HTMLCanvasElement {
+function removeBackgroundPreservingWhites(
+  img: HTMLImageElement,
+  protectSmallHighlights = false
+): HTMLCanvasElement {
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
   const canvas = document.createElement('canvas');
@@ -414,13 +534,14 @@ function removeBackgroundPreservingWhites(img: HTMLImageElement): HTMLCanvasElem
   let qh = 0;
   let qt = 0;
 
+  // Primary white background threshold: covers off-white/hazy border (RGB > 235)
   const isFloodWhite = (p: number) => {
     const minC = Math.min(data[p], data[p + 1], data[p + 2]);
     const maxC = Math.max(data[p], data[p + 1], data[p + 2]);
-    return minC >= 228 && maxC - minC <= 22;
+    return minC >= 232 && maxC - minC <= 28;
   };
 
-  // Seed flood fill from all 4 borders
+  // 1. Seed flood fill from all 4 borders of the image
   for (let x = 0; x < w; x++) {
     const topIdx = x;
     if (!cleared[topIdx] && isFloodWhite(topIdx * 4)) {
@@ -464,34 +585,96 @@ function removeBackgroundPreservingWhites(img: HTMLImageElement): HTMLCanvasElem
     }
   }
 
-  // Also clear pure-white interior background holes (wheel spokes, arm gaps)
   for (let i = 0; i < total; i++) {
     if (cleared[i]) {
       data[i * 4 + 3] = 0;
-      continue;
-    }
-    const p = i * 4;
-    const minC = Math.min(data[p], data[p + 1], data[p + 2]);
-    const maxC = Math.max(data[p], data[p + 1], data[p + 2]);
-    if (minC >= 244 && maxC - minC <= 12) {
-      cleared[i] = 1;
-      data[p + 3] = 0;
     }
   }
 
-  // 1px anti-fringe cleanup along cleared edges
-  for (let y = 1; y < h - 1; y++) {
-    for (let x = 1; x < w - 1; x++) {
-      const idx = y * w + x;
-      if (cleared[idx]) continue;
-      const p = idx * 4;
-      const minC = Math.min(data[p], data[p + 1], data[p + 2]);
-      const maxC = Math.max(data[p], data[p + 1], data[p + 2]);
-      if (minC >= 204 && maxC - minC <= 20) {
-        const touchesBg =
-          cleared[idx - 1] || cleared[idx + 1] || cleared[idx - w] || cleared[idx + w];
-        if (touchesBg) {
-          data[p + 3] = minC >= 224 ? 0 : Math.min(data[p + 3], 95);
+  // 2. Enclosed white cavities (between arms, body, hair locks, cane, chair back)
+  // Smart detection: pure background cavities have almost zero shadow/color variance (near 100% pure neutral white),
+  // whereas white clothing (Iosefka/Adella) has shading, fabric folds, skin contrast, and darker creases.
+  const visited = new Uint8Array(total);
+  const pocketQueue = new Int32Array(total);
+
+  for (let i = 0; i < total; i++) {
+    if (cleared[i] || visited[i]) continue;
+    const p = i * 4;
+    const minC = Math.min(data[p], data[p + 1], data[p + 2]);
+    const maxC = Math.max(data[p], data[p + 1], data[p + 2]);
+    // Candidate pixel for enclosed white background hole
+    if (minC < 235 || maxC - minC > 18) continue;
+
+    let pqh = 0;
+    let pqt = 1;
+    visited[i] = 1;
+    pocketQueue[0] = i;
+    let shadedPixelCount = 0;
+
+    while (pqh < pqt) {
+      const idx = pocketQueue[pqh++];
+      const x = idx % w;
+      const y = (idx - x) / w;
+      const nList = [
+        x > 0 ? idx - 1 : -1,
+        x < w - 1 ? idx + 1 : -1,
+        y > 0 ? idx - w : -1,
+        y < h - 1 ? idx + w : -1,
+      ];
+      for (const nIdx of nList) {
+        if (nIdx >= 0 && !cleared[nIdx] && !visited[nIdx]) {
+          const np = nIdx * 4;
+          const nMin = Math.min(data[np], data[np + 1], data[np + 2]);
+          const nMax = Math.max(data[np], data[np + 1], data[np + 2]);
+          // Expand pocket while pixel is within light neutral tones
+          if (nMin >= 226 && nMax - nMin <= 24) {
+            visited[nIdx] = 1;
+            pocketQueue[pqt++] = nIdx;
+            if (nMin < 235 || nMax - nMin > 14) {
+              shadedPixelCount++;
+            }
+          }
+        }
+      }
+    }
+
+    // Determine if this is an empty background hole or character attire:
+    // If pocket is enclosed, has at least 12 pixels, and has very little fabric shading (less than 18% shaded pixels),
+    // it is a transparent negative space between limbs/hair/weapons.
+    // If it has substantial shading (fabric folds, wrinkles, skin border), keep it intact!
+    const isEnclosedBgHole =
+      pqt >= 12 && (!protectSmallHighlights || pqt >= 24) && shadedPixelCount / pqt < 0.22;
+
+    if (isEnclosedBgHole) {
+      for (let k = 0; k < pqt; k++) {
+        const ci = pocketQueue[k];
+        cleared[ci] = 1;
+        data[ci * 4 + 3] = 0;
+      }
+    }
+  }
+
+  // 3. Smooth Anti-Aliasing Edge Cleanup along all cleared boundaries
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 1; y < h - 1; y++) {
+      for (let x = 1; x < w - 1; x++) {
+        const idx = y * w + x;
+        if (cleared[idx]) continue;
+        const p = idx * 4;
+        const minC = Math.min(data[p], data[p + 1], data[p + 2]);
+        const maxC = Math.max(data[p], data[p + 1], data[p + 2]);
+        if (minC >= 195 && maxC - minC <= 26) {
+          const touchesBg =
+            cleared[idx - 1] || cleared[idx + 1] || cleared[idx - w] || cleared[idx + w];
+          if (touchesBg) {
+            if (minC >= 228) {
+              data[p + 3] = 0;
+              cleared[idx] = 1;
+            } else {
+              const alpha = Math.round(Math.max(0, Math.min(255, (235 - minC) * 6.5)));
+              data[p + 3] = Math.min(data[p + 3], alpha);
+            }
+          }
         }
       }
     }
@@ -601,6 +784,319 @@ function extractGridSprites(
     }
   }
   return results;
+}
+
+/**
+ * Flood-fill background removal specifically tuned for high-res anime portrait sheets:
+ * Clears exterior #FFFFFF and pure flat #FFFFFF cavities between arms/fingers
+ * while preserving silver/white hair, shirt collars, sweat drops, and eye sclera.
+ */
+function removePortraitSheetBackground(img: HTMLImageElement): HTMLCanvasElement {
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return canvas;
+
+  ctx.drawImage(img, 0, 0, w, h);
+  const imageData = ctx.getImageData(0, 0, w, h);
+  const data = imageData.data;
+  const total = w * h;
+  const cleared = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  let qh = 0;
+  let qt = 0;
+
+  const isExteriorWhite = (p: number) => {
+    const minC = Math.min(data[p], data[p + 1], data[p + 2]);
+    const maxC = Math.max(data[p], data[p + 1], data[p + 2]);
+    return minC >= 225 && maxC - minC <= 32;
+  };
+
+  for (let x = 0; x < w; x++) {
+    const topIdx = x;
+    if (!cleared[topIdx] && isExteriorWhite(topIdx * 4)) {
+      cleared[topIdx] = 1;
+      queue[qt++] = topIdx;
+    }
+    const botIdx = (h - 1) * w + x;
+    if (!cleared[botIdx] && isExteriorWhite(botIdx * 4)) {
+      cleared[botIdx] = 1;
+      queue[qt++] = botIdx;
+    }
+  }
+  for (let y = 1; y < h - 1; y++) {
+    const leftIdx = y * w;
+    if (!cleared[leftIdx] && isExteriorWhite(leftIdx * 4)) {
+      cleared[leftIdx] = 1;
+      queue[qt++] = leftIdx;
+    }
+    const rightIdx = y * w + (w - 1);
+    if (!cleared[rightIdx] && isExteriorWhite(rightIdx * 4)) {
+      cleared[rightIdx] = 1;
+      queue[qt++] = rightIdx;
+    }
+  }
+
+  while (qh < qt) {
+    const idx = queue[qh++];
+    const x = idx % w;
+    const y = (idx - x) / w;
+    const neighbors = [
+      x > 0 ? idx - 1 : -1,
+      x < w - 1 ? idx + 1 : -1,
+      y > 0 ? idx - w : -1,
+      y < h - 1 ? idx + w : -1,
+    ];
+    for (const nIdx of neighbors) {
+      if (nIdx >= 0 && !cleared[nIdx] && isExteriorWhite(nIdx * 4)) {
+        cleared[nIdx] = 1;
+        queue[qt++] = nIdx;
+      }
+    }
+  }
+
+  for (let i = 0; i < total; i++) {
+    if (cleared[i]) {
+      data[i * 4 + 3] = 0;
+    }
+  }
+
+  // Clear flat pure-white background cavities enclosed between limbs/fingers/neck
+  const visited = new Uint8Array(total);
+  const pocketQueue = new Int32Array(total);
+  for (let i = 0; i < total; i++) {
+    if (cleared[i] || visited[i]) continue;
+    const p = i * 4;
+    const minC = Math.min(data[p], data[p + 1], data[p + 2]);
+    const maxC = Math.max(data[p], data[p + 1], data[p + 2]);
+    if (minC < 236 || maxC - minC > 16) continue;
+
+    let pqh = 0;
+    let pqt = 1;
+    visited[i] = 1;
+    pocketQueue[0] = i;
+    let shadedCount = 0;
+
+    while (pqh < pqt) {
+      const idx = pocketQueue[pqh++];
+      const x = idx % w;
+      const y = (idx - x) / w;
+      const nList = [
+        x > 0 ? idx - 1 : -1,
+        x < w - 1 ? idx + 1 : -1,
+        y > 0 ? idx - w : -1,
+        y < h - 1 ? idx + w : -1,
+      ];
+      for (const nIdx of nList) {
+        if (nIdx >= 0 && !cleared[nIdx] && !visited[nIdx]) {
+          const np = nIdx * 4;
+          const nMin = Math.min(data[np], data[np + 1], data[np + 2]);
+          const nMax = Math.max(data[np], data[np + 1], data[np + 2]);
+          if (nMin >= 225 && nMax - nMin <= 22) {
+            visited[nIdx] = 1;
+            pocketQueue[pqt++] = nIdx;
+            if (nMin < 236 || nMax - nMin > 12) {
+              shadedCount++;
+            }
+          }
+        }
+      }
+    }
+
+    if (pqt >= 65 && shadedCount / pqt < 0.09) {
+      for (let k = 0; k < pqt; k++) {
+        const ci = pocketQueue[k];
+        cleared[ci] = 1;
+        data[ci * 4 + 3] = 0;
+      }
+    }
+  }
+
+  // Multi-pass Anti-aliasing Edge Feathering + white-fringe removal along 8-connected boundaries
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 1; y < h - 1; y++) {
+      const rowOffset = y * w;
+      for (let x = 1; x < w - 1; x++) {
+        const idx = rowOffset + x;
+        if (cleared[idx]) continue;
+        const p = idx * 4;
+        const r = data[p];
+        const g = data[p + 1];
+        const b = data[p + 2];
+        const minC = Math.min(r, g, b);
+        const maxC = Math.max(r, g, b);
+        if (minC < 168 || maxC - minC > 34) continue;
+
+        const touchesBg =
+          cleared[idx - 1] ||
+          cleared[idx + 1] ||
+          cleared[idx - w] ||
+          cleared[idx + w] ||
+          cleared[idx - w - 1] ||
+          cleared[idx - w + 1] ||
+          cleared[idx + w - 1] ||
+          cleared[idx + w + 1];
+
+        if (!touchesBg) continue;
+
+        if (minC >= 225) {
+          data[p + 3] = 0;
+          cleared[idx] = 1;
+        } else {
+          // Smooth edge feathering & subtle white halo despill on boundary pixels
+          const ratio = Math.max(0, Math.min(1, (226 - minC) / (pass === 0 ? 52 : 64)));
+          const newAlpha = Math.round(data[p + 3] * ratio);
+          data[p + 3] = Math.min(data[p + 3], newAlpha);
+          if (newAlpha > 0 && minC > 180) {
+            const darken = 0.74;
+            data[p] = Math.round(r * darken);
+            data[p + 1] = Math.round(g * darken);
+            data[p + 2] = Math.round(b * darken);
+          }
+        }
+      }
+    }
+  }
+
+  ctx.putImageData(imageData, 0, 0);
+  return canvas;
+}
+
+/**
+ * Slices a 5x2 portrait grid into 10 uniformly scaled, bottom-aligned bust canvases
+ * so head height and shoulder placement stay steady across expression swaps.
+ */
+async function extractPortraitGrid5x2(
+  src: string,
+  cols = 5,
+  rows = 2
+): Promise<Array<{ canvas: HTMLCanvasElement; dataUrl: string }>> {
+  const img = await loadImage(src);
+  const canvas = removePortraitSheetBackground(img);
+  const w = canvas.width;
+  const h = canvas.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return [];
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  const xSplits: number[] = [0];
+  for (let c = 1; c < cols; c++) {
+    const center = Math.round((w * c) / cols);
+    const radius = Math.floor(w * 0.045);
+    let bestX = center;
+    let minOpaque = Infinity;
+    for (let x = Math.max(1, center - radius); x <= Math.min(w - 2, center + radius); x++) {
+      let opaque = 0;
+      for (let y = 0; y < h; y += 2) {
+        if (data[(y * w + x) * 4 + 3] > 24) opaque++;
+      }
+      if (opaque < minOpaque) {
+        minOpaque = opaque;
+        bestX = x;
+      }
+    }
+    xSplits.push(bestX);
+  }
+  xSplits.push(w);
+
+  const ySplits: number[] = [0];
+  for (let r = 1; r < rows; r++) {
+    const center = Math.round((h * r) / rows);
+    const radius = Math.floor(h * 0.055);
+    let bestY = center;
+    let minOpaque = Infinity;
+    for (let y = Math.max(1, center - radius); y <= Math.min(h - 2, center + radius); y++) {
+      let opaque = 0;
+      for (let x = 0; x < w; x += 2) {
+        if (data[(y * w + x) * 4 + 3] > 24) opaque++;
+      }
+      if (opaque < minOpaque) {
+        minOpaque = opaque;
+        bestY = y;
+      }
+    }
+    ySplits.push(bestY);
+  }
+  ySplits.push(h);
+
+  interface CellBox {
+    cx0: number;
+    cx1: number;
+    cy0: number;
+    cy1: number;
+    minX: number;
+    maxX: number;
+    minY: number;
+    maxY: number;
+  }
+
+  const cells: CellBox[] = [];
+  let maxContentW = 1;
+  let maxContentH = 1;
+
+  for (let r = 0; r < rows; r++) {
+    const cy0 = ySplits[r];
+    const cy1 = ySplits[r + 1];
+    for (let c = 0; c < cols; c++) {
+      const cx0 = xSplits[c];
+      const cx1 = xSplits[c + 1];
+      let minX = cx1;
+      let maxX = cx0;
+      let minY = cy1;
+      let maxY = cy0;
+      for (let y = cy0; y < cy1; y++) {
+        for (let x = cx0; x < cx1; x++) {
+          if (data[(y * w + x) * 4 + 3] > 24) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (minX <= maxX && minY <= maxY) {
+        maxContentW = Math.max(maxContentW, maxX - minX + 1);
+        maxContentH = Math.max(maxContentH, maxY - minY + 1);
+      }
+      cells.push({ cx0, cx1, cy0, cy1, minX, maxX, minY, maxY });
+    }
+  }
+
+  const maxTargetH = 380;
+  const scale = maxContentH > maxTargetH ? maxTargetH / maxContentH : 1;
+  const padX = 8;
+  const padTop = 8;
+  const targetW = Math.max(120, Math.round((maxContentW + padX * 2) * scale));
+  const targetH = Math.max(140, Math.round((maxContentH + padTop) * scale));
+
+  return cells.map((cell) => {
+    const out = document.createElement('canvas');
+    out.width = targetW;
+    out.height = targetH;
+    const octx = out.getContext('2d');
+    if (!octx || cell.minX > cell.maxX || cell.minY > cell.maxY) {
+      return { canvas: out, dataUrl: '' };
+    }
+    const cw = cell.maxX - cell.minX + 1;
+    const ch = cell.maxY - cell.minY + 1;
+    const drawW = Math.round(cw * scale);
+    const drawH = Math.round(ch * scale);
+
+    // Anchor horizontally around cell center offset slightly only if clipped, keeping waist bottom-flush
+    const cellMidX = (cell.cx0 + cell.cx1) / 2;
+    const contentMidX = (cell.minX + cell.maxX) / 2;
+    const shiftX = (contentMidX - cellMidX) * scale;
+    const dstX = Math.max(0, Math.min(targetW - drawW, Math.round((targetW - drawW) / 2 + shiftX * 0.35)));
+    const dstY = targetH - drawH;
+
+    octx.imageSmoothingEnabled = true;
+    octx.imageSmoothingQuality = 'high';
+    octx.drawImage(canvas, cell.minX, cell.minY, cw, ch, dstX, dstY, drawW, drawH);
+    return { canvas: out, dataUrl: out.toDataURL('image/png') };
+  });
 }
 
 interface ComponentStat {
@@ -1045,36 +1541,49 @@ export function getHunterSprites(): Promise<ProcessedHunterSprites> {
   if (resolvedHunterSprites) return Promise.resolve(resolvedHunterSprites);
   if (hunterCachePromise) return hunterCachePromise;
 
-  const idbKey = `hunter:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.hunterFull}|${SPRITE_SHEET_PATHS.hunterPortraits}|${SPRITE_SHEET_PATHS.hunterCloseup}`;
+  const idbKey = `hunter:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.hunterFull}|${SPRITE_SHEET_PATHS.hunterPortraits10}|${SPRITE_SHEET_PATHS.hunterCloseup}`;
 
   hunterCachePromise = (async () => {
     const cached = await idbGetSpriteBundle<ProcessedHunterSprites>(idbKey);
-    if (cached && cached.guard && cached.portraits?.cold) {
+    if (
+      cached &&
+      cached.guard &&
+      cached.portraits?.cold &&
+      cached.portraits?.blush &&
+      cached.portraits?.wounded
+    ) {
+      warmPortraitUrlsInMemory(Object.values(cached.portraits));
       resolvedHunterSprites = cached;
       return cached;
     }
 
-    const [cleanFull, cleanPortraits, cleanCloseup] = await Promise.all([
+    const [cleanFull, portrait10Cutouts] = await Promise.all([
       getTransparentCanvas(SPRITE_SHEET_PATHS.hunterFull, 'global_loose'),
-      getTransparentCanvas(SPRITE_SHEET_PATHS.hunterPortraits, 'global_strict'),
-      getTransparentCanvas(SPRITE_SHEET_PATHS.hunterCloseup, 'global_strict'),
+      extractPortraitGrid5x2(SPRITE_SHEET_PATHS.hunterPortraits10, 5, 2),
     ]);
 
     const fullCutouts = extractConnectedComponentCanvases(cleanFull, 4);
-    const portraitCutouts = extractConnectedComponentCanvases(cleanPortraits, 4);
-    const closeupCutouts = extractConnectedComponentCanvases(cleanCloseup, 1);
 
     const guardUrl = fullCutouts[0]?.dataUrl || '';
     const combatUrl = fullCutouts[3]?.dataUrl || '';
-    const gentlePortraitUrl = portraitCutouts[1]?.dataUrl || '';
+    const coldUrl = portrait10Cutouts[0]?.dataUrl || '';
+    const tiredUrl = portrait10Cutouts[1]?.dataUrl || coldUrl;
+    const blushUrl = portrait10Cutouts[2]?.dataUrl || tiredUrl;
+    const sighUrl = portrait10Cutouts[3]?.dataUrl || tiredUrl;
+    const suspiciousUrl = portrait10Cutouts[4]?.dataUrl || coldUrl;
+    const shockedUrl = portrait10Cutouts[5]?.dataUrl || coldUrl;
+    const furiousUrl = portrait10Cutouts[6]?.dataUrl || suspiciousUrl;
+    const jealousUrl = portrait10Cutouts[7]?.dataUrl || furiousUrl;
+    const yandereUrl = portrait10Cutouts[8]?.dataUrl || jealousUrl;
+    const woundedUrl = portrait10Cutouts[9]?.dataUrl || tiredUrl;
 
     const guardBlink = buildHunterBlinkVariantFromCanvases(
       fullCutouts[0]?.canvas,
-      portraitCutouts[1]?.canvas
+      portrait10Cutouts[1]?.canvas
     );
     const combatBlink = buildHunterBlinkVariantFromCanvases(
       fullCutouts[3]?.canvas,
-      portraitCutouts[1]?.canvas
+      portrait10Cutouts[1]?.canvas
     );
 
     const result: ProcessedHunterSprites = {
@@ -1084,17 +1593,25 @@ export function getHunterSprites(): Promise<ProcessedHunterSprites> {
       combat: combatUrl,
       guardBlink,
       combatBlink,
-      blinkHead: gentlePortraitUrl || null,
+      blinkHead: tiredUrl || null,
       portraits: {
-        cold: portraitCutouts[0]?.dataUrl || closeupCutouts[0]?.dataUrl || '',
-        gentle: gentlePortraitUrl || portraitCutouts[0]?.dataUrl || '',
-        yandere: portraitCutouts[2]?.dataUrl || portraitCutouts[0]?.dataUrl || '',
-        furious: portraitCutouts[3]?.dataUrl || portraitCutouts[0]?.dataUrl || '',
-        serious: closeupCutouts[0]?.dataUrl || portraitCutouts[0]?.dataUrl || '',
+        cold: coldUrl,
+        tired: tiredUrl,
+        blush: blushUrl,
+        sigh: sighUrl,
+        suspicious: suspiciousUrl,
+        shocked: shockedUrl,
+        furious: furiousUrl,
+        jealous: jealousUrl,
+        yandere: yandereUrl,
+        wounded: woundedUrl,
+        gentle: tiredUrl,
+        serious: suspiciousUrl,
       },
     };
 
     resolvedHunterSprites = result;
+    warmPortraitUrlsInMemory(Object.values(result.portraits));
     void idbSetSpriteBundle(idbKey, result);
     return result;
   })();
@@ -1106,22 +1623,39 @@ export function getCrowSprites(): Promise<ProcessedCrowSprites> {
   if (resolvedCrowSprites) return Promise.resolve(resolvedCrowSprites);
   if (crowCachePromise) return crowCachePromise;
 
-  const idbKey = `crow:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.crowFull}|${SPRITE_SHEET_PATHS.crowPortraits}`;
+  const idbKey = `crow:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.crowFull}|${SPRITE_SHEET_PATHS.crowPortraits10}`;
 
   crowCachePromise = (async () => {
     const cached = await idbGetSpriteBundle<ProcessedCrowSprites>(idbKey);
-    if (cached && cached.arrogant && cached.portraits?.normal) {
+    if (
+      cached &&
+      cached.arrogant &&
+      cached.portraits?.normal &&
+      cached.portraits?.bloodlust &&
+      cached.portraits?.wounded
+    ) {
+      warmPortraitUrlsInMemory(Object.values(cached.portraits));
       resolvedCrowSprites = cached;
       return cached;
     }
 
-    const [cleanFull, cleanPortraits] = await Promise.all([
+    const [cleanFull, portrait10Cutouts] = await Promise.all([
       getTransparentCanvas(SPRITE_SHEET_PATHS.crowFull, 'global_loose'),
-      getTransparentCanvas(SPRITE_SHEET_PATHS.crowPortraits, 'global_strict'),
+      extractPortraitGrid5x2(SPRITE_SHEET_PATHS.crowPortraits10, 5, 2),
     ]);
 
     const fullCutouts = extractConnectedComponentSprites(cleanFull, 4);
-    const portraitCutouts = extractConnectedComponentSprites(cleanPortraits, 4);
+
+    const normalUrl = portrait10Cutouts[0]?.dataUrl || '';
+    const amusedUrl = portrait10Cutouts[1]?.dataUrl || normalUrl;
+    const haughtyUrl = portrait10Cutouts[2]?.dataUrl || normalUrl;
+    const inviteUrl = portrait10Cutouts[3]?.dataUrl || normalUrl;
+    const disdainUrl = portrait10Cutouts[4]?.dataUrl || haughtyUrl;
+    const guardedUrl = portrait10Cutouts[5]?.dataUrl || normalUrl;
+    const bloodlustUrl = portrait10Cutouts[6]?.dataUrl || guardedUrl;
+    const jealousUrl = portrait10Cutouts[7]?.dataUrl || haughtyUrl;
+    const yandereUrl = portrait10Cutouts[8]?.dataUrl || inviteUrl;
+    const woundedUrl = portrait10Cutouts[9]?.dataUrl || jealousUrl;
 
     const result: ProcessedCrowSprites = {
       arrogant: fullCutouts[0] || '',
@@ -1129,16 +1663,25 @@ export function getCrowSprites(): Promise<ProcessedCrowSprites> {
       dash: fullCutouts[2] || '',
       // Pose 4: ชูดาบชิคาเงะเปื้อนเลือด (Climax form!)
       unmasked: fullCutouts[3] || '',
-      unmaskedHead: portraitCutouts[3] || null,
+      unmaskedHead: yandereUrl || inviteUrl || null,
       portraits: {
-        normal: portraitCutouts[0] || '',
-        mocking: portraitCutouts[1] || portraitCutouts[0] || '',
-        noble: portraitCutouts[2] || portraitCutouts[0] || '',
-        invite: portraitCutouts[3] || portraitCutouts[0] || '',
+        normal: normalUrl,
+        amused: amusedUrl,
+        haughty: haughtyUrl,
+        invite: inviteUrl,
+        disdain: disdainUrl,
+        guarded: guardedUrl,
+        bloodlust: bloodlustUrl,
+        jealous: jealousUrl,
+        yandere: yandereUrl,
+        wounded: woundedUrl,
+        mocking: amusedUrl,
+        noble: haughtyUrl,
       },
     };
 
     resolvedCrowSprites = result;
+    warmPortraitUrlsInMemory(Object.values(result.portraits));
     void idbSetSpriteBundle(idbKey, result);
     return result;
   })();
@@ -1327,6 +1870,276 @@ export function getAnnaliseSprites(): Promise<ProcessedAnnaliseSprites | null> {
   return annaliseCachePromise;
 }
 
+export function getMariaSprites(): Promise<ProcessedMariaSprites> {
+  if (resolvedMariaSprites) return Promise.resolve(resolvedMariaSprites);
+  if (mariaCachePromise) return mariaCachePromise;
+
+  const idbKey = `maria:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.mariaDualFull}|${SPRITE_SHEET_PATHS.mariaStandingFull}|${SPRITE_SHEET_PATHS.mariaPortraitNormal}|${SPRITE_SHEET_PATHS.mariaPortraitCold}`;
+
+  mariaCachePromise = (async () => {
+    const cached = await idbGetSpriteBundle<ProcessedMariaSprites>(idbKey);
+    if (cached && cached.seated && cached.standing && cached.portraits?.calm) {
+      resolvedMariaSprites = cached;
+      return cached;
+    }
+
+    const [cleanDual, cleanStanding, cleanCalm, cleanSorrow] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.mariaDualFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.mariaStandingFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.mariaPortraitNormal, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.mariaPortraitCold, 'preserve_enclosed_whites'),
+    ]);
+
+    const dualPair = extractGridSprites(cleanDual, 2, 1);
+    const standingCut = extractGridSprites(cleanStanding, 1, 1);
+    const calmCut = extractGridSprites(cleanCalm, 1, 1);
+    const sorrowCut = extractGridSprites(cleanSorrow, 1, 1);
+
+    const seatedUrl = dualPair[0] || standingCut[0] || '';
+    const rakuyoUrl = dualPair[1] || standingCut[0] || seatedUrl;
+    const standingUrl = standingCut[0] || seatedUrl;
+    const calmUrl = calmCut[0] || standingUrl;
+    const sorrowUrl = sorrowCut[0] || calmUrl;
+
+    const result: ProcessedMariaSprites = {
+      seated: seatedUrl,
+      standing: standingUrl,
+      rakuyo: rakuyoUrl,
+      portraits: {
+        calm: calmUrl,
+        sorrow: sorrowUrl,
+      },
+    };
+
+    resolvedMariaSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
+  })();
+
+  return mariaCachePromise;
+}
+
+export function getDwellerSprites(): Promise<ProcessedDwellerSprites> {
+  if (resolvedDwellerSprites) return Promise.resolve(resolvedDwellerSprites);
+  if (dwellerCachePromise) return dwellerCachePromise;
+
+  const idbKey = `dweller:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.dwellerKneelFull}|${SPRITE_SHEET_PATHS.dwellerCowerFull}|${SPRITE_SHEET_PATHS.dwellerEmotions}`;
+
+  dwellerCachePromise = (async () => {
+    const cached = await idbGetSpriteBundle<ProcessedDwellerSprites>(idbKey);
+    if (cached && cached.kneel && cached.portraits?.smile) {
+      resolvedDwellerSprites = cached;
+      return cached;
+    }
+
+    const [cleanKneel, cleanCower, cleanEmotions] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.dwellerKneelFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.dwellerCowerFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.dwellerEmotions, 'preserve_enclosed_whites'),
+    ]);
+
+    const kneelCut = extractGridSprites(cleanKneel, 1, 1);
+    const cowerCut = extractGridSprites(cleanCower, 1, 1);
+    const emotionGrid = extractGridSprites(cleanEmotions, 2, 2);
+
+    const kneelUrl = kneelCut[0] || '';
+    const cowerUrl = cowerCut[0] || kneelUrl;
+    const smileUrl = emotionGrid[0] || kneelUrl;
+
+    const result: ProcessedDwellerSprites = {
+      kneel: kneelUrl,
+      cower: cowerUrl,
+      portraits: {
+        smile: smileUrl,
+        cry: emotionGrid[1] || smileUrl,
+        happy: emotionGrid[2] || smileUrl,
+        worried: emotionGrid[3] || smileUrl,
+      },
+    };
+
+    resolvedDwellerSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
+  })();
+
+  return dwellerCachePromise;
+}
+
+export function getAriannaSprites(): Promise<ProcessedAriannaSprites> {
+  if (resolvedAriannaSprites) return Promise.resolve(resolvedAriannaSprites);
+  if (ariannaCachePromise) return ariannaCachePromise;
+
+  const idbKey = `arianna:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.ariannaSitFull}|${SPRITE_SHEET_PATHS.ariannaStandFull}|${SPRITE_SHEET_PATHS.ariannaPortraitSmile}|${SPRITE_SHEET_PATHS.ariannaPortraitSoftsmile}|${SPRITE_SHEET_PATHS.ariannaPortraitSad}|${SPRITE_SHEET_PATHS.ariannaPortraitPain}`;
+
+  ariannaCachePromise = (async () => {
+    const cached = await idbGetSpriteBundle<ProcessedAriannaSprites>(idbKey);
+    if (cached && cached.sit && cached.stand && cached.portraits?.smile && cached.portraits?.pain) {
+      resolvedAriannaSprites = cached;
+      return cached;
+    }
+
+    const [cleanSit, cleanStand, cleanSmile, cleanSoftsmile, cleanSad, cleanPain] =
+      await Promise.all([
+        getTransparentCanvas(SPRITE_SHEET_PATHS.ariannaSitFull, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.ariannaStandFull, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.ariannaPortraitSmile, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.ariannaPortraitSoftsmile, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.ariannaPortraitSad, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.ariannaPortraitPain, 'preserve_enclosed_whites'),
+      ]);
+
+    const sitUrl = extractGridSprites(cleanSit, 1, 1)[0] || '';
+    const standUrl = extractGridSprites(cleanStand, 1, 1)[0] || sitUrl;
+    const smileUrl = extractGridSprites(cleanSmile, 1, 1)[0] || standUrl;
+    const softsmileUrl = extractGridSprites(cleanSoftsmile, 1, 1)[0] || smileUrl;
+    const sadUrl = extractGridSprites(cleanSad, 1, 1)[0] || smileUrl;
+    const painUrl = extractGridSprites(cleanPain, 1, 1)[0] || sadUrl;
+
+    const result: ProcessedAriannaSprites = {
+      sit: sitUrl,
+      stand: standUrl,
+      portraits: {
+        smile: smileUrl,
+        softsmile: softsmileUrl,
+        sad: sadUrl,
+        pain: painUrl,
+      },
+    };
+
+    resolvedAriannaSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
+  })();
+
+  return ariannaCachePromise;
+}
+
+export function getAdellaSprites(): Promise<ProcessedAdellaSprites> {
+  if (resolvedAdellaSprites) return Promise.resolve(resolvedAdellaSprites);
+  if (adellaCachePromise) return adellaCachePromise;
+
+  const idbKey = `adella:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.adellaStandFull}|${SPRITE_SHEET_PATHS.adellaKnifeFull}|${SPRITE_SHEET_PATHS.adellaPortraitNormal}|${SPRITE_SHEET_PATHS.adellaPortraitNotOk}|${SPRITE_SHEET_PATHS.adellaPortraitShy}|${SPRITE_SHEET_PATHS.adellaPortraitYandere}|${SPRITE_SHEET_PATHS.adellaPortraitYandereKnife}`;
+
+  adellaCachePromise = (async () => {
+    const cached = await idbGetSpriteBundle<ProcessedAdellaSprites>(idbKey);
+    if (
+      cached &&
+      cached.stand &&
+      cached.knife &&
+      cached.portraits?.normal &&
+      cached.portraits?.yandere_knife
+    ) {
+      resolvedAdellaSprites = cached;
+      return cached;
+    }
+
+    const [
+      cleanStand,
+      cleanKnife,
+      cleanNormal,
+      cleanNotOk,
+      cleanShy,
+      cleanYandere,
+      cleanYandereKnife,
+    ] = await Promise.all([
+      getTransparentCanvas(SPRITE_SHEET_PATHS.adellaStandFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.adellaKnifeFull, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.adellaPortraitNormal, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.adellaPortraitNotOk, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.adellaPortraitShy, 'preserve_enclosed_whites'),
+      getTransparentCanvas(SPRITE_SHEET_PATHS.adellaPortraitYandere, 'preserve_enclosed_whites'),
+      getTransparentCanvas(
+        SPRITE_SHEET_PATHS.adellaPortraitYandereKnife,
+        'preserve_enclosed_whites'
+      ),
+    ]);
+
+    const standUrl = extractGridSprites(cleanStand, 1, 1)[0] || '';
+    const knifeUrl = extractGridSprites(cleanKnife, 1, 1)[0] || standUrl;
+    const normalUrl = extractGridSprites(cleanNormal, 1, 1)[0] || standUrl;
+    const notOkUrl = extractGridSprites(cleanNotOk, 1, 1)[0] || normalUrl;
+    const shyUrl = extractGridSprites(cleanShy, 1, 1)[0] || normalUrl;
+    const yandereUrl = extractGridSprites(cleanYandere, 1, 1)[0] || notOkUrl;
+    const yandereKnifeUrl = extractGridSprites(cleanYandereKnife, 1, 1)[0] || yandereUrl;
+
+    const result: ProcessedAdellaSprites = {
+      stand: standUrl,
+      knife: knifeUrl,
+      portraits: {
+        normal: normalUrl,
+        not_ok: notOkUrl,
+        shy: shyUrl,
+        yandere: yandereUrl,
+        yandere_knife: yandereKnifeUrl,
+      },
+    };
+
+    resolvedAdellaSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
+  })();
+
+  return adellaCachePromise;
+}
+
+export function getIosefkaSprites(): Promise<ProcessedIosefkaSprites> {
+  if (resolvedIosefkaSprites) return Promise.resolve(resolvedIosefkaSprites);
+  if (iosefkaCachePromise) return iosefkaCachePromise;
+
+  const idbKey = `iosefka:${SPRITE_CACHE_VERSION}:${SPRITE_SHEET_PATHS.iosefkaRealFull}|${SPRITE_SHEET_PATHS.iosefkaImposterFull}|${SPRITE_SHEET_PATHS.iosefkaPortraitNormal}|${SPRITE_SHEET_PATHS.iosefkaPortraitBeg}|${SPRITE_SHEET_PATHS.iosefkaPortraitCold}|${SPRITE_SHEET_PATHS.iosefkaPortraitObsession}`;
+
+  iosefkaCachePromise = (async () => {
+    const cached = await idbGetSpriteBundle<ProcessedIosefkaSprites>(idbKey);
+    if (
+      cached &&
+      cached.real &&
+      cached.imposter &&
+      cached.portraits?.normal &&
+      cached.portraits?.obsession
+    ) {
+      resolvedIosefkaSprites = cached;
+      return cached;
+    }
+
+    const [cleanReal, cleanImposter, cleanNormal, cleanBeg, cleanCold, cleanObsession] =
+      await Promise.all([
+        getTransparentCanvas(SPRITE_SHEET_PATHS.iosefkaRealFull, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.iosefkaImposterFull, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.iosefkaPortraitNormal, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.iosefkaPortraitBeg, 'preserve_enclosed_whites'),
+        getTransparentCanvas(SPRITE_SHEET_PATHS.iosefkaPortraitCold, 'preserve_enclosed_whites'),
+        getTransparentCanvas(
+          SPRITE_SHEET_PATHS.iosefkaPortraitObsession,
+          'preserve_enclosed_whites'
+        ),
+      ]);
+
+    const realUrl = extractGridSprites(cleanReal, 1, 1)[0] || '';
+    const imposterUrl = extractGridSprites(cleanImposter, 1, 1)[0] || realUrl;
+    const normalUrl = extractGridSprites(cleanNormal, 1, 1)[0] || realUrl;
+    const begUrl = extractGridSprites(cleanBeg, 1, 1)[0] || normalUrl;
+    const coldUrl = extractGridSprites(cleanCold, 1, 1)[0] || imposterUrl;
+    const obsessionUrl = extractGridSprites(cleanObsession, 1, 1)[0] || coldUrl;
+
+    const result: ProcessedIosefkaSprites = {
+      real: realUrl,
+      imposter: imposterUrl,
+      portraits: {
+        normal: normalUrl,
+        beg: begUrl,
+        cold: coldUrl,
+        obsession: obsessionUrl,
+      },
+    };
+
+    resolvedIosefkaSprites = result;
+    void idbSetSpriteBundle(idbKey, result);
+    return result;
+  })();
+
+  return iosefkaCachePromise;
+}
+
 export function getWeaponAtlas(): Promise<ProcessedWeaponAtlas> {
   if (resolvedWeaponAtlas) return Promise.resolve(resolvedWeaponAtlas);
   if (weaponCachePromise) return weaponCachePromise;
@@ -1411,6 +2224,13 @@ export function preloadCoreGameAssets(
     await yieldDelay(50);
     await getValtrSprites().catch(() => {});
     await getAnnaliseSprites().catch(() => {});
+    await yieldDelay(50);
+    await getMariaSprites().catch(() => {});
+    await getDwellerSprites().catch(() => {});
+    await yieldDelay(50);
+    await getAriannaSprites().catch(() => {});
+    await getAdellaSprites().catch(() => {});
+    await getIosefkaSprites().catch(() => {});
   })();
 
   return corePreloadPromise;
@@ -1486,71 +2306,194 @@ export function resolveHunterPortraitEmotion(
   fourthWallDirectGaze: boolean,
   isClash = false
 ): HunterPortraitEmotion {
-  // Shocked / Furious priority when catching player closing tab or snatching rival's blood vial
-  if (/หยุดนะ!|ปิดโลกของข้า|ศัตรูหัวใจ|ไอ้อีกา/.test(text)) {
-    return 'furious';
+  const cleanText = text.replace(/\(\s*💡[^)]*\)/g, '').trim();
+  const isColdOrHurtfulContext =
+    pose === 'conflict' ||
+    /ทรัพย์สินสำคัญของศาสนจักร|ภาชนะโลหิต|ถุงเลือด|ท่าทีเย็นชา|คำพูดเย็นชา|เสียงเย็นชา|ทำแผลเอง|จัดการบาดแผล|จัดการแผลตัวเอง|ไม่สนใจ|หันหลังให้|ปัดยา|จอมปลอม|รักษาชีวิตเจ้าไว้ได้ก็พอ/.test(
+      cleanText
+    );
+
+  // 1. Shocked: sudden surprise, stunned catch, disbelief
+  if (/ตกใจ|เบิกตากว้าง|ชะงัก|ไม่จริง|เป็นไปไม่ได้|แทบหยุดหายใจ|หา\?!|ได้ยังไง/.test(cleanText)) {
+    return 'shocked';
   }
 
-  // Pose 3 (ยันเดเระตาแดง): strictly requires bond >= 60, obsession >= 60, or direct 4th-wall gaze.
-  // Never trigger merely because dialogue mentions "เลือด"!
-  if (fourthWallDirectGaze || stats.intimacy >= 60 || stats.obsession >= 60) {
+  // 2. Yandere: red eye + bloodstained hand — direct 4th-wall gaze, or yandere pose / obsessive climax cues
+  if (
+    fourthWallDirectGaze ||
+    pose === 'yandere' ||
+    ((stats.yandereActive || stats.obsession >= 60) &&
+      /เป็นของข้า|ไม่มีวันปล่อย|ขังไว้|ไม่ให้ใคร|ล่ามโซ่|คลั่ง|ครอบครอง|ตลอดไป|เลือดของเจ้า|จ้องมอง/.test(
+        cleanText
+      ))
+  ) {
     return 'yandere';
   }
 
-  // Pose 4 (โกรธจัดเงาทาบตา): love-triangle jealousy clash with Bloody Crow, combat/beast, or high guardedness
+  // 3. Wounded: injured, grimacing in pain, tending his own wounds
+  if (
+    /บาดเจ็บ|เจ็บปวด|แผลฉกรรจ์|กัดฟัน|เลือดไหล|พิษเลือด|โซซัดโซเซ|แทบทรุด|หอบหายใจ|ทำแผลให้ข้า|อาการบาดเจ็บ/.test(
+      cleanText
+    )
+  ) {
+    return 'wounded';
+  }
+
+  // 4. Jealous: dark brow shadow — love-triangle clash or jealousy over Bloody Crow / others
   if (
     isClash ||
+    /หึง|หวง|ไอ้อีกา|อีกาเคนเฮิร์สต์|ขนนกสีดำ|แอบไปหา|ชายตา|คนอื่น|ของมัน|อย่าเข้าใกล้มัน|กลิ่นของมัน|ทรยศ/.test(
+      cleanText
+    )
+  ) {
+    return 'jealous';
+  }
+
+  // 5. Furious: aggressive wrath, beast/combat stance, breaking fourth wall angrily
+  if (
     pose === 'beast' ||
     pose === 'combat' ||
-    stats.guardedness >= 70 ||
-    /อีกา|หึง|เคนเฮิร์สต์|ทรยศ|กรรรร|ฆ่า|ตาย|ศาสนจักร|วิปลาส|บุก|บังอาจ|อย่าได้คิด/.test(text)
+    /หยุดนะ!|ปิดโลกของข้า|ศัตรูหัวใจ|กรรรร|โกรธ|เดือดดาล|ฆ่า|ตาย|สังหาร|บังอาจ|อย่าได้คิด|คำราม|ตวาด/.test(
+      cleanText
+    )
   ) {
     return 'furious';
   }
 
-  // Pose 2 (หลับตาอ่อนโยน / เขินปากแข็ง): tending wounds, tsundere stubborn lines, or soft/conflict bonding
+  // 6. Blush: flustered tsundere reaction, tenderness, holding hands, flowers (never during cold/conflict/rejection scenes)
   if (
-    pose === 'soft' ||
-    pose === 'conflict' ||
-    /ทำแผล|พันแผล|ทายา|รักษาแผล|แผลของข้า|ผ้าพันแผล|ไม่ต้องมายุ่ง|อย่ามายุ่ง|ไม่ได้เป็นห่วง|ข้าไม่ได้|รำคาญ|ตามใจเจ้า|แล้วแต่เจ้า|พูดมาก|หันหน้าหนี|เบือนหน้า|ขอบใจ|อ่อนโยน|พักผ่อน|ห่มผ้า|อบอุ่น|ปลอดภัย|เหนื่อย|ดอกไม้/.test(
-      text
+    !isColdOrHurtfulContext &&
+    /เขิน|หน้าแดง|เบือนหน้าหนี|หันหน้าหนี|ไม่ต้องมายุ่ง|ไม่ได้เป็นห่วง|ข้าไม่ได้|อย่าจ้อง|พูดบ้าอะไร|ทำแผล|พันแผล|ทายา|อ่อนโยน|อบอุ่น|กุมมือ|ขอบใจ|ดอกลูเมน|ดอกไม้/.test(
+      cleanText
     )
   ) {
-    return 'gentle';
+    return 'blush';
   }
 
-  // Pose 1 (เย็นชา): default, aloof, distant, or guarded
+  // 7. Sigh: exasperated breath puff, helpless guilt, stammering
+  if (
+    /ถอนหายใจ|เฮ้อ|พูดไม่รู้เรื่อง|ดื้อด้าน|ดื้อรั้น|รำคาญ|ตามใจเจ้า|แล้วแต่เจ้า|พูดมาก|เหนื่อยใจ|ชะมัด|ปวดหัว|อึกอัก|พูดไม่ออก|ทำตัวไม่ถูก/.test(
+      cleanText
+    )
+  ) {
+    return 'sigh';
+  }
+
+  // 8. Tired: exhausted from hunting, quiet rest, soft closed eyes
+  if (
+    pose === 'soft' ||
+    /เหนื่อยล้า|เพิ่งกลับจากการล่า|อ่อนล้า|พักผ่อน|หลับตา|ง่วง|หลับ|ห่มผ้า|ปลอดภัย/.test(
+      cleanText
+    )
+  ) {
+    return 'tired';
+  }
+
+  // 9. Suspicious: narrowed wary glance, conflict stance, avoiding eye contact, interrogating player
+  if (
+    pose === 'conflict' ||
+    isColdOrHurtfulContext ||
+    stats.guardedness >= 65 ||
+    /ระแวง|สงสัย|จับตา|จ้องเขม็ง|หลบสายตา|เบือนหน้า|ซ่อนอะไร|ปิดบัง|พิรุธ|อย่าโกหก|แน่ใจหรือ|ศาสนจักร|วิปลาส/.test(
+      cleanText
+    )
+  ) {
+    return 'suspicious';
+  }
+
+  // 10. Cold: stoic default
   return 'cold';
 }
 
 export function resolveCrowPortraitEmotion(
   crowPose: CrowPose | undefined,
   text: string,
-  crowAffinity: number
+  crowAffinity: number,
+  isClash = false
 ): CrowPortraitEmotion {
-  if (/หยุดนะ!|ปิดโลกของข้า|ไอ้นักล่าชั้นต่ำ/.test(text)) {
-    return 'mocking';
+  const cleanText = text.replace(/\(\s*💡[^)]*\)/g, '').trim();
+
+  // 1. Wounded: Chikage blood curse agony gripping chest
+  if (
+    /คำสาปดาบ|ชิคาเงะกัดกิน|กุมอก|กระอักเลือด|บาดเจ็บ|แผล|พิษคำสาป|ทรุด|โลหิตเดือด|ทำแผล/.test(
+      cleanText
+    )
+  ) {
+    return 'wounded';
   }
+
+  // 2. Yandere: head tilted, bloodstained hand reaching out
+  if (
+    (crowPose === 'unmasked' &&
+      (crowAffinity >= 70 ||
+        /เป็นของข้า|ไม่ปล่อย|เอื้อมมือ|คลั่ง|เลือดของเจ้า|ตลอดไป|ไม่มีวันหนี/.test(cleanText))) ||
+    /หยุดนะ!|ปิดโลกของข้า|เอียงคอ|เอื้อมมือเปื้อนเลือด|กระหายเลือดเจ้า/.test(cleanText)
+  ) {
+    return 'yandere';
+  }
+
+  // 3. Bloodlust: head bowed oozing killing intent
+  if (
+    isClash ||
+    crowPose === 'dash' ||
+    /รังสีสังหาร|สังหาร|ฟัน|เลือดสาด|ชิคาเงะ|คมดาบเปื้อนเลือด|ไอ้นักล่าชั้นต่ำ|สับ|บดขยี้|ล้างแค้น/.test(
+      cleanText
+    )
+  ) {
+    return 'bloodlust';
+  }
+
+  // 4. Jealous: clutching arm suppressing jealousy / guilty agitation
+  if (
+    /หึง|หวง|สุนัขรับใช้|นักล่าคนนั้น|เลือกมัน|กล้าดี|สายตาเจ้ามองใคร|ริษยา|อย่าไปหามัน|อึกอัก|พูดไม่ออก|กระวนกระวาย/.test(
+      cleanText
+    )
+  ) {
+    return 'jealous';
+  }
+
+  // 5. Guarded: hand gripping sword hilt alertly
+  if (
+    crowPose === 'chikage' ||
+    /ระวัง|จับด้ามดาบ|ตื่นตัว|เสียงฝีเท้า|ใครมา|ศาสนจักร|เพชฌฆาต|อย่าขยับ|อันตราย|ไม่ไว้ใจ/.test(
+      cleanText
+    )
+  ) {
+    return 'guarded';
+  }
+
+  // 6. Invite: chivalrous beckoning gesture
   if (
     crowPose === 'unmasked' ||
-    crowAffinity >= 75 ||
-    /ราชินี|บัลลังก์|ก้าว|เชิญ|เต้นรำ|ถวาย|เคียงข้าง|พระเจ้า|บูชา/.test(text)
+    crowAffinity >= 65 ||
+    /เชิญ|ผายมือ|เต้นรำ|ราชินี|บัลลังก์|เคียงข้าง|ถวาย|จับมือ|ปราสาทหิมะ|บูชา/.test(text)
   ) {
     return 'invite';
   }
-  if (
-    crowPose === 'chikage' ||
-    /หึ|เย้ย|น่าขัน|หมอน้อย|ขโมย|กล้ามาก|หน้ากาก|คำสาป/.test(text)
-  ) {
-    return 'mocking';
+
+  // 7. Amused: hand on helmet laughing deliriously
+  if (/หึๆ|ฮ่า|หัวเราะ|น่าขัน|สนุก|บ้าคลั่ง|เย้ย|ชวนหัว|ประหลาดจริง/.test(text)) {
+    return 'amused';
   }
+
+  // 8. Disdain: chin tilted looking down coldly
   if (
-    crowPose === 'dash' ||
+    /มองเหยียด|ชั้นต่ำ|สกปรก|น่าขยะแขยง|ไร้ค่า|สมเพช|ดูถูก|หน้าซื่อใจคด|อสูร/.test(
+      text
+    )
+  ) {
+    return 'disdain';
+  }
+
+  // 9. Haughty: arms crossed noble arrogance
+  if (
     crowAffinity >= 35 ||
-    /เคนเฮิร์สต์|ขุนนาง|ไวล์บลัด|ศักดิ์ศรี|โลหิต|เกียรติ/.test(text)
+    /เคนเฮิร์สต์|ไวล์บลัด|ขุนนาง|ตระกูล|ศักดิ์ศรี|เกียรติ|กอดอก|ถือตัว/.test(text)
   ) {
-    return 'noble';
+    return 'haughty';
   }
+
+  // 10. Normal: calm aristocratic stance
   return 'normal';
 }
 
@@ -1571,4 +2514,121 @@ export function resolveAnnalisePortraitEmotion(
     return 'amused';
   }
   return 'regal';
+}
+
+export function resolveMariaPortraitEmotion(
+  pose: MariaPose | undefined,
+  text: string
+): MariaPortraitEmotion {
+  if (
+    pose !== 'rakuyo' &&
+    /ครั้งหนึ่ง|ความทรงจำ|ความบาป|คนไข้|โยนทิ้ง|บ่อน้ำ|สูญเสีย|เศร้า|คำไถ่โทษ|หันหลังให้มันตลอดกาล|เกลียดศาสตร์โลหิต/.test(
+      text
+    )
+  ) {
+    return 'sorrow';
+  }
+  return 'calm';
+}
+
+export function resolveDwellerPortraitEmotion(
+  pose: DwellerPose | undefined,
+  text: string
+): DwellerPortraitEmotion {
+  if (
+    pose === 'cower' ||
+    /ระวังข้างหลัง|บุก|ร้องไห้|กรีดร้อง|เสียชีวิต|อย่านะ|แผล|เลือดไหล|Adella|ทำร้าย|ร้องเสียงหลง/.test(
+      text
+    )
+  ) {
+    return 'cry';
+  }
+  if (
+    /ขอบใจ|ตื้นตัน|หายกลัว|หัวเราะ|ของฝาก|ขอบคุณ|ยิ้มให้|อุ่นใจ|ปลดล็อก|ชอบมาก|ซาบซึ้ง/.test(
+      text
+    )
+  ) {
+    return 'happy';
+  }
+  if (
+    /อันตราย|ศาสนจักร|The Choir|อัลเฟรด|ตามล่า|ไม่แน่ใจ|หวาดกลัว|เตือน|เสียงทารก|หลบหนี|ระแวง|Fugitive|ไม่นาน/.test(
+      text
+    )
+  ) {
+    return 'worried';
+  }
+  return 'smile';
+}
+
+export function resolveAriannaPortraitEmotion(
+  _pose: AriannaPose | undefined,
+  text: string
+): AriannaPortraitEmotion {
+  if (
+    /ทรมาน|เจ็บ|ปวด|เสียงทารกร้อง|ท้อง|ครวญคราง|เหงื่อ|หายใจติดขัด|ระวังข้างหลัง|กรีดร้อง|สั่นเทา/.test(
+      text
+    )
+  ) {
+    return 'pain';
+  }
+  if (/เศร้า|สงสาร|ขอโทษ|เหงา|ระแวง|ริษยา|อาดูร|อันตราย|ชะตากรรม|ลำบาก/.test(text)) {
+    return 'sad';
+  }
+  if (/ขอบคุณ|ซาบซึ้ง|มิตรภาพ|ตอบแทน|ยิ้มบาง|อ่อนโยน|ยินดี|อุ่นใจ/.test(text)) {
+    return 'softsmile';
+  }
+  return 'smile';
+}
+
+export function resolveAdellaPortraitEmotion(
+  pose: AdellaPose | undefined,
+  text: string
+): AdellaPortraitEmotion {
+  if (
+    pose === 'knife' ||
+    /ฉึก|กรีดร้อง|ทั้งน้ำตา|มีด|แทง|เลือดของหมอคนนั้น|ขวดแก้ว|ต่อไปนี้มองแค่ข้า|คลั่ง/.test(
+      text
+    )
+  ) {
+    return 'yandere_knife';
+  }
+  if (/ริษยา|รอยยิ้มแข็งทื่อ|ยะเยือก|สั่นระริก|หญิงคนอื่น|แย่ง|ยิ้มเย็น|ขนลุก/.test(text)) {
+    return 'yandere';
+  }
+  if (/ไม่พอใจ|จ้องมอง|หรี่ตา|หึง|ระแวง|ตำหนิ|ไม่สบอารมณ์|อย่าได้คิด/.test(text)) {
+    return 'not_ok';
+  }
+  if (/นักล่า|แก้มแดง|เขิน|ประทับใจ|ช่วยชีวิต|อ่อนโยน|ใจดี|ขออนุญาต|เมตตา/.test(text)) {
+    return 'shy';
+  }
+  return 'normal';
+}
+
+export function resolveIosefkaPortraitEmotion(
+  pose: IosefkaPose | undefined,
+  text: string
+): IosefkaPortraitEmotion {
+  if (
+    pose === 'imposter' ||
+    /The Choir|ตัวปลอม|Great One|ผู้ถูกเลือก|ตัวอย่างทดลอง|เข็มฉีดยา|บิดเกร็ง|ดวงจันทร์|หัวของข้า|เบื้องบน|เสียงจากดวงจันทร์/.test(
+      text
+    )
+  ) {
+    if (
+      /ผู้ถูกเลือก|เบื้องบน|เสียงจากดวงจันทร์|หัวของข้า|บิดเกร็ง|หลอมรวม|คลั่ง|สั่นสะท้าน|เทพเจ้า|Great One/.test(
+        text
+      )
+    ) {
+      return 'obsession';
+    }
+    return 'cold';
+  }
+  if (
+    /ขอร้อง|ระวัง|อันตราย|อย่าไว้ใจ|The Choir|คนไข้|ได้โปรด|ช่วยด้วย|ลำบาก|เปลี่ยนแปลง/.test(
+      text
+    )
+  ) {
+    return 'beg';
+  }
+  return 'normal';
 }

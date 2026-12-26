@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   BookOpen,
   Image,
@@ -11,18 +11,20 @@ import {
   VolumeX,
   RotateCcw,
   AlertTriangle,
+  FolderOpen,
 } from 'lucide-react';
 import {
   decodeSaveCode,
-  loadAutoSaveFromLocalStorage,
+  getAllExistingSaves,
   loadCrossRunMemory,
   GlobalCrossRunMemory,
-  AutoSaveBundle,
+  UnifiedSaveRecord,
 } from '../utils/saveSystem';
 import { GameStats, LocationType, CompanionId } from '../types/game';
 import { audioManager } from './AudioController';
 import { LOCATION_BG_MAP } from './LocationBackground';
 import { preloadCoreGameAssets } from '../utils/spriteProcessor';
+import { TitleLoadSaveModal } from './TitleLoadSaveModal';
 
 interface TitleScreenProps {
   onStartGame: () => void;
@@ -47,7 +49,10 @@ export function TitleScreen({
 }: TitleScreenProps) {
   const [saveCodeInput, setSaveCodeInput] = useState('');
   const [saveCodeError, setSaveCodeError] = useState('');
-  const [autoSaveBundle, setAutoSaveBundle] = useState<AutoSaveBundle | null>(null);
+  const [existingSaves, setExistingSaves] = useState<UnifiedSaveRecord[]>(() =>
+    getAllExistingSaves()
+  );
+  const [showLoadModal, setShowLoadModal] = useState(false);
   const [crossRunMemory, setCrossRunMemory] = useState<GlobalCrossRunMemory>(() =>
     loadCrossRunMemory()
   );
@@ -56,16 +61,27 @@ export function TitleScreen({
   const [isMuted, setIsMuted] = useState<boolean>(() => audioManager.isMutedState());
   const [bgmVolume, setBgmVolume] = useState<number>(() => audioManager.getBgmVolumePercent());
 
-  useEffect(() => {
-    const existing = loadAutoSaveFromLocalStorage();
-    if (existing) {
-      setAutoSaveBundle(existing);
+  const latestSave = existingSaves.length > 0 ? existingSaves[0] : null;
+  const hasAnySave = existingSaves.length > 0;
+
+  const refreshSaves = useCallback(() => {
+    const nextSaves = getAllExistingSaves();
+    setExistingSaves(nextSaves);
+    if (nextSaves.length === 0) {
+      setShowLoadModal(false);
     }
+    return nextSaves;
+  }, []);
+
+  useEffect(() => {
+    audioManager.setMusicTheme('cell_yharnam');
+    const saves = refreshSaves();
+    const newest = saves[0];
     setCrossRunMemory(loadCrossRunMemory());
 
     const savedLocSrc =
-      existing?.location && LOCATION_BG_MAP[existing.location]?.src
-        ? LOCATION_BG_MAP[existing.location].src
+      newest?.location && LOCATION_BG_MAP[newest.location]?.src
+        ? LOCATION_BG_MAP[newest.location].src
         : undefined;
 
     void preloadCoreGameAssets(
@@ -77,7 +93,15 @@ export function TitleScreen({
       ],
       savedLocSrc
     );
-  }, []);
+
+    const onStorageChange = () => {
+      refreshSaves();
+    };
+    window.addEventListener('storage', onStorageChange);
+    return () => {
+      window.removeEventListener('storage', onStorageChange);
+    };
+  }, [refreshSaves]);
 
   const handleToggleAudio = () => {
     const nextMuted = audioManager.toggleMute();
@@ -90,17 +114,22 @@ export function TitleScreen({
     onStartGame();
   };
 
-  const handleContinueAutoSave = () => {
-    if (autoSaveBundle) {
-      audioManager.unlockAndStartAmbience();
-      audioManager.playClick();
-      onLoadSavedState(
-        autoSaveBundle.stats,
-        [],
-        autoSaveBundle.saveCode,
-        autoSaveBundle.location || 'cell',
-        autoSaveBundle.activeCompanion || 'hunter'
-      );
+  const handleLoadSaveRecord = (entry: UnifiedSaveRecord) => {
+    audioManager.unlockAndStartAmbience();
+    audioManager.playClick();
+    setShowLoadModal(false);
+    onLoadSavedState(
+      entry.stats,
+      entry.unlockedEndingIds,
+      entry.saveCode,
+      entry.location || 'cell',
+      entry.activeCompanion || 'hunter'
+    );
+  };
+
+  const handleContinueLatestSave = () => {
+    if (latestSave) {
+      handleLoadSaveRecord(latestSave);
     }
   };
 
@@ -165,7 +194,7 @@ export function TitleScreen({
                 ? 'bg-zinc-900/90 border-zinc-700 text-zinc-400 hover:text-zinc-200'
                 : 'bg-rose-950/70 border-rose-700 text-rose-200 hover:bg-rose-900/80'
             }`}
-            title="เปิด / ปิดเสียงเพลงประกอบสไตล์ 80s City Pop และเอฟเฟกต์"
+            title="เปิด / ปิดเสียงเพลงธีม Dark Gothic Waltz & Dark Yandere Obsession และเอฟเฟกต์"
           >
             {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
             <span>{isMuted ? 'ปิดเสียง' : 'เปิดเสียง'}</span>
@@ -182,24 +211,47 @@ export function TitleScreen({
           ท่ามกลางรัตติกาลแห่งยาร์นัมที่ไร้รุ่งสาง... โลหิตต้องสาปในกายเจ้า คือพันธนาการเดียวที่ดึงดูดทั้งนักล่าผู้เย็นชาและขุนนางวิปลาสให้มาสยบแทบเท้า
         </p>
 
-        {/* Primary Start / Continue Buttons */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full max-w-md">
-          {autoSaveBundle && (
-            <button
-              onClick={handleContinueAutoSave}
-              className="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-amber-950/80 hover:bg-amber-900 border border-amber-700 text-amber-200 font-semibold tracking-wider text-xs sm:text-sm uppercase rounded shadow-[0_0_15px_rgba(245,158,11,0.3)] transition duration-300 flex items-center justify-center space-x-2 cursor-pointer"
-            >
-              <Clock className="w-4 h-4 text-amber-400" />
-              <span>เล่นต่อจากเซฟเดิม (วันที่ {autoSaveBundle.stats.day} · {autoSaveBundle.stats.timePhase})</span>
-            </button>
+        {/* Primary Start / Continue / Load Save Buttons */}
+        <div
+          className={`flex flex-col items-center justify-center gap-3 w-full ${
+            hasAnySave ? 'max-w-2xl' : 'max-w-md'
+          }`}
+        >
+          {hasAnySave && latestSave && (
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 w-full">
+              <button
+                type="button"
+                onClick={handleContinueLatestSave}
+                className="w-full sm:w-auto min-h-[46px] px-5 py-2.5 bg-amber-950/85 hover:bg-amber-900 border border-amber-600/80 text-amber-100 font-semibold tracking-wide text-xs sm:text-sm rounded shadow-[0_0_18px_rgba(245,158,11,0.3)] transition duration-300 flex items-center justify-center space-x-2 cursor-pointer"
+              >
+                <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>
+                  เล่นต่อจากเซฟล่าสุด (Continue · วันที่ {latestSave.stats.day} · {latestSave.stats.timePhase})
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  audioManager.playClick();
+                  refreshSaves();
+                  setShowLoadModal(true);
+                }}
+                className="w-full sm:w-auto min-h-[46px] px-5 py-2.5 bg-zinc-900/90 hover:bg-zinc-800 border border-amber-700/60 hover:border-amber-500 text-amber-200 font-semibold tracking-wide text-xs sm:text-sm rounded transition duration-300 flex items-center justify-center space-x-2 cursor-pointer shrink-0"
+              >
+                <FolderOpen className="w-4 h-4 text-amber-400 shrink-0" />
+                <span>เลือกช่องความทรงจำ (Load Save)</span>
+              </button>
+            </div>
           )}
 
           <button
+            type="button"
             onClick={handleStart}
-            className="w-full sm:w-auto min-h-[44px] px-7 py-3 bg-[#881337] hover:bg-rose-800 text-zinc-100 font-semibold tracking-wider text-xs sm:text-sm uppercase rounded shadow-[0_0_20px_rgba(136,19,55,0.5)] transition duration-300 flex items-center justify-center space-x-2 border border-rose-900/60 cursor-pointer"
+            className="w-full sm:w-auto min-h-[46px] px-8 py-3 bg-[#881337] hover:bg-rose-800 text-zinc-100 font-semibold tracking-wider text-xs sm:text-sm uppercase rounded shadow-[0_0_20px_rgba(136,19,55,0.5)] transition duration-300 flex items-center justify-center space-x-2 border border-rose-900/60 cursor-pointer"
           >
             <Play className="w-4 h-4 fill-current" />
-            <span>เริ่มต้นใหม่ (New Game)</span>
+            <span>เริ่มเกมใหม่ (New Game)</span>
           </button>
         </div>
 
@@ -259,7 +311,7 @@ export function TitleScreen({
             className="min-h-[40px] flex items-center space-x-2 px-3.5 py-2 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-xs uppercase tracking-wider rounded transition cursor-pointer"
           >
             <BookOpen className="w-4 h-4 text-amber-600" />
-            <span>บันทึกฉากจบทั้ง 30 (Endings Codex)</span>
+            <span>บันทึกฉากจบทั้ง 31 (Endings Codex)</span>
           </button>
         </div>
       </div>
@@ -311,7 +363,7 @@ export function TitleScreen({
               </h3>
             </div>
             <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
-              การดำเนินการนี้จะลบ <span className="text-rose-300 font-semibold">ความทรงจำข้ามรอบเล่นทั้งหมด, ฉากจบทั้ง 30 แบบ, หอศิลป์ CG และไฟล์เซฟทุกช่อง</span> อย่างถาวร เพื่อให้โลกกลับสู่ความขาวสะอาดเหมือนเริ่มเล่นครั้งแรก 100%
+              การดำเนินการนี้จะลบ <span className="text-rose-300 font-semibold">ความทรงจำข้ามรอบเล่นทั้งหมด, ฉากจบทั้ง 31 แบบ, หอศิลป์ CG และไฟล์เซฟทุกช่อง</span> อย่างถาวร เพื่อให้โลกกลับสู่ความขาวสะอาดเหมือนเริ่มเล่นครั้งแรก 100%
             </p>
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
               <button
@@ -329,7 +381,8 @@ export function TitleScreen({
                 onClick={() => {
                   audioManager.playClick();
                   onTrueReset();
-                  setAutoSaveBundle(null);
+                  setExistingSaves([]);
+                  setShowLoadModal(false);
                   setCrossRunMemory(loadCrossRunMemory());
                   setSaveCodeInput('');
                   setSaveCodeError('');
@@ -344,6 +397,16 @@ export function TitleScreen({
             </div>
           </div>
         </div>
+      )}
+
+      {/* Title Screen Load Save Modal */}
+      {showLoadModal && hasAnySave && (
+        <TitleLoadSaveModal
+          saves={existingSaves}
+          onLoadSave={handleLoadSaveRecord}
+          onSavesChanged={() => refreshSaves()}
+          onClose={() => setShowLoadModal(false)}
+        />
       )}
     </div>
   );

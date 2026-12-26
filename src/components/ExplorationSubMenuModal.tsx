@@ -110,7 +110,9 @@ export function ExplorationSubMenuModal({
         {
           id: 'garden_pick_flower',
           title: '5) แอบเด็ดดอกไม้กลับไปฝากนักล่า',
-          detail: 'เลือกดอกลูเมนสีขาวช่อที่งดงามที่สุด ซ่อนใต้เสื้อคลุมไปมอบให้นักล่าในห้องขัง',
+          detail: stats.hunterBetrayedChurch
+            ? 'เลือกดอกลูเมนสีขาวช่อที่งดงามที่สุด ซ่อนใต้เสื้อคลุมไปมอบให้นักล่าที่โรงฝึกนักล่าร้าง'
+            : 'เลือกดอกลูเมนสีขาวช่อที่งดงามที่สุด ซ่อนใต้เสื้อคลุมไปมอบให้นักล่าในห้องขัง',
         },
       ],
     },
@@ -301,30 +303,113 @@ export function ExplorationSubMenuModal({
     {
       id: 'oedon_chapel',
       title: 'โบสถ์โอเดียน (Oedon Chapel)',
-      desc: 'สถานที่ปลอดภัยใต้แสงตะเกียงและโถกำยาน พบกับ Oedon Chapel Dweller, Arianna และแม่ชี Adella',
-      risk: 'ปลอดภัย · ระวังแรงหึงหวงจากขวดเลือด',
-      riskColor: 'text-amber-300',
+      desc: stats.dwellerDeceased
+        ? 'โบสถ์โอเดียนที่เงียบเหงาและไร้ผู้ดูแล... กลิ่นกำยานจางหายเหลือเพียงความหนาวเหน็บ'
+        : `สถานที่หลบภัยชั่วคราวใต้แสงตะเกียง · ความเชื่อใจผู้ดูแลโบสถ์ (Chapel Trust): ${stats.chapelTrust ?? 0}/100${
+            stats.isFugitiveMode ? ' · ⚠️ กำลังหลบหนี (Fugitive Mode)' : ''
+          }`,
+      risk: stats.isFugitiveMode
+        ? '⚠️ ผู้หลบหนี! ระวังศาสนจักรบุกค้น'
+        : 'ปลอดภัยชั่วคราว · ใกล้ Cathedral Ward',
+      riskColor: stats.isFugitiveMode ? 'text-rose-400' : 'text-amber-300',
       icon: Church,
       subActions: [
         {
           id: 'oedon_talk_dweller',
-          title: '1) สนทนากับ Oedon Chapel Dweller ข้างโถกำยาน',
-          detail: 'พักใจใต้แสงไฟอันอบอุ่น ฟื้นฟูสติสัมปชัญญะ (+12) และลดความสงสัยของศาสนจักร (-10)',
+          title:
+            stats.lastChapelChatDayDweller === stats.day
+              ? '1) สนทนากับ Oedon Chapel Dweller (พูดคุยแล้ววันนี้ 1/1)'
+              : '1) สนทนากับ Oedon Chapel Dweller ข้างโถกำยาน (1/วัน)',
+          detail: stats.dwellerDeceased
+            ? 'ลุงผู้ดูแลโบสถ์สละชีวิตปกป้องเจ้าไปแล้ว...'
+            : stats.lastChapelChatDayDweller === stats.day
+            ? 'วันนี้คุณได้พูดคุยกับลุงผู้ดูแลโบสถ์ไปแล้ว (จำกัด 1 ครั้ง/วัน) — กลับมาใหม่ในวันพรุ่งนี้'
+            : `พักใจใต้แสงไฟอันอบอุ่น ฟื้นสติ (+2), ความเชื่อใจ (+2) และช่วยลดความสงสัยศาสนจักรเล็กน้อย (0 AP · 1 ครั้ง/วัน)${
+                (stats.chapelTrust ?? 0) >= 25 ? ' (ช่วยแอบซ่อนหลังแท่นบูชาได้!)' : ''
+              }`,
+          locked: !stats.dwellerDeceased && stats.lastChapelChatDayDweller === stats.day,
+        },
+        ...(!stats.dwellerDeceased
+          ? [
+              {
+                id: 'oedon_gift_dweller',
+                title:
+                  stats.lastDwellerGiftDay === stats.day
+                    ? '2) มอบของฝากให้ผู้ดูแลโบสถ์ (มอบแล้ววันนี้ 1/1)'
+                    : '2) มอบของฝากให้ผู้ดูแลโบสถ์ (0 AP · 1/วัน)',
+                detail:
+                  stats.lastDwellerGiftDay === stats.day
+                    ? 'วันนี้ได้มอบของฝากให้ผู้ดูแลโบสถ์แล้ว (จำกัด 1 ครั้ง/วัน) — กลับมาใหม่ในวันพรุ่งนี้'
+                    : `มอบเสบียงหรือเวชภัณฑ์เพื่อเพิ่ม Chapel Trust (+2, ปัจจุบัน ${
+                        stats.chapelTrust ?? 0
+                      }/100) และฟื้นสติ (+2)`,
+                locked: stats.lastDwellerGiftDay === stats.day,
+              },
+            ]
+          : []),
+        ...(!stats.dwellerDeceased && !stats.isFugitiveMode
+          ? [
+              {
+                id: 'oedon_hide_fugitive',
+                title: '3) [ขอแอบซ่อนตัวในโบสถ์โอเดียน ไม่กลับห้องขัง]',
+                detail:
+                  (stats.chapelTrust ?? 0) >= 60
+                    ? 'เข้าสู่ Fugitive Mode: ไม่ต้องกลับห้องขังใต้ดิน แต่ทุกวันความระแวงศาสนจักรจะพุ่งเร็วมาก!'
+                    : `ล็อก (ต้องการ Chapel Trust ≥ 60 · ปัจจุบัน ${stats.chapelTrust ?? 0}/60)`,
+                locked: (stats.chapelTrust ?? 0) < 60,
+              },
+            ]
+          : []),
+        {
+          id: 'oedon_sanctuary_talk',
+          title: '💬 พูดคุยแลกเปลี่ยนเรื่องราวกับผู้ลี้ภัยในโบสถ์ (0 AP · 1/วัน ต่อคน)',
+          detail:
+            'นั่งพักผ่อนข้างแสงตะเกียงและโถกำยาน แลกเปลี่ยนเรื่องราวกับ Arianna, ผู้ดูแลโบสถ์ หรือ Sister Adella (จำกัด 1 ครั้ง/วัน ต่อคน · ฟื้นสติ +1 ถึง +2, เพิ่มความสัมพันธ์เล็กน้อย)',
+        },
+        {
+          id: 'oedon_talk_arianna',
+          title:
+            stats.lastChapelChatDayArianna === stats.day
+              ? '4) สนทนาและดูแล Arianna (พูดคุยแล้ววันนี้ 1/1)'
+              : '4) สนทนาและดูแล Arianna (อาเรียนน่า) ข้างเก้าอี้ไม้ (0 AP · 1/วัน)',
+          detail:
+            stats.lastChapelChatDayArianna === stats.day
+              ? 'วันนี้คุณได้พูดคุยกับอาเรียนน่าไปแล้ว (จำกัด 1 ครั้ง/วัน) — กลับมาใหม่ในวันพรุ่งนี้'
+              : 'พูดคุยสอบถามสารทุกข์สุกดิบและสังเกตอาการของอาเรียนน่า (0 AP · 1 ครั้ง/วัน · +2 มิตรภาพ, +2 สติ)',
+          locked: stats.lastChapelChatDayArianna === stats.day,
         },
         {
           id: 'oedon_arianna_blood',
-          title: '2) รับ "ขวดเลือดพิเศษของ Arianna" (เสี่ยงหึงหวงรุนแรง!)',
-          detail: 'ได้ขวดเลือดหอมกรุ่นของสตรีแห่งโอเดียน (HP +35) แต่ Male Hunter และ Bloody Crow จะได้กลิ่นและหึงหวงอย่างรุนแรงทันที!',
+          title: '5) รับ "ขวดโลหิตของอาเรียนน่า (Blood of Arianna)" (เสี่ยงหึงหวง!)',
+          detail:
+            'สร้างมิตรภาพรับขวดโลหิตหอมกรุ่น (HP +40, สติ +12) — ผลข้างเคียง: เพิ่ม Insight และปลุกแรงหึงหวงทั้งจากนักล่า อีกาโลหิต และแม่ชี Adella!',
         },
-        {
-          id: 'oedon_adella_blood',
-          title: '3) รับ "ขวดเลือดของ Adella" แม่ชีแห่งศาสนจักร (เสี่ยงหึงหวง!)',
-          detail: 'ได้ขวดเลือดศักดิ์สิทธิ์ของ Adella (HP +30) และอาจทำให้ทั้งนักล่า อีกาโลหิต และตัว Adella เองเกิดแรงหึงหวง',
-        },
+        ...(!stats.storyFlags?.adella_eliminated && !stats.storyFlags?.adella_driven_out
+          ? [
+              {
+                id: 'oedon_talk_adella',
+                title:
+                  stats.lastChapelChatDayAdella === stats.day
+                    ? '6) สนทนากับซิสเตอร์อเดลลา (พูดคุยแล้ววันนี้ 1/1)'
+                    : '6) สนทนากับซิสเตอร์อเดลลา (Sister Adella) ริมโถงโบสถ์ (0 AP · 1/วัน)',
+                detail:
+                  stats.lastChapelChatDayAdella === stats.day
+                    ? 'วันนี้คุณได้สนทนากับซิสเตอร์อเดลลาไปแล้ว (จำกัด 1 ครั้ง/วัน) — กลับมาใหม่ในวันพรุ่งนี้'
+                    : 'สังเกตท่าทีของแม่ชีแห่งศาสนจักร (0 AP · 1 ครั้ง/วัน · +1 สติ) — ระวังสายตาริษยาหากมีกลิ่นเลือดอื่น!',
+                locked: stats.lastChapelChatDayAdella === stats.day,
+              },
+              {
+                id: 'oedon_adella_blood',
+                title: '7) รับ "ขวดเลือดของ Adella" แม่ชีแห่งศาสนจักร (เสี่ยงหึงหวง!)',
+                detail:
+                  'ได้ขวดเลือดศักดิ์สิทธิ์ของ Adella (HP +30) และอาจทำให้ทั้งนักล่า อีกาโลหิต และตัว Adella เองเกิดแรงหึงหวง',
+              },
+            ]
+          : []),
         {
           id: 'oedon_trade_apothecary',
-          title: '4) เปิดโต๊ะแลกเปลี่ยนเวชภัณฑ์ (Apothecary Trade · 0 AP)',
-          detail: `ใช้ Blood Echoes (คงเหลือ ${stats.bloodEchoes ?? 0}) ซื้อยาและเสบียง หรือขายวัตถุดิบที่เก็บมาได้`,
+          title: '8) โต๊ะแลกเปลี่ยนและปรุงยา (Apothecary - 0 AP)',
+          detail: `ใช้ Blood Echoes (คงเหลือ ${stats.bloodEchoes ?? 0}) ซื้อยาและวัตถุดิบปรุงยา ขายของ หรือปรุงโอสถได้ทันที`,
         },
       ],
     },
@@ -349,8 +434,8 @@ export function ExplorationSubMenuModal({
         },
         {
           id: 'clinic_trade_apothecary',
-          title: '2) เคาน์เตอร์แลกเปลี่ยนยาและวัตถุดิบ (Apothecary Trade · 0 AP)',
-          detail: `ใช้ Blood Echoes (คงเหลือ ${stats.bloodEchoes ?? 0}) ซื้อเวชภัณฑ์รักษา หรือขายสมุนไพรและดอกไม้ในกระเป๋า`,
+          title: '2) โต๊ะแลกเปลี่ยนและปรุงยา (Apothecary - 0 AP)',
+          detail: `ใช้ Blood Echoes (คงเหลือ ${stats.bloodEchoes ?? 0}) ซื้อยาและวัตถุดิบปรุงยา ขายของ หรือปรุงโอสถได้ทันที`,
         },
         {
           id: 'clinic_search_supplies',
@@ -361,6 +446,16 @@ export function ExplorationSubMenuModal({
           id: 'clinic_peek_backroom',
           title: '4) แอบส่องห้องทดลองด้านหลังคลินิก',
           detail: 'แง้มประตูไม้ดูห้องลับด้านหลังคลินิก (ระวังการดักซุ่มของเจ้าหน้าที่ The Choir!) — Insight +6, สติ -8',
+        },
+        {
+          id: 'clinic_sneak_upstairs',
+          title: isBloodMoon
+            ? '5) แอบย่องขึ้นชั้นบนของคลินิก — คืนพระจันทร์สีเลือด [ปลดล็อก CG พิเศษ!]'
+            : '5) แอบย่องขึ้นชั้นบนของคลินิก (ห้องผ่าตัดชั้นบน)',
+          detail: isBloodMoon
+            ? '🌙 คืนพระจันทร์สีเลือดลุกโชนแล้ว! แอบขึ้นบันไดไปยังห้องผ่าตัดชั้นบนเพื่อพบความจริงอันวิปลาสและปลดล็อกภาพ CG "ผู้ถูกเลือกแห่งเบื้องบน"'
+            : 'แอบสำรวจบันไดสู่ชั้นบนของคลินิก (ในช่วงปกติยังเงียบสงบ... แต่เมื่อคืนพระจันทร์สีเลือดมาเยือน ความสยองแท้จริงจะเปิดเผยที่นี่)',
+          highlightCrimson: isBloodMoon,
         },
       ],
     },
@@ -522,6 +617,8 @@ export function ExplorationSubMenuModal({
               <p className="text-xs text-zinc-400 text-center font-sans">
                 {isSwitchLocation
                   ? 'คุณอยู่ด้านนอกอยู่แล้ว — เลือก "ย้ายมาที่นี่ (0 AP)" เพื่อเดินทางทันทีโดยไม่เสีย AP หรือเลือกเข้าสำรวจกิจกรรม:'
+                  : stats.hunterBetrayedChurch
+                  ? 'เลือกสถานที่ในเมืองยาร์นัมที่ต้องการลอบออกจากโรงฝึกนักล่าร้างไปสำรวจ (เสี่ยงถูกศาสนจักรไล่ล่า):'
                   : 'เลือกสถานที่นอกห้องขังที่ต้องการแอบลอบออกไปสำรวจ:'}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -711,25 +808,54 @@ export function ExplorationSubMenuModal({
                 </p>
 
                 <div className="grid grid-cols-1 gap-3">
-                  {currentLocationObj?.subActions.map((sub) => (
-                    <button
-                      key={sub.id}
-                      onClick={() => handleActionClick(sub.id)}
-                      className="w-full text-left p-4 bg-zinc-900/80 hover:bg-[#881337]/30 border border-zinc-800 hover:border-rose-900/60 rounded-lg transition duration-200 flex flex-col space-y-1.5 cursor-pointer group"
-                    >
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="font-semibold text-sm text-zinc-200 group-hover:text-rose-300">
-                          {renderEntityText(sub.title)}
-                        </span>
-                        <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition whitespace-nowrap shrink-0">
-                          ลงมือกระทำ ▶
-                        </span>
-                      </div>
-                      <p className="text-xs text-zinc-400 font-sans leading-relaxed">
-                        {renderEntityText(sub.detail)}
-                      </p>
-                    </button>
-                  ))}
+                  {currentLocationObj?.subActions.map((sub) => {
+                    const isSubLocked = Boolean((sub as { locked?: boolean }).locked);
+                    const isCrimsonSub = Boolean((sub as { highlightCrimson?: boolean }).highlightCrimson);
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        disabled={isSubLocked}
+                        onClick={() => {
+                          if (!isSubLocked) handleActionClick(sub.id);
+                        }}
+                        className={`w-full text-left p-4 rounded-lg border transition duration-200 flex flex-col space-y-1.5 group ${
+                          isSubLocked
+                            ? 'bg-zinc-950/60 border-zinc-800/80 opacity-60 cursor-not-allowed'
+                            : isCrimsonSub
+                            ? 'bg-rose-950/55 hover:bg-rose-900/60 border-rose-700/80 hover:border-rose-500 shadow-[0_0_16px_rgba(190,18,60,0.25)] cursor-pointer'
+                            : 'bg-zinc-900/80 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 cursor-pointer'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-3">
+                          <span
+                            className={`font-semibold text-sm ${
+                              isSubLocked
+                                ? 'text-zinc-400'
+                                : isCrimsonSub
+                                ? 'text-rose-200 group-hover:text-white'
+                                : 'text-zinc-200 group-hover:text-rose-300'
+                            }`}
+                          >
+                            {renderEntityText(sub.title)}
+                          </span>
+                          {isSubLocked ? (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-mono text-zinc-500 whitespace-nowrap shrink-0">
+                              <Lock className="w-3.5 h-3.5" />
+                              ล็อก
+                            </span>
+                          ) : (
+                            <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition whitespace-nowrap shrink-0">
+                              ลงมือกระทำ ▶
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-zinc-400 font-sans leading-relaxed">
+                          {renderEntityText(sub.detail)}
+                        </p>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -738,7 +864,9 @@ export function ExplorationSubMenuModal({
 
         {/* Footer */}
         <div className="p-4 bg-zinc-900/80 border-t border-zinc-800 text-center text-xs text-zinc-500 font-mono">
-          การแอบออกจากห้องขังใช้ 3 AP · เดินทางไปสถานที่อื่นขณะอยู่ข้างนอกใช้ 0 AP (หากชวนนักล่าไปด้วยอันตราย 0%)
+          {stats.hunterBetrayedChurch
+            ? 'การลอบออกจากโรงฝึกนักล่าร้างใช้ 2 AP (เสี่ยงถูกศาสนจักรไล่ล่า) · เดินทางไปสถานที่อื่นขณะอยู่ข้างนอกใช้ 0 AP'
+            : 'การแอบออกจากห้องขังใช้ 3 AP · เดินทางไปสถานที่อื่นขณะอยู่ข้างนอกใช้ 0 AP (หากชวนนักล่าไปด้วยอันตราย 0%)'}
         </div>
       </div>
     </div>

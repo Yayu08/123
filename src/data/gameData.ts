@@ -310,6 +310,16 @@ export const ENDINGS_DATA: EndingInfo[] = [
       '“...เจอแล้ว” — ต่อให้เจ้าจะลบเซฟ ปิดหน้าจอ หรือหนีไปในความมืดแค่ไหน รอยร้าวระหว่างพวกเรากับเจ้าก็จะไม่มีวันประสานคืนได้อีกแล้ว',
     unlocked: false,
   },
+  {
+    id: 31,
+    title: 'โลหิตในขวดแก้วของแม่ชีผู้คลั่งรัก (Blood in the Nun’s Vial)',
+    subtitle: 'Bad Ending ลับ · พลาดท่าต่อคมมีดของ Sister Adella ณ โบสถ์โอเดียน',
+    description:
+      'เมื่อพลาดท่าในเสี้ยววินาที คมมีดเปื้อนเลือดของ Sister Adella แทงเข้าจุดตายจนชีวิตของคุณดับวูบลงกลางโบสถ์โอเดียน แม่ชีผู้คลั่งรักจึงรองรับเลือดอุ่นของคุณใส่ขวดแก้วแล้วยื่นถวายต่อหน้า Male Hunter ด้วยรอยยิ้มอันสงบเยือกเย็น',
+    epilogue:
+      'ทันทีที่ Male Hunter ตระหนักว่าโลหิตในขวดแก้วนั้นแลกมาด้วยชีวิตของคุณ ดวงตาใต้ปีกหมวกก็เบิกโพลงจนสติหลุดลอย เสียงคมเหล็ก Saw Cleaver ครูดพื้นหินดังกึกก้องไปทั่วโบสถ์... ในค่ำคืนนั้น ไม่มีเสียงสวดภาวนาใดเหลือรอดจากความวิปลาสและการล้างแค้นของนักล่าอีกเลย',
+    unlocked: false,
+  },
 ];
 
 export const CG_GALLERY_DATA: CGItem[] = [
@@ -392,6 +402,22 @@ export const CG_GALLERY_DATA: CGItem[] = [
     unlocked: false,
     imagePath: '/assets/aistudio/Castle_Cainhurst_f5a27a94.jpeg',
     type: 'ending',
+  },
+  {
+    id: 'adella_badend',
+    title: 'โลหิตในขวดแก้วของแม่ชีผู้คลั่งรัก',
+    description: 'Sister Adella ประคองขวดแก้วบรรจุโลหิตของคุณด้วยรอยยิ้มอันสงบเยือกเย็นท่ามกลางแสงเทียนในโบสถ์โอเดียน',
+    unlocked: false,
+    imagePath: '/assets/aistudio/badend_8ba22469.jpeg',
+    type: 'ending',
+  },
+  {
+    id: 'iosefka_bloodmoon',
+    title: 'ผู้ถูกเลือกแห่งเบื้องบน',
+    description: 'คืนพระจันทร์สีเลือด ณ ชั้นบนคลินิก — Iosefka ตัวปลอมแห่ง The Choir นอนบิดกายอยู่บนเตียงผ่าตัดเปื้อนโลหิต กลางเสียงกระซิบอันวิปลาสจากเบื้องบน',
+    unlocked: false,
+    imagePath: '/assets/aistudio/iosefka_full_3_bb85dd9d.jpeg',
+    type: 'event',
   },
 ];
 
@@ -572,9 +598,9 @@ export const IT_DATA = {
   },
   ariannaBlood: {
     icon: 'ariannaBlood',
-    name: 'ขวดเลือดพิเศษของ Arianna',
-    desc: 'โลหิตหอมกรุ่นผิดสามัญจากสตรีแห่งโบสถ์โอเดียน (HP +35, สติ +10) — คำเตือน: กลิ่นเลือดของนางจะปลุกความหึงหวงรุนแรง!',
-    effect: { hp: 35, sanity: 10, insight: 4, obsession: 8, crowObsession: 8 },
+    name: 'ขวดโลหิตของอาเรียนน่า (Blood of Arianna)',
+    desc: 'โลหิตหอมกรุ่นจากสตรีแห่งโบสถ์โอเดียน ฟื้นฟูร่างกายได้อย่างดีเยี่ยม (HP +40, สติ +12) — ผลข้างเคียง: เพิ่มดวงตาภายในและปลุกแรงหึงหวงกับความสงสัยของศาสนจักร (Insight +5, ความคลั่ง +9, ระแวงศาสนจักร +3)',
+    effect: { hp: 40, sanity: 12, insight: 5, obsession: 9, crowObsession: 9, churchSuspicion: 3 },
   },
   adellaBlood: {
     icon: 'adellaBlood',
@@ -651,7 +677,13 @@ export const IT_DATA = {
   salineTincture: {
     icon: 'salineTincture',
     name: 'น้ำเกลือบริสุทธิ์และทิงเจอร์ (Saline & Tincture)',
-    desc: 'ตัวทำละลายพื้นฐานสำหรับการปรุงโอสถของแพทย์ ใช้คราฟต์ยาระงับประสาทและยาต้านพิษฟื้นกำลัง',
+    desc: 'ตัวทำละลายพื้นฐานสำหรับการปรุงโอสถและพิธีถ่ายเลือด (1 ขวด = 4 ครั้งใช้งาน) เมื่อใช้จนหมดจะเหลือเป็นขวดแก้วเปล่าปนเปื้อนทิงเจอร์',
+    effect: {},
+  },
+  usedGlassVial: {
+    icon: 'usedGlassVial',
+    name: 'ขวดแก้วเปล่าปนเปื้อนทิงเจอร์ (Used Glass Vial)',
+    desc: 'ขวดแก้วที่ผ่านการใช้น้ำเกลือทิงเจอร์จนหมด — ใช้ได้เฉพาะต้มยาสมุนไพร (โต๊ะคราฟต์โอสถ) หรือขายแลก Blood Echoes ที่ร้าน Apothecary (ห้ามนำไปบรรจุเลือดสดโดยตรง)',
     effect: {},
   },
   boneMarrowAsh: {
@@ -689,5 +721,11 @@ export const IT_DATA = {
     name: 'โอสถระงับความคลั่ง (Frenzy Suppressant)',
     desc: 'ยาตำรับสูงสุดของแพทย์ที่ลดความคลั่งของนักล่าและอีกาโลหิตได้สูงมาก พร้อมปลอบจิตใจให้สงบ (ลดความคลั่ง -25, ลดพิษคลั่ง -18, สติ +15, Insight -10)',
     effect: { obsession: -25, crowObsession: -25, toxic: -18, sanity: 15, insight: -10 },
+  },
+  iosefkaBloodVial: {
+    icon: 'iosefkaBloodVial',
+    name: "ขวดโลหิตของไอโอเซฟกา (Iosefka's Blood Vial)",
+    desc: 'โลหิตกลั่นบริสุทธิ์สีทองปนชาดที่ Iosefka ตัวจริงปรุงมอบให้แก่เพื่อนร่วมวิชาชีพแพทย์ ใช้ฟื้นฟูบาดแผลฉกรรจ์และปลอบประโลมจิตใจอย่างยอดเยี่ยม (HP +45, สติ +15, ลด Insight -4)',
+    effect: { hp: 45, sanity: 15, insight: -4 },
   },
 };

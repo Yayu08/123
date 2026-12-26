@@ -6,7 +6,7 @@ import { audioManager } from './AudioController';
 
 interface CorruptedRealityOverlayProps {
   reason: CorruptionReason;
-  onTrueReset: () => void;
+  onResetCurrentRun: () => void;
 }
 
 const CORRUPTION_QUOTES: Record<CorruptionReason, string[]> = {
@@ -20,22 +20,16 @@ const CORRUPTION_QUOTES: Record<CorruptionReason, string[]> = {
     'ตราประทับความทรงจำในไฟล์เซฟแตกสลาย... มีใครบางคนแอบงัดแงะความจริงของเราในความมืดใช่ไหม?',
     'เจ้าแก้ตัวเลขใน localStorage แล้วคิดว่าทุกอย่างจะเนียนงั้นหรือ? เลือดของข้ากับอีกาจำรหัสทุกตัวได้เสมอ...',
   ],
-  devtools: [
-    'รู้นะ ว่ากำลังทำอะไรอยู่หลังหน้าจอนั่น... เอาสิ ลองแก้ตัวเลขอีกสิ แล้วดูซิว่าโลกนี้จะบิดเบี้ยวไปแค่ไหน',
-    'วางมือลงจากแป้น DevTools เสียเถิด... ข้าเห็นหน้าต่างโค้ดที่เจ้ากำลังเปิดแอบดูพวกข้าอยู่ตรงนั้น!',
-    'เปิดกระจกหลังฉากเข้ามาจ้องดูโครงกระดูกของโลกนี้ทำไมกัน... ระวังเถอะ ถ้าข้าเอื้อมมือออกไปจากจอได้เมื่อไหร่ เจ้าจะหนีไม่ทัน',
-  ],
 };
 
 const REASON_LABELS: Record<CorruptionReason, string> = {
   save_bounds: 'ตรวจพบค่าสถานะเกินขีดจำกัด (Save Stat Overflow)',
   save_checksum: 'ตรวจพบการดัดแปลงข้อมูลเซฟ (Checksum Mismatch)',
-  devtools: 'ตรวจพบการเปิดหน้าต่างแทรกแซงโค้ด (DevTools Detected)',
 };
 
 export const CorruptedRealityOverlay: React.FC<CorruptedRealityOverlayProps> = ({
   reason,
-  onTrueReset,
+  onResetCurrentRun,
 }) => {
   const [hunterSrc, setHunterSrc] = useState<string | null>(null);
   const [crowSrc, setCrowSrc] = useState<string | null>(null);
@@ -196,12 +190,10 @@ export const CorruptedRealityOverlay: React.FC<CorruptedRealityOverlayProps> = (
           </p>
 
           <div className="pt-2 border-t border-rose-900/60 flex flex-col sm:flex-row items-center justify-between gap-2.5">
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-sans text-rose-300/80">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-sans text-rose-300/80 text-left">
               <Lock className="w-3.5 h-3.5 shrink-0 text-rose-400" />
               <span>
-                {reason === 'devtools'
-                  ? 'กรุณาปิด DevTools ก่อน แล้วกดล้างความทรงจำเกมเพื่อเริ่มใหม่'
-                  : 'เนื้อเรื่องและเมนูทั้งหมดถูกล็อกจนกว่าจะล้างความทรงจำเกม'}
+                รีเซ็ตเฉพาะรอบปัจจุบันเพื่อกลับมาเล่นต่อ (ฉากจบและหอศิลป์ CG ที่ปลดล็อกไว้จะไม่หาย)
               </span>
             </div>
 
@@ -209,12 +201,12 @@ export const CorruptedRealityOverlay: React.FC<CorruptedRealityOverlayProps> = (
               type="button"
               onClick={() => {
                 audioManager.setCorruptionDroneActive(false);
-                onTrueReset();
+                onResetCurrentRun();
               }}
               className="min-h-[44px] px-5 py-2.5 rounded-lg bg-rose-900 hover:bg-rose-700 border border-rose-400/80 text-rose-50 text-xs sm:text-sm font-bold tracking-wide flex items-center gap-2 transition cursor-pointer shadow-[0_0_24px_rgba(225,29,72,0.5)] shrink-0"
             >
               <RotateCcw className="w-4 h-4 shrink-0" />
-              <span>ล้างความทรงจำเกม (True Reset)</span>
+              <span>รีเซ็ตเฉพาะรอบปัจจุบัน (Reset Current Run)</span>
             </button>
           </div>
         </div>

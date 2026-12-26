@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { LocationType } from '../types/game';
+import { LocationType, TimePhase } from '../types/game';
 
 export type { LocationType };
 
 interface LocationBackgroundProps {
   location: LocationType;
   isBloodMoon: boolean;
+  timePhase?: TimePhase;
 }
 
 export const LOCATION_BG_MAP: Record<LocationType, { src: string; alt: string; shortLabel: string }> = {
@@ -109,6 +110,16 @@ export const LOCATION_BG_MAP: Record<LocationType, { src: string; alt: string; s
     alt: 'แท่นบูชาแห่งความสิ้นหวัง (Altar of Despair)',
     shortLabel: 'แท่นบูชาสิ้นหวัง',
   },
+  hypogean_gaol: {
+    src: '/assets/aistudio/Hypogean_Gaol___Underground_Cell_c06025cd.png',
+    alt: "คุกใต้ดินย่าฮาร์กูล (Yahar'gul, Hypogean Gaol)",
+    shortLabel: 'คุกใต้ดิน Hypogean Gaol',
+  },
+  hunter_safehouse: {
+    src: '/src/assets/images/hunter_safehouse_1798103643921.jpg',
+    alt: "โรงฝึกนักล่าร้าง (Abandoned Hunter's Safehouse)",
+    shortLabel: 'โรงฝึกนักล่าร้าง',
+  },
 };
 
 const SNOW_PARTICLES = [
@@ -151,7 +162,7 @@ const LUMEN_SPORES = [
   { left: 88, bottom: 18, size: 3, dur: 7.2, delay: 1.6 },
 ];
 
-export function LocationBackground({ location, isBloodMoon }: LocationBackgroundProps) {
+export function LocationBackground({ location, isBloodMoon, timePhase = 'รุ่งสาง' }: LocationBackgroundProps) {
   const entry = LOCATION_BG_MAP[location] || LOCATION_BG_MAP.cell;
   const [imgSrc, setImgSrc] = useState(entry.src);
 
@@ -194,7 +205,9 @@ export function LocationBackground({ location, isBloodMoon }: LocationBackground
         }}
         style={{ imageRendering: 'pixelated' }}
         className={`w-full h-full object-cover object-center transition-all duration-700 ${
-          isBloodMoon
+          location === 'hypogean_gaol'
+            ? 'brightness-[0.82] contrast-[1.08]'
+            : isBloodMoon
             ? location === 'garden'
               ? 'brightness-[0.82] saturate-[1.35] hue-rotate-[-38deg]'
               : 'brightness-[0.8] sepia-[0.28] hue-rotate-[-35deg] saturate-[1.3]'
@@ -280,14 +293,34 @@ export function LocationBackground({ location, isBloodMoon }: LocationBackground
       )}
 
       {/* Blood Moon Crimson Atmospheric Tint */}
-      {isBloodMoon && (
+      {(isBloodMoon || location === 'hypogean_gaol') && (
         <div
           className={`absolute inset-0 pointer-events-none transition-opacity duration-700 ${
-            location === 'garden'
+            location === 'hypogean_gaol'
+              ? 'bg-purple-950/45 mix-blend-multiply'
+              : location === 'garden'
               ? 'bg-rose-900/35 mix-blend-color'
               : 'bg-red-950/35 mix-blend-multiply'
           }`}
         />
+      )}
+
+      {/* Dynamic Time-of-Day Lighting Overlay (Dawn / Daytime / Dusk / Night) */}
+      {!isBloodMoon && (
+        <>
+          {timePhase === 'รุ่งสาง' && (
+            <div className="absolute inset-0 pointer-events-none transition-opacity duration-700 bg-sky-950/20 mix-blend-screen" />
+          )}
+          {(timePhase === 'กลางวัน' || timePhase === 'เช้า' || timePhase === 'บ่าย') && (
+            <div className="absolute inset-0 pointer-events-none transition-opacity duration-700 bg-amber-200/5 mix-blend-overlay" />
+          )}
+          {(timePhase === 'ยามเย็น' || timePhase === 'พลบค่ำ') && (
+            <div className="absolute inset-0 pointer-events-none transition-opacity duration-700 bg-amber-900/25 mix-blend-color-burn" />
+          )}
+          {timePhase === 'รัตติกาล' && (
+            <div className="absolute inset-0 pointer-events-none transition-opacity duration-700 bg-black/40 mix-blend-multiply" />
+          )}
+        </>
       )}
 
       {/* Measured Bottom & Edge Scrims for WCAG AA Text & Sprite Legibility */}

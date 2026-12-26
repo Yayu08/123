@@ -2,12 +2,11 @@
 
 /* --- Dynamic Character Live2D CSS Rigging & Combat Screen FX Animations --- */
 
-/* 1. Dignified One-Shot Speak Bounce (NO scaleX/scaleY distortion, NO rotate!) */
+/* 1. Subtle Character Speak Pulse (Smooth opacity/brightness pulse, NO rotate, NO translate jumping) */
 @keyframes speakBounceOnce {
-  0% { transform: translate3d(0, 0, 0); }
-  35% { transform: translate3d(0, -6px, 0); }
-  70% { transform: translate3d(0, 1px, 0); }
-  100% { transform: translate3d(0, 0, 0); }
+  0% { opacity: 0.95; }
+  40% { opacity: 1; filter: brightness(1.05); }
+  100% { opacity: 1; filter: brightness(1); }
 }
 
 /* 2. Foreground Atmospheric Particles (drifting gently IN FRONT of still characters) */
@@ -32,10 +31,10 @@
   100% { transform: translate3d(var(--drift-x, -58px), 96vh, 0); opacity: 0; }
 }
 
-/* 3. Portrait Box Entrance (crisp pop without continuous wobble/stretching) */
+/* 3. Portrait Box Entrance (smooth fade-in without position shifting or jumping) */
 @keyframes portraitPopIn {
-  0% { opacity: 0; transform: translate3d(-8px, 6px, 0); }
-  100% { opacity: 1; transform: translate3d(0, 0, 0); }
+  0% { opacity: 0; }
+  100% { opacity: 1; }
 }
 
 /* 4. Floating Center Choices Stagger Pop */
@@ -554,6 +553,87 @@
   animation: ddlcChoiceGlitch 0.32s steps(3, end) both;
 }
 
+/* 9. Victorian Gothic Portrait Frame: Dark Yharnam Fog & Eldritch Aura */
+@keyframes yharnamFogDrift {
+  0%, 100% {
+    opacity: 0.55;
+    transform: translate3d(-4%, 2%, 0) scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: translate3d(4%, -2%, 0) scale(1.06);
+  }
+}
+
+@keyframes eldritchFramePulse {
+  0%, 100% {
+    opacity: 0.72;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.fx-yharnam-fog {
+  animation: yharnamFogDrift 9s ease-in-out infinite;
+}
+
+.fx-eldritch-aura {
+  animation: eldritchFramePulse 3.6s ease-in-out infinite;
+}
+
+/* 10. Crisp Pixel Rendering (prevents blurring/smoothing when zoomed) */
+.crisp-pixel {
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+/* 11. Universal Screen Capture / Google Lens 0.5s Glitch & Camera Flash */
+@keyframes cameraFlashGlitch {
+  0% {
+    opacity: 0.96;
+    background: #ffffff;
+  }
+  18% {
+    opacity: 0.72;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.95), rgba(225, 29, 72, 0.45));
+  }
+  36% {
+    opacity: 0.25;
+    background: rgba(15, 23, 42, 0.35);
+  }
+  52% {
+    opacity: 0.85;
+    background: rgba(255, 255, 255, 0.88);
+  }
+  74% {
+    opacity: 0.32;
+    background: rgba(190, 18, 60, 0.45);
+  }
+  100% {
+    opacity: 0;
+    background: transparent;
+  }
+}
+
+@keyframes captureGlitchShake {
+  0%, 100% { transform: translate3d(0, 0, 0); filter: none; }
+  12% { transform: translate3d(-8px, 2px, 0) skewX(-2.5deg); filter: contrast(1.45) saturate(1.3); }
+  26% { transform: translate3d(9px, -2px, 0) skewX(2.5deg); filter: brightness(1.35) contrast(1.25); }
+  44% { transform: translate3d(-6px, 1px, 0) skewX(-1.5deg); filter: hue-rotate(-14deg) contrast(1.35); }
+  64% { transform: translate3d(5px, -1px, 0) skewX(1.2deg); filter: brightness(1.18); }
+  82% { transform: translate3d(-3px, 0, 0); filter: none; }
+}
+
+.fx-capture-flash {
+  animation: cameraFlashGlitch 0.5s ease-out forwards;
+}
+
+.fx-capture-glitch {
+  animation: captureGlitchShake 0.5s steps(2, end) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rig-weapon-spin,
   .rig-weapon-swing-right,
@@ -576,7 +656,11 @@
   .fx-whisper-fade,
   .fx-insight-whisper,
   .fx-corrupt-scanlines,
-  .fx-choice-glitch {
+  .fx-choice-glitch,
+  .fx-yharnam-fog,
+  .fx-eldritch-aura,
+  .fx-capture-flash,
+  .fx-capture-glitch {
     animation: none !important;
   }
 }

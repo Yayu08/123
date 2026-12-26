@@ -1,16 +1,20 @@
 import React, { useEffect, useState } from 'react';
-import { GameStats } from '../types/game';
+import { GameStats, HunterPortraitEmotion, CrowPortraitEmotion, getCrowTrust } from '../types/game';
 import {
   getHunterSprites,
   getCrowSprites,
   getEileenSprites,
   getAlfredSprites,
   getValtrSprites,
+  getDwellerSprites,
+  getMariaSprites,
   ProcessedHunterSprites,
   ProcessedCrowSprites,
   ProcessedEileenSprites,
   ProcessedAlfredSprites,
   ProcessedValtrSprites,
+  ProcessedDwellerSprites,
+  ProcessedMariaSprites,
 } from '../utils/spriteProcessor';
 import {
   calculateAlfredFrenzy,
@@ -77,7 +81,8 @@ function getCrowRelationshipTier(stats: GameStats): {
   desc: string;
   badgeClass: string;
 } {
-  if (stats.crowAffinity >= 80 && stats.crowGuardedness <= 20) {
+  const crowTrust = getCrowTrust(stats.crowGuardedness);
+  if (stats.crowAffinity >= 80 && crowTrust >= 80) {
     return {
       title: 'คู่เคียงบัลลังก์หิมะ (Blood Consort)',
       desc: 'อีกาโลหิตยอมเปิดเผยเกียรติยศทั้งหมดแก่คุณ และพร้อมพุ่งเข้าคุ้มกันคุณในทุกเงามืดของยาร์แธม',
@@ -91,15 +96,15 @@ function getCrowRelationshipTier(stats: GameStats): {
       badgeClass: 'bg-purple-950/90 text-purple-200 border-purple-500',
     };
   }
-  if (stats.crowAffinity >= 25 || stats.crowGuardedness <= 65) {
+  if (stats.crowAffinity >= 25 || crowTrust >= 35) {
     return {
       title: 'ความสนพระทัยใต้หน้ากาก (Intrigued Aristocrat)',
-      desc: 'ความเย่อหยิ่งแบบขุนนางเริ่มแปรเปลี่ยนเป็นความอยากรู้อยากเห็นต่อความกล้าหาญของคุณ',
+      desc: 'ความถือตัวแบบขุนนางเริ่มแปรเปลี่ยนเป็นความไว้ใจและความอยากรู้อยากเห็นต่อความกล้าหาญของคุณ',
       badgeClass: 'bg-slate-900 text-slate-200 border-slate-500',
     };
   }
   return {
-    title: 'เงาขุนนางผู้หยิ่งผยอง (Aloof Observer)',
+    title: 'เงาขุนนางผู้ถือตัว (Aloof Observer)',
     desc: 'เขาลอบซ่อนตัวในสวนร้างหลังโบสถ์เพื่อหลบเวรยามของอัลเฟรด มองคุณด้วยสายตาดูแคลนทว่าแฝงความอยากรู้อยากเห็น',
     badgeClass: 'bg-zinc-950 text-zinc-400 border-zinc-700',
   };
@@ -235,6 +240,8 @@ export function RelationshipsModal({
   const [eileenSprites, setEileenSprites] = useState<ProcessedEileenSprites | null>(null);
   const [alfredSprites, setAlfredSprites] = useState<ProcessedAlfredSprites | null>(null);
   const [valtrSprites, setValtrSprites] = useState<ProcessedValtrSprites | null>(null);
+  const [dwellerSprites, setDwellerSprites] = useState<ProcessedDwellerSprites | null>(null);
+  const [mariaSprites, setMariaSprites] = useState<ProcessedMariaSprites | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -261,6 +268,16 @@ export function RelationshipsModal({
     getValtrSprites()
       .then((res) => {
         if (mounted) setValtrSprites(res);
+      })
+      .catch(() => {});
+    getDwellerSprites()
+      .then((res) => {
+        if (mounted) setDwellerSprites(res);
+      })
+      .catch(() => {});
+    getMariaSprites()
+      .then((res) => {
+        if (mounted) setMariaSprites(res);
       })
       .catch(() => {});
     return () => {
@@ -351,21 +368,26 @@ export function RelationshipsModal({
   const hunterTier = getHunterRelationshipTier(stats);
   const crowTier = getCrowRelationshipTier(stats);
 
-  const hunterPortraitKey = stats.yandereActive
+  const hunterPortraitKey: HunterPortraitEmotion = stats.yandereActive
     ? 'yandere'
-    : stats.intimacy >= 45 || stats.guardedness <= 45
-    ? 'gentle'
-    : stats.guardedness <= 65
-    ? 'serious'
+    : stats.intimacy >= 60
+    ? 'blush'
+    : stats.intimacy >= 40 || stats.guardedness <= 45
+    ? 'tired'
+    : stats.guardedness <= 68
+    ? 'suspicious'
     : 'cold';
 
-  const crowPortraitKey =
-    stats.crowAffinity >= 50
+  const crowTrust = getCrowTrust(stats.crowGuardedness);
+  const crowPortraitKey: CrowPortraitEmotion =
+    (stats.crowObsession ?? 0) >= 65
+      ? 'yandere'
+      : stats.crowAffinity >= 55
       ? 'invite'
-      : stats.crowGuardedness <= 55
-      ? 'noble'
-      : stats.crowAffinity >= 20
-      ? 'mocking'
+      : crowTrust >= 50
+      ? 'haughty'
+      : stats.crowAffinity >= 25
+      ? 'amused'
       : 'normal';
 
   const hunterCapHint =
@@ -383,7 +405,7 @@ export function RelationshipsModal({
       ? `ช่วงวันที่ 8-15 เพดานความลุ่มหลงสูงสุดอยู่ที่ ${crowCap}`
       : 'ปลดล็อกเพดานสูงสุด 100 แล้ว';
 
-  const crowRescueReady = stats.crowGuardedness <= 20 && stats.crowAffinity >= 50;
+  const crowRescueReady = crowTrust >= 75 && stats.crowAffinity >= 50;
   const hunterStalkerLocked = stats.intimacy >= 90 || stats.obsession >= 90;
   const crowStalkerLocked =
     stats.crowAffinity >= 90 ||
@@ -535,8 +557,7 @@ export function RelationshipsModal({
                   <img
                     src={hunterSprites.portraits[isSpyingOnRival ? 'yandere' : hunterPortraitKey]}
                     alt="Male Hunter Gaze"
-                    style={{ imageRendering: 'pixelated' }}
-                    className="w-full h-full object-cover object-top"
+                    className="w-full h-full object-cover object-top crisp-pixel"
                   />
                 ) : (
                   <Eye className="w-5 h-5 text-rose-400 m-auto" />
@@ -546,8 +567,7 @@ export function RelationshipsModal({
                   <img
                     src={crowSprites.portraits[isSpyingOnRival ? 'mocking' : crowPortraitKey]}
                     alt="Bloody Crow Gaze"
-                    style={{ imageRendering: 'pixelated' }}
-                    className="w-full h-full object-cover object-top"
+                    className="w-full h-full object-cover object-top crisp-pixel"
                   />
                 ) : (
                   <Eye className="w-5 h-5 text-violet-300 m-auto" />
@@ -600,8 +620,7 @@ export function RelationshipsModal({
                     <img
                       src={hunterSprites.portraits[hunterPortraitKey]}
                       alt="Male Hunter Portrait"
-                      style={{ imageRendering: 'pixelated' }}
-                      className="relative z-10 w-full h-full object-cover object-top transition-none"
+                      className="relative z-10 w-full h-full object-cover object-top transition-none crisp-pixel"
                     />
                   )}
                 </div>
@@ -704,8 +723,7 @@ export function RelationshipsModal({
                     <img
                       src={crowSprites.portraits[crowPortraitKey]}
                       alt="Bloody Crow Portrait"
-                      style={{ imageRendering: 'pixelated' }}
-                      className="relative z-10 w-full h-full object-cover object-top transition-none"
+                      className="relative z-10 w-full h-full object-cover object-top transition-none crisp-pixel"
                     />
                   )}
                 </div>
@@ -735,7 +753,7 @@ export function RelationshipsModal({
                       <Sparkles className="w-3 h-3" />
                       {crowRescueReady
                         ? 'พร้อมพุ่งช่วยชีวิตในสวนร้างหลังโบสถ์และย่านอันตราย'
-                        : 'ปฏิกิริยาช่วยชีวิต: ต้องการหยิ่งผยอง ≤ 25 & ลุ่มหลง ≥ 50'}
+                        : 'ปฏิกิริยาช่วยชีวิต: ต้องการความไว้ใจอีกา ≥ 75 & ลุ่มหลง ≥ 50'}
                     </span>
                     {crowStalkerLocked && (
                       <span className="px-2 py-0.5 rounded bg-rose-950 border border-rose-500 text-rose-100 animate-pulse flex items-center gap-1">
@@ -764,11 +782,11 @@ export function RelationshipsModal({
               {/* Large Bloody Crow Stat Bars (Full Suite matching Male Hunter) */}
               <div className="space-y-2.5">
                 <LargeStatBar
-                  label="ความหยิ่งผยองอีกา (Crow Guardedness)"
-                  value={stats.crowGuardedness}
-                  barClass="bg-gradient-to-r from-slate-500 to-slate-300"
-                  valueClass="text-slate-200"
-                  hint="ความถือตัวและเกราะป้องกันใจของอัศวินเคนเฮิร์สต์ (ลดลงเมื่อโต้ตอบอย่างสมศักดิ์ศรีหรือมอบของขวัญที่ถูกใจ)"
+                  label="ความไว้ใจของอีกา (Crow Trust)"
+                  value={crowTrust}
+                  barClass="bg-gradient-to-r from-slate-600 via-sky-500 to-rose-400"
+                  valueClass="text-sky-200"
+                  hint="ความไว้วางใจที่อีกาเคนเฮิร์สต์มอบให้เจ้า (เพิ่มขึ้นเมื่อโต้ตอบอย่างสมศักดิ์ศรีหรือมอบของขวัญที่ถูกใจ)"
                 />
                 <LargeStatBar
                   label="ความลุ่มหลงโลหิต (Blood Affinity)"
@@ -1247,6 +1265,93 @@ export function RelationshipsModal({
                   </div>
                 );
               })()}
+
+              {/* 5. Oedon Chapel Dweller (Sanctuary Trust & Fugitive Mode) */}
+              {(() => {
+                const chapelTrust = stats.chapelTrust ?? 0;
+                const deceased = Boolean(stats.dwellerDeceased);
+                const fugitive = Boolean(stats.isFugitiveMode);
+                const dwellerPortrait =
+                  dwellerSprites?.portraits[
+                    deceased ? 'cry' : fugitive ? 'worried' : chapelTrust >= 60 ? 'happy' : 'smile'
+                  ];
+                return (
+                  <div className="bg-amber-950/20 border border-amber-800/60 rounded-xl p-3.5 space-y-2.5">
+                    <div className="flex items-start gap-3">
+                      <div className="w-16 h-16 shrink-0 rounded-lg border border-amber-700/70 bg-[#140e08] overflow-hidden flex items-center justify-center">
+                        {dwellerPortrait ? (
+                          <img
+                            src={dwellerPortrait}
+                            alt="Oedon Chapel Dweller"
+                            style={{ imageRendering: 'pixelated' }}
+                            className={`w-full h-full object-cover object-top ${
+                              deceased ? 'grayscale opacity-55' : ''
+                            }`}
+                          />
+                        ) : (
+                          <Shield className="w-8 h-8 text-amber-300" />
+                        )}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h3 className="text-sm sm:text-base font-bold text-amber-100">
+                          ผู้ดูแลโบสถ์โอเดียน (Oedon Chapel Dweller)
+                        </h3>
+                        <p className="text-[11px] font-mono text-amber-200/90 mt-0.5 tabular-nums">
+                          {deceased
+                            ? 'เสียชีวิตแล้ว (สละชีวิตปกป้องเจ้าในเหตุบุกค้นโบสถ์)'
+                            : fugitive
+                            ? '⚠️ สถานะปัจจุบัน: กำลังซ่อนตัวในโบสถ์โอเดียน (Fugitive Mode)'
+                            : chapelTrust >= 60
+                            ? 'ปลดล็อกทางเลือก: ขอแอบซ่อนตัวในโบสถ์โอเดียน ไม่กลับห้องขัง'
+                            : chapelTrust >= 25
+                            ? 'ช่วยบังมุมหลบซ่อนชั่วคราวหลังแท่นบูชาได้'
+                            : 'ยังไม่ไว้วางใจเต็มที่ — พูดคุยและมอบของฝากได้ที่โบสถ์โอเดียน'}
+                        </p>
+                        <p className="text-xs text-zinc-300 font-sans mt-1 leading-relaxed">
+                          โบสถ์โอเดียนตั้งอยู่ใน Cathedral Ward ใกล้ศาสนจักรมาก ลุงทำได้เพียงช่วยแอบซ่อนตัวชั่วคราวหลังแท่นบูชา แต่หากเลือกหนีมาซ่อนถาวร (Chapel Trust ≥ 60) ศาสนจักรจะออกตามล่าอย่างหนักหน่วงทุกวัน
+                        </p>
+                      </div>
+                    </div>
+                    <LargeStatBar
+                      label="ความเชื่อใจผู้ดูแลโบสถ์ (เป้าหมายปลดล็อกซ่อนตัวถาวร: 60/100)"
+                      value={chapelTrust}
+                      barClass="bg-gradient-to-r from-amber-700 to-emerald-400"
+                      valueClass="text-amber-300"
+                    />
+                  </div>
+                );
+              })()}
+
+              {/* 6. Lady Maria of the Astral Clocktower */}
+              {Boolean(stats.storyFlags?.met_lady_maria) && (
+                <div className="bg-sky-950/20 border border-sky-800/60 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-start gap-3">
+                    <div className="w-16 h-16 shrink-0 rounded-lg border border-sky-700/70 bg-[#0b1018] overflow-hidden flex items-center justify-center">
+                      {mariaSprites?.portraits.calm ? (
+                        <img
+                          src={mariaSprites.portraits.calm}
+                          alt="Lady Maria"
+                          style={{ imageRendering: 'pixelated' }}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        <Sparkles className="w-7 h-7 text-sky-300" />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h3 className="text-sm sm:text-base font-bold text-sky-100">
+                        Lady Maria of the Astral Clocktower
+                      </h3>
+                      <p className="text-[11px] font-mono text-sky-300/90 mt-0.5">
+                        จุดพบหลัก: [หอนาฬิกาดารา (Astral Clocktower)] · ผู้เฝ้าคำลับแห่งเคนเฮิร์สต์และหอวิจัย
+                      </p>
+                      <p className="text-xs text-zinc-300 font-sans mt-1 leading-relaxed">
+                        อดีตอัศวินหญิงสายเลือดเคนเฮิร์สต์ผู้ทอดทิ้งดาบ Rakuyo มาดูแลผู้ป่วยในหอวิจัย ช่วยชะล้างคำสาปโลหิตต้องสาปและบรรเทาสติแก่เจ้าได้
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

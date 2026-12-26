@@ -1,19 +1,36 @@
 const AUDIO_MUTE_STORAGE_KEY = 'blood_lumenflower_muted_v1';
 const AUDIO_BGM_VOL_STORAGE_KEY = 'blood_lumenflower_bgm_vol_v1';
 
-export type MusicTheme = 'cell_yharnam' | 'cathedral' | 'cainhurst' | 'tension';
+export type MusicTheme =
+  | 'cell_yharnam'
+  | 'cathedral'
+  | 'cainhurst'
+  | 'tension'
+  | 'yandere_obsession';
 
 class AudioController {
   private ctx: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private bgmMasterGain: GainNode | null = null;
+  private bgmWaltzBus: GainNode | null = null;
+  private bgmYandereBus: GainNode | null = null;
   private bgmInput: GainNode | null = null;
+  private yandereInput: GainNode | null = null;
+  private bgmLowpass: BiquadFilterNode | null = null;
+  private bgmDryGain: GainNode | null = null;
+  private bgmWetGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
-  private isCityPopRunning = false;
+  private isWaltzRunning = false;
+  private isYandereRunning = false;
+  private yandereTimer: number | null = null;
+  private yandereStep = 0;
+  private yandereDroneGain: GainNode | null = null;
+  private yandereDroneNodes: Array<AudioScheduledSourceNode> = [];
+  private crossfadeStopTimer: number | null = null;
   private activeTheme: MusicTheme = 'cell_yharnam';
   private hallucinationRequested = false;
-  private cityPopTimer: number | null = null;
-  private cityPopStep = 0;
+  private waltzTimer: number | null = null;
+  private waltzStep = 0;
   private bgmVolumePercent = 25;
   private volume = 1.0;
   private muted = false;
@@ -43,8 +60,8 @@ class AudioController {
   }
 
   private getTargetBgmGain(): number {
-    // 25% default -> 0.15 background gain, 100% -> 0.60, 0% -> 0
-    return (Math.max(0, Math.min(100, this.bgmVolumePercent)) / 100) * 0.6;
+    // 25% default -> 0.16 background gain, 100% -> 0.64, 0% -> 0
+    return (Math.max(0, Math.min(100, this.bgmVolumePercent)) / 100) * 0.64;
   }
 
   private getTargetSfxGain(): number {
@@ -72,6 +89,7 @@ class AudioController {
       this.bgmMasterGain.connect(this.masterGain);
 
       this.initBgmChain(this.ctx);
+      this.initYandereChain(this.ctx);
 
       this.sfxGain = this.ctx.createGain();
       this.sfxGain.gain.value = this.getTargetSfxGain();
@@ -84,43 +102,97 @@ class AudioController {
     return this.ctx;
   }
 
-  /** Warm 80s Japanese City Pop Ballad / AOR signal chain with strict 500Hz low-pass */
+  /** Cavernous cathedral slowed + reverb signal chain for the dark gothic waltz music box */
   private initBgmChain(ctx: AudioContext) {
     if (!this.bgmMasterGain || this.bgmInput) return;
+
+    const waltzBus = ctx.createGain();
+    waltzBus.gain.value = this.activeTheme === 'yandere_obsession' ? 0.0001 : 1.0;
+    waltzBus.connect(this.bgmMasterGain);
+    this.bgmWaltzBus = waltzBus;
 
     const input = ctx.createGain();
     input.gain.value = 1.0;
     this.bgmInput = input;
 
-    // 640Hz Low-pass filter preserves warm Rhodes bell shimmer while keeping highs velvety
+    // Dark velvety low-pass keeps antique music box chimes haunted without harsh highs
     const lowpass = ctx.createBiquadFilter();
     lowpass.type = 'lowpass';
-    lowpass.frequency.value = 640;
-    lowpass.Q.value = 0.65;
+    lowpass.frequency.value = this.hallucinationRequested ? 1150 : 1850;
+    lowpass.Q.value = 0.55;
+    this.bgmLowpass = lowpass;
 
-    // Subtle dry + warm room reverb blend, routed through the low-pass into bgmMasterGain
+    // Dry direct signal (kept softer for slowed + reverb cathedral depth)
     const dryGain = ctx.createGain();
-    dryGain.gain.value = 0.66;
+    dryGain.gain.value = this.hallucinationRequested ? 0.34 : 0.44;
+    this.bgmDryGain = dryGain;
 
-    const reverbLen = Math.floor(ctx.sampleRate * 2.6);
+    // Vast 4.8s cavernous cathedral stereo impulse response with darkened tail
+    const reverbLen = Math.floor(ctx.sampleRate * 4.8);
     const irBuffer = ctx.createBuffer(2, reverbLen, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {
       const chData = irBuffer.getChannelData(ch);
-      let smooth = 0;
+      let smooth1 = 0;
+      let smooth2 = 0;
+      const preDelay = Math.floor(ctx.sampleRate * (ch === 0 ? 0.032 : 0.044));
       for (let i = 0; i < reverbLen; i++) {
-        const t = i / reverbLen;
-        const env = Math.pow(1 - t, 2.6);
+        if (i < preDelay) {
+          chData[i] = 0;
+          continue;
+        }
+        const t = (i - preDelay) / (reverbLen - preDelay);
+        const attack = Math.min(1, (i - preDelay) / (ctx.sampleRate * 0.09));
+        const env = Math.pow(1 - t, 2.15) * attack;
+        // Subtle early cathedral reflections
+        const early =
+          i === preDelay + 800 || i === preDelay + 2400 || i === preDelay + 5100
+            ? 0.45 * (ch === 0 ? 1 : -1)
+            : 0;
         const white = (Math.random() * 2 - 1) * env;
-        smooth = smooth * 0.8 + white * 0.2;
-        chData[i] = smooth * 0.7;
+        smooth1 = smooth1 * 0.72 + white * 0.28;
+        smooth2 = smooth2 * 0.84 + smooth1 * 0.16;
+        chData[i] = smooth2 * 0.82 + early * 0.12;
       }
     }
     const convolver = ctx.createConvolver();
     convolver.buffer = irBuffer;
 
     const wetGain = ctx.createGain();
-    wetGain.gain.value = 0.36;
+    wetGain.gain.value = this.hallucinationRequested ? 0.76 : 0.62;
+    this.bgmWetGain = wetGain;
 
+    // Subtle hypnotic stereo tape echo feeding into the cathedral reverb
+    const delayL = ctx.createDelay(1.2);
+    delayL.delayTime.value = 0.44;
+    const delayR = ctx.createDelay(1.2);
+    delayR.delayTime.value = 0.62;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = 'lowpass';
+    delayFilter.frequency.value = 1280;
+    const delayFeedbackL = ctx.createGain();
+    delayFeedbackL.gain.value = 0.34;
+    const delayFeedbackR = ctx.createGain();
+    delayFeedbackR.gain.value = 0.3;
+    const delaySend = ctx.createGain();
+    delaySend.gain.value = 0.22;
+
+    // Gentle stereo widening on the echoes if StereoPannerNode is available
+    const panL = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    const panR = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panL && panR) {
+      panL.pan.value = -0.62;
+      panR.pan.value = 0.62;
+    }
+
+    // Soft master glue compressor so sub-bass + accordion + choir never clip
+    const compressor = ctx.createDynamicsCompressor();
+    compressor.threshold.value = -16;
+    compressor.knee.value = 18;
+    compressor.ratio.value = 3.2;
+    compressor.attack.value = 0.025;
+    compressor.release.value = 0.35;
+
+    // Signal routing
     input.connect(dryGain);
     dryGain.connect(lowpass);
 
@@ -128,7 +200,167 @@ class AudioController {
     convolver.connect(wetGain);
     wetGain.connect(lowpass);
 
-    lowpass.connect(this.bgmMasterGain);
+    input.connect(delaySend);
+    delaySend.connect(delayFilter);
+    delayFilter.connect(delayL);
+    delayFilter.connect(delayR);
+    delayL.connect(delayFeedbackL);
+    delayFeedbackL.connect(delayR);
+    delayR.connect(delayFeedbackR);
+    delayFeedbackR.connect(delayL);
+
+    if (panL && panR) {
+      delayL.connect(panL);
+      delayR.connect(panR);
+      panL.connect(convolver);
+      panR.connect(convolver);
+      panL.connect(lowpass);
+      panR.connect(lowpass);
+    } else {
+      delayL.connect(convolver);
+      delayR.connect(convolver);
+    }
+
+    lowpass.connect(compressor);
+    compressor.connect(waltzBus);
+  }
+
+  /** Heavy cavernous reverb + eerie stereo echo chain for Theme 2: Dark Yandere Obsession */
+  private initYandereChain(ctx: AudioContext) {
+    if (!this.bgmMasterGain || this.yandereInput) return;
+
+    const yandereBus = ctx.createGain();
+    yandereBus.gain.value = this.activeTheme === 'yandere_obsession' ? 1.0 : 0.0001;
+    yandereBus.connect(this.bgmMasterGain);
+    this.bgmYandereBus = yandereBus;
+
+    const input = ctx.createGain();
+    input.gain.value = 1.0;
+    this.yandereInput = input;
+
+    // 5.5s deep metallic dark hall stereo impulse response for suffocating heavy reverb
+    const reverbLen = Math.floor(ctx.sampleRate * 5.5);
+    const irBuffer = ctx.createBuffer(2, reverbLen, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const chData = irBuffer.getChannelData(ch);
+      let s1 = 0;
+      let s2 = 0;
+      const preDelay = Math.floor(ctx.sampleRate * (ch === 0 ? 0.042 : 0.058));
+      for (let i = 0; i < reverbLen; i++) {
+        if (i < preDelay) {
+          chData[i] = 0;
+          continue;
+        }
+        const t = (i - preDelay) / (reverbLen - preDelay);
+        const attack = Math.min(1, (i - preDelay) / (ctx.sampleRate * 0.11));
+        const env = Math.pow(1 - t, 1.85) * attack;
+        // Faint eerie metallic reflections
+        const shimmer =
+          i === preDelay + 1150 || i === preDelay + 3400 || i === preDelay + 6900
+            ? 0.42 * (ch === 0 ? -1 : 1)
+            : 0;
+        const white = (Math.random() * 2 - 1) * env;
+        s1 = s1 * 0.64 + white * 0.36;
+        s2 = s2 * 0.78 + s1 * 0.22;
+        chData[i] = s2 * 0.85 + shimmer * 0.14;
+      }
+    }
+    const convolver = ctx.createConvolver();
+    convolver.buffer = irBuffer;
+
+    const dryGain = ctx.createGain();
+    dryGain.gain.value = 0.42;
+    const wetGain = ctx.createGain();
+    wetGain.gain.value = 0.82;
+
+    // Eerie ping-pong delay feeding back into heavy reverb
+    const delayL = ctx.createDelay(1.2);
+    delayL.delayTime.value = 0.37;
+    const delayR = ctx.createDelay(1.2);
+    delayR.delayTime.value = 0.56;
+    const fbL = ctx.createGain();
+    fbL.gain.value = 0.38;
+    const fbR = ctx.createGain();
+    fbR.gain.value = 0.34;
+    const delayLp = ctx.createBiquadFilter();
+    delayLp.type = 'lowpass';
+    delayLp.frequency.value = 1750;
+    const delaySend = ctx.createGain();
+    delaySend.gain.value = 0.28;
+
+    const panL = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    const panR = typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panL && panR) {
+      panL.pan.value = -0.7;
+      panR.pan.value = 0.7;
+    }
+
+    // Velvety dark ceiling filter so eerie high drone stays haunting, never piercing
+    const outLp = ctx.createBiquadFilter();
+    outLp.type = 'lowpass';
+    outLp.frequency.value = 2350;
+    outLp.Q.value = 0.6;
+
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -15;
+    comp.knee.value = 16;
+    comp.ratio.value = 3.5;
+    comp.attack.value = 0.02;
+    comp.release.value = 0.32;
+
+    input.connect(dryGain);
+    dryGain.connect(outLp);
+
+    input.connect(convolver);
+    convolver.connect(wetGain);
+    wetGain.connect(outLp);
+
+    input.connect(delaySend);
+    delaySend.connect(delayLp);
+    delayLp.connect(delayL);
+    delayLp.connect(delayR);
+    delayL.connect(fbL);
+    fbL.connect(delayR);
+    delayR.connect(fbR);
+    fbR.connect(delayL);
+
+    if (panL && panR) {
+      delayL.connect(panL);
+      delayR.connect(panR);
+      panL.connect(convolver);
+      panR.connect(convolver);
+      panL.connect(outLp);
+      panR.connect(outLp);
+    } else {
+      delayL.connect(convolver);
+      delayR.connect(convolver);
+    }
+
+    outLp.connect(comp);
+    comp.connect(yandereBus);
+  }
+
+  private updateBgmAcoustics() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    const isHallucinating = this.hallucinationRequested;
+    const isTension = this.activeTheme === 'tension';
+    const isCainhurst = this.activeTheme === 'cainhurst';
+
+    if (this.bgmLowpass) {
+      const targetCutoff = isHallucinating
+        ? 1100
+        : isTension
+        ? 1420
+        : isCainhurst
+        ? 2150
+        : 1850;
+      this.bgmLowpass.frequency.setTargetAtTime(targetCutoff, now, 0.45);
+    }
+    if (this.bgmDryGain && this.bgmWetGain) {
+      this.bgmDryGain.gain.setTargetAtTime(isHallucinating ? 0.32 : 0.44, now, 0.45);
+      this.bgmWetGain.gain.setTargetAtTime(isHallucinating ? 0.78 : 0.62, now, 0.45);
+    }
   }
 
   public isMutedState(): boolean {
@@ -170,15 +402,81 @@ class AudioController {
       }
     }
 
-    if (!this.muted && clamped > 0 && !this.isCityPopRunning && this.ctx) {
-      this.startCityPopBgmLoop(false);
+    if (!this.muted && clamped > 0 && this.ctx) {
+      if (this.activeTheme === 'yandere_obsession') {
+        if (!this.isYandereRunning) this.startYandereThemeLoop(false);
+      } else if (!this.isWaltzRunning) {
+        this.startGothicWaltzLoop(false);
+      }
     }
 
     return clamped;
   }
 
   public setMusicTheme(theme: MusicTheme) {
+    const prevTheme = this.activeTheme;
+    const wasYandere = prevTheme === 'yandere_obsession';
+    const nextIsYandere = theme === 'yandere_obsession';
     this.activeTheme = theme;
+    this.updateBgmAcoustics();
+
+    if (wasYandere !== nextIsYandere && this.ctx && !this.muted && this.bgmVolumePercent > 0) {
+      this.crossfadeToActiveTheme();
+    }
+  }
+
+  /** Smoothly crossfades (~1.4s) between Dark Gothic Waltz and Dark Yandere Obsession */
+  private crossfadeToActiveTheme() {
+    const ctx = this.ctx;
+    if (!ctx || !this.bgmWaltzBus || !this.bgmYandereBus || !this.bgmMasterGain) return;
+
+    const now = ctx.currentTime;
+    const fadeSec = 1.4;
+    const toYandere = this.activeTheme === 'yandere_obsession';
+
+    if (this.crossfadeStopTimer !== null) {
+      window.clearTimeout(this.crossfadeStopTimer);
+      this.crossfadeStopTimer = null;
+    }
+
+    // Ensure bgmMasterGain stays at user target volume during theme transitions
+    const targetBgm = this.muted ? 0 : this.getTargetBgmGain();
+    this.bgmMasterGain.gain.cancelScheduledValues(now);
+    this.bgmMasterGain.gain.setTargetAtTime(targetBgm, now, 0.15);
+
+    if (toYandere) {
+      this.startYandereThemeLoop(false);
+      this.bgmWaltzBus.gain.cancelScheduledValues(now);
+      this.bgmWaltzBus.gain.setValueAtTime(Math.max(0.0001, this.bgmWaltzBus.gain.value), now);
+      this.bgmWaltzBus.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+
+      this.bgmYandereBus.gain.cancelScheduledValues(now);
+      this.bgmYandereBus.gain.setValueAtTime(Math.max(0.0001, this.bgmYandereBus.gain.value), now);
+      this.bgmYandereBus.gain.linearRampToValueAtTime(1.0, now + fadeSec);
+
+      this.crossfadeStopTimer = window.setTimeout(() => {
+        if (this.activeTheme === 'yandere_obsession') {
+          this.stopWaltzLoop();
+        }
+        this.crossfadeStopTimer = null;
+      }, fadeSec * 1000 + 250);
+    } else {
+      this.startGothicWaltzLoop(false);
+      this.bgmYandereBus.gain.cancelScheduledValues(now);
+      this.bgmYandereBus.gain.setValueAtTime(Math.max(0.0001, this.bgmYandereBus.gain.value), now);
+      this.bgmYandereBus.gain.linearRampToValueAtTime(0.0001, now + fadeSec);
+
+      this.bgmWaltzBus.gain.cancelScheduledValues(now);
+      this.bgmWaltzBus.gain.setValueAtTime(Math.max(0.0001, this.bgmWaltzBus.gain.value), now);
+      this.bgmWaltzBus.gain.linearRampToValueAtTime(1.0, now + fadeSec);
+
+      this.crossfadeStopTimer = window.setTimeout(() => {
+        if (this.activeTheme !== 'yandere_obsession') {
+          this.stopYandereLoop();
+        }
+        this.crossfadeStopTimer = null;
+      }, fadeSec * 1000 + 250);
+    }
   }
 
   public setVolume(val: number) {
@@ -210,7 +508,7 @@ class AudioController {
       this.masterGain.gain.setTargetAtTime(this.muted ? 0 : this.volume, now, 0.04);
     }
     if (!this.muted) {
-      this.startCityPopBgmLoop(true);
+      this.startActiveThemeWithFade(true);
       this.playClick();
     } else if (this.bgmMasterGain && ctx) {
       const now = ctx.currentTime;
@@ -220,17 +518,43 @@ class AudioController {
     return this.muted;
   }
 
+  private startActiveThemeWithFade(withFadeIn: boolean) {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.bgmWaltzBus || !this.bgmYandereBus) return;
+    const now = ctx.currentTime;
+    if (this.activeTheme === 'yandere_obsession') {
+      this.bgmWaltzBus.gain.cancelScheduledValues(now);
+      this.bgmWaltzBus.gain.setValueAtTime(0.0001, now);
+      this.bgmYandereBus.gain.cancelScheduledValues(now);
+      this.bgmYandereBus.gain.setValueAtTime(1.0, now);
+      this.startYandereThemeLoop(withFadeIn);
+    } else {
+      this.bgmYandereBus.gain.cancelScheduledValues(now);
+      this.bgmYandereBus.gain.setValueAtTime(0.0001, now);
+      this.bgmWaltzBus.gain.cancelScheduledValues(now);
+      this.bgmWaltzBus.gain.setValueAtTime(1.0, now);
+      this.startGothicWaltzLoop(withFadeIn);
+    }
+  }
+
   public unlockAndStartAmbience() {
     if (this.muted) return;
-    this.startCityPopBgmLoop(true);
+    this.startActiveThemeWithFade(true);
   }
 
   public setHallucinationMode(active: boolean) {
     this.hallucinationRequested = active;
+    this.updateBgmAcoustics();
   }
 
-  /** Smoothly starts the 80s Japanese City Pop Ballad / AOR Rhodes loop with a 2s fade-in */
-  private startCityPopBgmLoop(withTwoSecondFadeIn = true) {
+  /**
+   * Starts the original Dark Gothic Waltz Music Box (Slowed + Reverb) 3/4 loop:
+   * - Detuned antique music box lullaby melody
+   * - Haunting musette accordion waltz swells
+   * - Deep resonant cathedral sub-bass pedal
+   * - Ghostly ethereal formant choir whispers drifting in stereo
+   */
+  private startGothicWaltzLoop(withTwoSecondFadeIn = true) {
     const ctx = this.ensureContext();
     if (!ctx || !this.bgmInput || !this.bgmMasterGain) return;
 
@@ -240,325 +564,987 @@ class AudioController {
     if (withTwoSecondFadeIn) {
       this.bgmMasterGain.gain.cancelScheduledValues(now);
       this.bgmMasterGain.gain.setValueAtTime(0.0001, now);
-      this.bgmMasterGain.gain.linearRampToValueAtTime(Math.max(0.0001, targetGain), now + 2.0);
+      this.bgmMasterGain.gain.linearRampToValueAtTime(Math.max(0.0001, targetGain), now + 2.4);
     } else {
       this.bgmMasterGain.gain.cancelScheduledValues(now);
-      this.bgmMasterGain.gain.setTargetAtTime(targetGain, now, 0.04);
+      this.bgmMasterGain.gain.setTargetAtTime(targetGain, now, 0.05);
     }
 
-    if (this.isCityPopRunning) return;
-    this.isCityPopRunning = true;
-    this.cityPopStep = 0;
+    this.updateBgmAcoustics();
+    if (this.isWaltzRunning) return;
+    this.isWaltzRunning = true;
+    this.waltzStep = 0;
 
-    // ~70 BPM (1 beat = 857ms, 1 eighth note = 428ms)
-    const stepMs = 428;
-
-    // 16-bar 80s Japanese City Pop / Gothic AOR Ballad Chord Progressions (Section A + Section B)
-    const chords: Array<{
+    // 16-bar original dark harmonic-minor 3/4 waltz (6 eighth-note subdivisions per bar)
+    // Key center: C harmonic minor (C4=261.63, D4=293.66, Eb4=311.13, F4=349.23, G4=392.00, Ab4=415.30, B4=493.88)
+    const bars: Array<{
       bass: number;
-      passBass?: number;
-      tones: number[];
+      accordion: number[];
+      choir?: number[];
+      vowel?: 'oo' | 'ah' | 'eh';
       mel: Record<number, number>;
-      chime?: number;
+      ghostHigh?: Record<number, number>;
     }> = [
-      // === SECTION A ===
-      // Bar 0: Fmaj7
-      {
-        bass: 87.31, // F2
-        passBass: 130.81, // C3
-        tones: [174.61, 220.0, 261.63, 329.63],
-        mel: { 0: 523.25, 3: 493.88, 6: 440.0 },
-        chime: 659.25,
-      },
-      // Bar 1: Em7
-      {
-        bass: 82.41, // E2
-        passBass: 123.47, // B2
-        tones: [164.81, 196.0, 246.94, 293.66],
-        mel: { 0: 392.0, 4: 440.0, 6: 392.0 },
-      },
-      // Bar 2: Dm7
-      {
-        bass: 73.42, // D2
-        passBass: 110.0, // A2
-        tones: [146.83, 174.61, 220.0, 261.63],
-        mel: { 0: 349.23, 3: 392.0, 5: 440.0 },
-        chime: 523.25,
-      },
-      // Bar 3: Cmaj7
+      // === SECTION A: Obsessive Antique Music Box Lullaby ===
+      // Bar 0: Cm
       {
         bass: 65.41, // C2
-        passBass: 98.0, // G2
-        tones: [130.81, 164.81, 196.0, 246.94],
-        mel: { 0: 329.63, 4: 392.0, 7: 440.0 },
+        accordion: [196.0, 233.08, 261.63, 311.13], // G3, Bb3(soft shadow) -> actually Cm7 color
+        choir: [261.63, 311.13, 392.0],
+        vowel: 'oo',
+        mel: { 0: 523.25, 2: 622.25, 4: 587.33, 5: 523.25 },
+        ghostHigh: { 0: 1046.5 },
       },
-      // Bar 4: Am7
+      // Bar 1: Cm / B (creeping chromatic descent)
       {
-        bass: 110.0, // A2
-        passBass: 164.81, // E3
-        tones: [220.0, 261.63, 329.63, 392.0],
-        mel: { 0: 523.25, 3: 493.88, 6: 440.0 },
-        chime: 659.25,
+        bass: 61.74, // B1
+        accordion: [196.0, 246.94, 311.13],
+        mel: { 0: 493.88, 2: 523.25, 4: 622.25 },
       },
-      // Bar 5: Dm9
+      // Bar 2: Eb / Bb (melancholic sigh)
       {
-        bass: 73.42, // D2
-        passBass: 110.0, // A2
-        tones: [146.83, 174.61, 220.0, 329.63],
-        mel: { 0: 440.0, 3: 392.0, 6: 349.23 },
+        bass: 58.27, // Bb1
+        accordion: [174.61, 233.08, 311.13],
+        choir: [233.08, 311.13, 392.0],
+        vowel: 'ah',
+        mel: { 0: 587.33, 2: 523.25, 3: 466.16, 4: 392.0 },
       },
-      // Bar 6: G13sus4 -> G7
+      // Bar 3: F#dim7 / A (warped clockwork tritone unease)
       {
-        bass: 98.0, // G2
-        passBass: 146.83, // D3
-        tones: [196.0, 246.94, 293.66, 349.23],
-        mel: { 0: 392.0, 3: 440.0, 6: 493.88 },
+        bass: 55.0, // A1
+        accordion: [185.0, 220.0, 261.63, 311.13],
+        mel: { 0: 466.16, 2: 523.25, 4: 493.88 },
+        ghostHigh: { 4: 987.77 },
       },
-      // Bar 7: Cmaj9
+      // Bar 4: Abmaj7 (phantom lullaby tenderness)
+      {
+        bass: 51.91, // Ab1
+        accordion: [155.56, 207.65, 261.63, 311.13],
+        choir: [207.65, 311.13, 392.0],
+        vowel: 'oo',
+        mel: { 0: 622.25, 2: 587.33, 4: 523.25, 5: 415.3 },
+      },
+      // Bar 5: Fm6 (tragic minor subdominant weeping)
+      {
+        bass: 43.65, // F1
+        accordion: [174.61, 207.65, 261.63, 293.66],
+        mel: { 0: 523.25, 2: 415.3, 4: 349.23 },
+        ghostHigh: { 2: 830.61 },
+      },
+      // Bar 6: G7b9 (obsessive dissonant craving)
+      {
+        bass: 49.0, // G1
+        accordion: [146.83, 196.0, 246.94, 293.66, 311.13],
+        choir: [196.0, 246.94, 415.3],
+        vowel: 'eh',
+        mel: { 0: 493.88, 1: 415.3, 2: 392.0, 4: 493.88 },
+      },
+      // Bar 7: Cm (lingering lonely echo)
       {
         bass: 65.41, // C2
-        passBass: 98.0, // G2
-        tones: [130.81, 164.81, 196.0, 293.66],
-        mel: { 0: 493.88, 3: 440.0, 5: 392.0 },
-        chime: 587.33,
+        accordion: [155.56, 196.0, 261.63],
+        mel: { 0: 523.25, 3: 392.0, 5: 523.25 },
+        ghostHigh: { 0: 1046.5 },
       },
-      // === SECTION B (Rich melancholic bridge) ===
-      // Bar 8: Fmaj7
-      {
-        bass: 87.31,
-        passBass: 130.81,
-        tones: [174.61, 220.0, 261.63, 329.63],
-        mel: { 0: 587.33, 3: 523.25, 6: 493.88 },
-      },
-      // Bar 9: E7/G# (gothic longing dominant)
-      {
-        bass: 103.83, // G#2
-        passBass: 123.47, // B2
-        tones: [164.81, 207.65, 246.94, 293.66],
-        mel: { 0: 493.88, 3: 440.0, 6: 415.3 },
-        chime: 659.25,
-      },
-      // Bar 10: Am7
-      {
-        bass: 110.0, // A2
-        passBass: 164.81,
-        tones: [220.0, 261.63, 329.63, 392.0],
-        mel: { 0: 440.0, 3: 493.88, 5: 523.25 },
-      },
-      // Bar 11: Gm7 -> C9 feel
-      {
-        bass: 98.0, // G2
-        passBass: 130.81, // C3
-        tones: [196.0, 233.08, 293.66, 349.23],
-        mel: { 0: 466.16, 4: 440.0, 6: 392.0 },
-      },
-      // Bar 12: Fmaj9
+
+      // === SECTION B: Spiraling Cathedral Tragedy ===
+      // Bar 8: Fm
       {
         bass: 87.31, // F2
-        passBass: 130.81,
-        tones: [174.61, 220.0, 261.63, 392.0],
-        mel: { 0: 440.0, 3: 523.25, 6: 493.88 },
-        chime: 698.46,
+        accordion: [174.61, 207.65, 261.63, 349.23],
+        choir: [261.63, 349.23, 415.3],
+        vowel: 'ah',
+        mel: { 0: 698.46, 2: 622.25, 4: 523.25, 5: 622.25 },
+        ghostHigh: { 0: 1396.91 },
       },
-      // Bar 13: Fm6 (classic 80s Japanese minor-IV nostalgic color)
-      {
-        bass: 87.31, // F2
-        passBass: 123.47,
-        tones: [174.61, 207.65, 261.63, 293.66],
-        mel: { 0: 415.3, 3: 392.0, 6: 349.23 },
-      },
-      // Bar 14: Em7 -> Am7
+      // Bar 9: Fm/E (chromatic uncanny slip)
       {
         bass: 82.41, // E2
-        passBass: 110.0, // A2
-        tones: [164.81, 196.0, 246.94, 329.63],
-        mel: { 0: 392.0, 3: 440.0, 6: 493.88 },
+        accordion: [164.81, 207.65, 261.63, 329.63],
+        mel: { 0: 659.25, 2: 523.25, 4: 622.25 },
       },
-      // Bar 15: Dm7 -> G9sus4 resolve
+      // Bar 10: Eb augmented shadow
+      {
+        bass: 77.78, // Eb2
+        accordion: [155.56, 196.0, 246.94, 311.13],
+        choir: [233.08, 311.13, 392.0],
+        vowel: 'oo',
+        mel: { 0: 622.25, 2: 587.33, 4: 493.88 },
+      },
+      // Bar 11: Ddim7 (spinning broken music box)
       {
         bass: 73.42, // D2
-        passBass: 98.0, // G2
-        tones: [146.83, 196.0, 246.94, 329.63],
-        mel: { 0: 440.0, 3: 392.0, 6: 329.63 },
-        chime: 587.33,
+        accordion: [146.83, 174.61, 207.65, 246.94],
+        mel: { 0: 587.33, 1: 523.25, 2: 493.88, 4: 415.3 },
+        ghostHigh: { 2: 987.77 },
+      },
+      // Bar 12: Abmaj7 (cavernous soaring lament)
+      {
+        bass: 51.91, // Ab1
+        accordion: [155.56, 207.65, 261.63, 392.0],
+        choir: [261.63, 311.13, 415.3],
+        vowel: 'ah',
+        mel: { 0: 830.61, 2: 783.99, 4: 622.25 },
+        ghostHigh: { 0: 1244.51 },
+      },
+      // Bar 13: Dm7b5 (weeping descent)
+      {
+        bass: 73.42, // D2
+        accordion: [146.83, 174.61, 207.65, 261.63],
+        mel: { 0: 622.25, 2: 587.33, 4: 523.25 },
+      },
+      // Bar 14: G7b9 (shivering obsessive climax)
+      {
+        bass: 49.0, // G1
+        accordion: [146.83, 196.0, 246.94, 311.13, 349.23],
+        choir: [196.0, 246.94, 311.13, 415.3],
+        vowel: 'eh',
+        mel: { 0: 587.33, 1: 493.88, 2: 415.3, 4: 392.0, 5: 493.88 },
+      },
+      // Bar 15: G7 -> Cm turnaround
+      {
+        bass: 49.0, // G1
+        accordion: [146.83, 196.0, 246.94, 293.66],
+        mel: { 0: 523.25, 2: 493.88, 4: 392.0 },
+        ghostHigh: { 4: 783.99 },
       },
     ];
 
     const triggerTick = () => {
-      if (!this.isCityPopRunning || !this.ctx || !this.bgmInput) return;
+      if (!this.isWaltzRunning || !this.ctx || !this.bgmInput) return;
+
       const tickNow = this.ctx.currentTime;
-      const barIdx = Math.floor(this.cityPopStep / 8) % chords.length;
-      const stepInBar = this.cityPopStep % 8;
-      const chord = chords[barIdx];
+      const barIdx = Math.floor(this.waltzStep / 6) % bars.length;
+      const stepInBar = this.waltzStep % 6;
+      const bar = bars[barIdx];
+
+      const isHallucinating = this.hallucinationRequested;
+      const isCainhurst = this.activeTheme === 'cainhurst';
+      const isCathedral = this.activeTheme === 'cathedral';
+      const isTension = this.activeTheme === 'tension';
+
+      // Global pitch multiplier for authentic Slowed + Reverb + Location Color
+      const pitchMult = isHallucinating
+        ? 0.917 // ~ -1.5 semitones slowed tape drift
+        : isCainhurst
+        ? 1.1225 // +2 semitones aristocratic D minor sparkle
+        : isTension
+        ? 0.9439 // -1 semitone brooding darkness
+        : 1.0;
+
+      // Slow hypnotic 3/4 waltz pulse (slowed even further in hallucination mode)
+      const baseStepMs = isHallucinating ? 565 : isCathedral ? 505 : isTension ? 435 : 475;
+      // Gentle mechanical clockwork rubato sway on beats 2 & 3
+      const rubatoOffset = stepInBar === 2 ? 14 : stepInBar === 4 ? 8 : stepInBar === 5 ? -10 : 0;
+      const nextDelayMs = baseStepMs + rubatoOffset;
+      const beatSec = baseStepMs / 1000;
 
       if (!this.muted && this.bgmVolumePercent > 0) {
-        // 1. Lush warm pad + rolled Rhodes chord on downbeat
+        // 1. Deep resonant sub-bass pedal anchoring beat 1 of each 3/4 bar
         if (stepInBar === 0) {
-          this.playBalladPadChord(chord.tones, tickNow, 3.65);
-          this.playRhodesChord(chord.tones, tickNow, 2.75, 0.22);
-        }
-        // Subtle AOR Rhodes comping chord on the "and" of beat 2
-        if (stepInBar === 3) {
-          this.playRhodesChord(chord.tones, tickNow, 1.85, 0.13);
-        }
-        // Delicate upper-register Rhodes bell harmonic accent for nocturnal warmth
-        if (stepInBar === 5 && chord.chime) {
-          const chimeFreq =
-            this.activeTheme === 'tension' ? chord.chime * 0.94387 : chord.chime;
-          this.playRhodesNote(chimeFreq, tickNow, 1.9, 0.085);
+          this.playGothicSubBass(
+            bar.bass * pitchMult,
+            tickNow,
+            beatSec * 5.6,
+            isTension ? 0.34 : 0.28
+          );
+          // Optional very low distant bell toll every 4 bars in Cathedral mode
+          if (isCathedral && barIdx % 4 === 0) {
+            this.playMusicBoxNote(
+              bar.bass * 4 * pitchMult,
+              tickNow + 0.04,
+              beatSec * 6.5,
+              0.085,
+              -0.25
+            );
+          }
         }
 
-        // 2. Melancholic Rhodes ballad lead line (Sine + Triangle only)
-        const melFreq = chord.mel[stepInBar];
+        // 2. Haunting eerie accordion swaying on the 3/4 waltz ("oom - pah - pah")
+        if (stepInBar === 2 || stepInBar === 4) {
+          const isSecondPah = stepInBar === 4;
+          const accDur = isSecondPah ? beatSec * 2.55 : beatSec * 2.15;
+          const accGain = isSecondPah ? 0.105 : 0.135;
+          this.playAccordionChord(
+            bar.accordion.map((f) => f * pitchMult),
+            tickNow,
+            accDur,
+            isTension ? accGain * 1.15 : accGain,
+            isHallucinating
+          );
+        }
+
+        // 3. Ghostly ethereal choir whispers drifting through the cavernous cathedral
+        if (stepInBar === 0 && (bar.choir || (isCathedral && barIdx % 2 === 0))) {
+          const choirNotes = bar.choir || bar.accordion.slice(1, 4);
+          this.playChoirSwell(
+            choirNotes.map((f) => f * pitchMult),
+            tickNow,
+            beatSec * 10.5,
+            isCathedral ? 0.13 : isHallucinating ? 0.145 : 0.1,
+            bar.vowel || 'oo'
+          );
+        }
+
+        // 4. Detuned antique music box melody
+        const melFreq = bar.mel[stepInBar];
         if (melFreq) {
-          this.playRhodesNote(melFreq, tickNow, 2.05, 0.17);
+          const pan = Math.sin(this.waltzStep * 0.43) * 0.42;
+          const noteDur = beatSec * 4.4;
+          const boxGain = isCainhurst ? 0.24 : 0.21;
+          this.playMusicBoxNote(melFreq * pitchMult, tickNow, noteDur, boxGain, pan);
+
+          // In hallucination mode, add a faint warped half-step/detuned phantom echo tine
+          if (isHallucinating && stepInBar === 0) {
+            this.playMusicBoxNote(
+              melFreq * pitchMult * 0.992,
+              tickNow + beatSec * 0.52,
+              noteDur * 1.2,
+              0.085,
+              -pan
+            );
+          }
         }
 
-        // 3. Smooth round 80s AOR bassline with gentle fifth/passing motion
-        if (stepInBar === 0) {
-          this.playBalladBass(chord.bass, tickNow, 1.65, 0.27);
-        } else if (stepInBar === 4) {
-          this.playBalladBass(chord.bass, tickNow, 1.3, 0.21);
-        } else if (stepInBar === 6) {
-          this.playBalladBass(chord.passBass || chord.bass * 1.5, tickNow, 0.95, 0.15);
+        // 5. Fragile upper-octave ghost music box chime sparkle
+        const highFreq = bar.ghostHigh?.[stepInBar];
+        if (highFreq) {
+          const pan = -Math.sin(this.waltzStep * 0.37) * 0.55;
+          this.playMusicBoxNote(
+            highFreq * pitchMult,
+            tickNow + 0.025,
+            beatSec * 5.2,
+            0.095,
+            pan
+          );
         }
       }
 
-      this.cityPopStep = (this.cityPopStep + 1) % (chords.length * 8);
-      this.cityPopTimer = window.setTimeout(triggerTick, stepMs);
+      this.waltzStep = (this.waltzStep + 1) % (bars.length * 6);
+      this.waltzTimer = window.setTimeout(triggerTick, nextDelayMs);
     };
 
     triggerTick();
   }
 
-  private stopCityPopLoop() {
-    this.isCityPopRunning = false;
-    if (this.cityPopTimer !== null) {
-      window.clearTimeout(this.cityPopTimer);
-      this.cityPopTimer = null;
+  private stopWaltzLoop() {
+    this.isWaltzRunning = false;
+    if (this.waltzTimer !== null) {
+      window.clearTimeout(this.waltzTimer);
+      this.waltzTimer = null;
     }
   }
 
-  /** Soft Triangle + Sine lush pad chord with ~0.35s Attack and ~0.8s Release (no clicks) */
-  private playBalladPadChord(freqs: number[], start: number, dur: number) {
-    if (!this.ctx || !this.bgmInput) return;
-    const ctx = this.ctx;
-    const attack = 0.35;
-    const release = 0.8;
-    const sustainEnd = Math.max(start + attack + 0.2, start + dur - release);
-    const stopAt = start + dur + 0.06;
-    const perNotePeak = 0.085 / Math.max(1, freqs.length);
-
-    freqs.forEach((f, idx) => {
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
-      osc.frequency.setValueAtTime(f, start);
-      osc.detune.setValueAtTime(idx % 2 === 0 ? -4 : 4, start);
-
-      g.gain.setValueAtTime(0.0001, start);
-      g.gain.linearRampToValueAtTime(perNotePeak, start + attack);
-      g.gain.setValueAtTime(perNotePeak * 0.88, sustainEnd);
-      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-
-      osc.connect(g);
-      g.connect(this.bgmInput!);
-      osc.start(start);
-      osc.stop(stopAt);
-    });
-  }
-
-  private playRhodesChord(freqs: number[], start: number, dur: number, peakGain: number) {
-    if (!this.ctx || !this.bgmInput) return;
-    const perNote = peakGain / Math.max(1, freqs.length);
-    freqs.forEach((f, idx) => {
-      this.playRhodesNote(f, start + idx * 0.035, dur, perNote);
-    });
-  }
-
-  /** Warm 80s Rhodes electric piano tone (pure Sine + gentle Triangle, 0.3s Attack, 0.7s Release) */
-  private playRhodesNote(freq: number, start: number, dur: number, peakGain: number) {
+  /** Detuned antique music box tine with metallic bell partial, slight pitch droop, and gentle stereo pan */
+  private playMusicBoxNote(
+    freq: number,
+    start: number,
+    dur: number,
+    peakGain: number,
+    panValue = 0
+  ) {
     if (!this.ctx || !this.bgmInput) return;
     const ctx = this.ctx;
 
-    const oscSine = ctx.createOscillator();
-    const oscTri = ctx.createOscillator();
-    const triGain = ctx.createGain();
-    const g = ctx.createGain();
+    const driftCents = (Math.random() * 2 - 1) * (this.hallucinationRequested ? 22 : 11);
 
-    oscSine.type = 'sine';
-    oscSine.frequency.setValueAtTime(freq, start);
-    oscSine.detune.setValueAtTime(-2.5, start);
+    const fund = ctx.createOscillator();
+    const bell = ctx.createOscillator();
+    const sparkle = ctx.createOscillator();
 
-    oscTri.type = 'triangle';
-    oscTri.frequency.setValueAtTime(freq, start);
-    oscTri.detune.setValueAtTime(2.5, start);
+    const bellGain = ctx.createGain();
+    const sparkleGain = ctx.createGain();
+    const env = ctx.createGain();
 
-    triGain.gain.value = 0.28;
+    // Fundamental pure music box bell tone with slight antique downward droop
+    fund.type = 'sine';
+    fund.frequency.setValueAtTime(freq, start);
+    fund.detune.setValueAtTime(driftCents, start);
+    fund.detune.linearRampToValueAtTime(driftCents - (this.hallucinationRequested ? 16 : 6), start + dur);
 
-    // Gentle Attack (~0.28s) and smooth Release (~0.65-0.8s) to prevent pops on chord switches
-    const attack = 0.28;
-    const release = 0.7;
+    // Classic slightly inharmonic steel-comb overtone
+    bell.type = 'sine';
+    bell.frequency.setValueAtTime(freq * 2.996, start);
+    bell.detune.setValueAtTime(-driftCents * 0.9, start);
+    bellGain.gain.setValueAtTime(0.0001, start);
+    bellGain.gain.linearRampToValueAtTime(0.24, start + 0.008);
+    bellGain.gain.exponentialRampToValueAtTime(0.0001, start + Math.min(dur * 0.48, 1.35));
+
+    // Delicate metallic tine pluck transient
+    sparkle.type = 'triangle';
+    sparkle.frequency.setValueAtTime(freq * 4.02, start);
+    sparkleGain.gain.setValueAtTime(0.0001, start);
+    sparkleGain.gain.linearRampToValueAtTime(0.11, start + 0.004);
+    sparkleGain.gain.exponentialRampToValueAtTime(0.0001, start + 0.14);
+
+    // Crisp mechanical pluck into long haunting bloom
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.linearRampToValueAtTime(peakGain, start + 0.012);
+    env.gain.exponentialRampToValueAtTime(peakGain * 0.42, start + 0.24);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    fund.connect(env);
+    bell.connect(bellGain);
+    bellGain.connect(env);
+    sparkle.connect(sparkleGain);
+    sparkleGain.connect(env);
+
+    const panner =
+      typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = Math.max(-0.85, Math.min(0.85, panValue));
+      env.connect(panner);
+      panner.connect(this.bgmInput);
+    } else {
+      env.connect(this.bgmInput);
+    }
+
+    const stopAt = start + dur + 0.08;
+    fund.start(start);
+    bell.start(start);
+    sparkle.start(start);
+    fund.stop(stopAt);
+    bell.stop(stopAt);
+    sparkle.stop(stopAt);
+  }
+
+  /** Haunting eerie French-gothic musette accordion waltz chord with bellows swell and detuned reeds */
+  private playAccordionChord(
+    freqs: number[],
+    start: number,
+    dur: number,
+    peakGain: number,
+    extraWobble = false
+  ) {
+    if (!this.ctx || !this.bgmInput) return;
+    const ctx = this.ctx;
+
+    const bus = ctx.createGain();
+    const attack = Math.min(0.28, dur * 0.24);
+    const release = Math.min(0.85, dur * 0.45);
     const sustainEnd = Math.max(start + attack + 0.05, start + dur - release);
-    const stopAt = start + dur + 0.06;
 
-    g.gain.setValueAtTime(0.0001, start);
-    g.gain.linearRampToValueAtTime(peakGain, start + attack);
-    g.gain.setValueAtTime(peakGain * 0.82, sustainEnd);
-    g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    bus.gain.setValueAtTime(0.0001, start);
+    bus.gain.linearRampToValueAtTime(peakGain, start + attack);
+    bus.gain.setValueAtTime(peakGain * 0.78, sustainEnd);
+    bus.gain.exponentialRampToValueAtTime(0.0001, start + dur);
 
-    oscSine.connect(g);
-    oscTri.connect(triGain);
-    triGain.connect(g);
-    g.connect(this.bgmInput);
+    // Woody reed filter
+    const reedFilter = ctx.createBiquadFilter();
+    reedFilter.type = 'bandpass';
+    reedFilter.frequency.setValueAtTime(580, start);
+    reedFilter.frequency.linearRampToValueAtTime(760, start + attack);
+    reedFilter.frequency.linearRampToValueAtTime(490, start + dur);
+    reedFilter.Q.value = 0.9;
 
-    oscSine.start(start);
-    oscTri.start(start);
-    oscSine.stop(stopAt);
-    oscTri.stop(stopAt);
+    // Gentle bellows tremolo / eerie warble
+    const lfo = ctx.createOscillator();
+    const lfoDepth = ctx.createGain();
+    lfo.frequency.value = extraWobble ? 3.2 : 4.4;
+    lfoDepth.gain.value = extraWobble ? 14 : 6.5;
+    lfo.connect(lfoDepth);
+
+    const perVoice = 1 / Math.max(1, freqs.length * 2);
+    const oscs: OscillatorNode[] = [];
+    freqs.forEach((f, idx) => {
+      const reedA = ctx.createOscillator();
+      const reedB = ctx.createOscillator();
+      const vg = ctx.createGain();
+      vg.gain.value = perVoice;
+
+      reedA.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
+      reedB.type = 'triangle';
+      reedA.frequency.setValueAtTime(f, start);
+      reedB.frequency.setValueAtTime(f, start);
+      // Classic haunting musette double-reed detune beating
+      reedA.detune.setValueAtTime(extraWobble ? -15 : -8.5, start);
+      reedB.detune.setValueAtTime(extraWobble ? 16 : 9.2, start);
+      lfoDepth.connect(reedA.detune);
+      lfoDepth.connect(reedB.detune);
+
+      reedA.connect(vg);
+      reedB.connect(vg);
+      vg.connect(reedFilter);
+      oscs.push(reedA, reedB);
+    });
+
+    reedFilter.connect(bus);
+    bus.connect(this.bgmInput);
+
+    const stopAt = start + dur + 0.08;
+    lfo.start(start);
+    lfo.stop(stopAt);
+    oscs.forEach((o) => {
+      o.start(start);
+      o.stop(stopAt);
+    });
   }
 
-  /** Round AOR ballad bass (Sine + soft Triangle only, soft attack & smooth release) */
-  private playBalladBass(freq: number, start: number, dur: number, peakGain: number) {
+  /** Deep resonant cathedral sub-bass pedal with subtle bowed low fifth warmth */
+  private playGothicSubBass(freq: number, start: number, dur: number, peakGain: number) {
     if (!this.ctx || !this.bgmInput) return;
     const ctx = this.ctx;
 
     const sub = ctx.createOscillator();
-    const body = ctx.createOscillator();
-    const bodyG = ctx.createGain();
+    const cello = ctx.createOscillator();
+    const celloGain = ctx.createGain();
+    const lp = ctx.createBiquadFilter();
     const g = ctx.createGain();
 
     sub.type = 'sine';
     sub.frequency.setValueAtTime(freq, start);
 
-    body.type = 'triangle';
-    body.frequency.setValueAtTime(freq, start);
-    bodyG.gain.value = 0.24;
+    cello.type = 'triangle';
+    cello.frequency.setValueAtTime(freq * 2, start);
+    cello.detune.setValueAtTime(-3, start);
+    celloGain.gain.value = 0.24;
 
-    const attack = 0.22;
-    const release = 0.6;
-    const sustainEnd = Math.max(start + attack + 0.05, start + dur - release);
-    const stopAt = start + dur + 0.06;
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(240, start);
+    lp.Q.value = 0.7;
+
+    const attack = 0.16;
+    const release = 0.95;
+    const sustainEnd = Math.max(start + attack + 0.1, start + dur - release);
 
     g.gain.setValueAtTime(0.0001, start);
     g.gain.linearRampToValueAtTime(peakGain, start + attack);
-    g.gain.setValueAtTime(peakGain * 0.85, sustainEnd);
+    g.gain.setValueAtTime(peakGain * 0.78, sustainEnd);
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
 
-    sub.connect(g);
-    body.connect(bodyG);
-    bodyG.connect(g);
+    sub.connect(lp);
+    cello.connect(celloGain);
+    celloGain.connect(lp);
+    lp.connect(g);
     g.connect(this.bgmInput);
 
+    const stopAt = start + dur + 0.08;
     sub.start(start);
-    body.start(start);
+    cello.start(start);
     sub.stop(stopAt);
-    body.stop(stopAt);
+    cello.stop(stopAt);
+  }
+
+  /** Ghostly ethereal cathedral choir whispers built with sweeping vowel formant filters */
+  private playChoirSwell(
+    freqs: number[],
+    start: number,
+    dur: number,
+    peakGain: number,
+    vowel: 'oo' | 'ah' | 'eh'
+  ) {
+    if (!this.ctx || !this.bgmInput) return;
+    const ctx = this.ctx;
+
+    const bus = ctx.createGain();
+    const attack = Math.min(1.6, dur * 0.34);
+    const release = Math.min(2.2, dur * 0.42);
+    const sustainEnd = Math.max(start + attack + 0.2, start + dur - release);
+
+    bus.gain.setValueAtTime(0.0001, start);
+    bus.gain.linearRampToValueAtTime(peakGain, start + attack);
+    bus.gain.setValueAtTime(peakGain * 0.72, sustainEnd);
+    bus.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    // Dual vowel formant frequencies for uncanny whispered choir sheen
+    const formants =
+      vowel === 'ah'
+        ? { f1: 680, f2: 1180 }
+        : vowel === 'eh'
+        ? { f1: 520, f2: 1580 }
+        : { f1: 320, f2: 780 };
+
+    const bp1 = ctx.createBiquadFilter();
+    bp1.type = 'bandpass';
+    bp1.Q.value = 3.2;
+    bp1.frequency.setValueAtTime(formants.f1 * 0.9, start);
+    bp1.frequency.linearRampToValueAtTime(formants.f1 * 1.12, start + dur * 0.5);
+    bp1.frequency.linearRampToValueAtTime(formants.f1 * 0.94, start + dur);
+
+    const bp2 = ctx.createBiquadFilter();
+    bp2.type = 'bandpass';
+    bp2.Q.value = 3.8;
+    bp2.frequency.setValueAtTime(formants.f2 * 1.05, start);
+    bp2.frequency.linearRampToValueAtTime(formants.f2 * 0.92, start + dur);
+
+    const mix = ctx.createGain();
+    const f1g = ctx.createGain();
+    const f2g = ctx.createGain();
+    f1g.gain.value = 0.72;
+    f2g.gain.value = 0.34;
+
+    const oscs: OscillatorNode[] = [];
+    const perNote = 0.55 / Math.max(1, freqs.length);
+    freqs.forEach((f, idx) => {
+      const o = ctx.createOscillator();
+      const og = ctx.createGain();
+      o.type = idx % 2 === 0 ? 'sawtooth' : 'triangle';
+      o.frequency.setValueAtTime(f, start);
+      o.detune.setValueAtTime((idx - 1) * 7.5 + (this.hallucinationRequested ? 6 : 0), start);
+      og.gain.value = perNote;
+      o.connect(og);
+      og.connect(mix);
+      oscs.push(o);
+    });
+
+    // Breathy airy whisper texture blended subtly into the choir
+    const noiseLen = Math.floor(ctx.sampleRate * Math.min(dur, 4.5));
+    const noiseBuf = ctx.createBuffer(1, noiseLen, ctx.sampleRate);
+    const nd = noiseBuf.getChannelData(0);
+    let smooth = 0;
+    for (let i = 0; i < noiseLen; i++) {
+      const white = Math.random() * 2 - 1;
+      smooth = smooth * 0.65 + white * 0.35;
+      nd[i] = smooth;
+    }
+    const whisperSrc = ctx.createBufferSource();
+    whisperSrc.buffer = noiseBuf;
+    whisperSrc.loop = true;
+    const wg = ctx.createGain();
+    wg.gain.value = 0.14;
+    whisperSrc.connect(wg);
+    wg.connect(mix);
+
+    mix.connect(bp1);
+    mix.connect(bp2);
+    bp1.connect(f1g);
+    bp2.connect(f2g);
+    f1g.connect(bus);
+    f2g.connect(bus);
+
+    const panner =
+      typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panner) {
+      const drift = Math.random() < 0.5 ? -0.45 : 0.45;
+      panner.pan.setValueAtTime(drift, start);
+      panner.pan.linearRampToValueAtTime(-drift, start + dur);
+      bus.connect(panner);
+      panner.connect(this.bgmInput);
+    } else {
+      bus.connect(this.bgmInput);
+    }
+
+    const stopAt = start + dur + 0.1;
+    oscs.forEach((o) => {
+      o.start(start);
+      o.stop(stopAt);
+    });
+    whisperSrc.start(start);
+    whisperSrc.stop(stopAt);
+  }
+
+  /**
+   * Theme 2 — "Dark Yandere Obsession (หลอนคลั่งรักดาร์กๆ)":
+   * - Detuned antique music box playing a hypnotic dissonant minor / tritone loop
+   * - Deep sub-bass heartbeat pulse ("lub-dub")
+   * - Eerie high-pitched bowed-glass / tritone drone shrouded in heavy reverb
+   */
+  private startYandereThemeLoop(withFadeIn = true) {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.yandereInput || !this.bgmMasterGain) return;
+
+    const now = ctx.currentTime;
+    const targetGain = this.muted ? 0 : this.getTargetBgmGain();
+
+    if (withFadeIn) {
+      this.bgmMasterGain.gain.cancelScheduledValues(now);
+      this.bgmMasterGain.gain.setValueAtTime(0.0001, now);
+      this.bgmMasterGain.gain.linearRampToValueAtTime(Math.max(0.0001, targetGain), now + 1.8);
+    } else {
+      this.bgmMasterGain.gain.cancelScheduledValues(now);
+      this.bgmMasterGain.gain.setTargetAtTime(targetGain, now, 0.08);
+    }
+
+    this.startYandereEerieDrone();
+
+    if (this.isYandereRunning) return;
+    this.isYandereRunning = true;
+    this.yandereStep = 0;
+
+    // 8-bar twisted obsessive loop (4 quarter-pulse subdivisions per bar, ~64 BPM dread pulse)
+    // Key: D minor twisted with tritones (G#/Ab) and minor-second rubs (Eb vs D, C# vs D)
+    const bars: Array<{
+      heartFreq: number;
+      intensity: number;
+      mel: Record<number, number>;
+      dissonance?: Record<number, number>;
+      stutter?: number;
+    }> = [
+      // Bar 0: D -> Ab (cold creeping tritone awakening)
+      {
+        heartFreq: 51.91,
+        intensity: 0.78,
+        mel: { 0: 587.33, 2: 622.25, 3: 830.61 }, // D5, Eb5, Ab5 (tritone!)
+        dissonance: { 2: 587.33 }, // Eb5 grinding on D5
+      },
+      // Bar 1: F -> E -> C# (sickly sweet broken lullaby)
+      {
+        heartFreq: 49.0,
+        intensity: 0.82,
+        mel: { 0: 698.46, 1: 659.25, 2: 554.37, 3: 587.33 }, // F5, E5, C#5, D5
+        stutter: 2,
+      },
+      // Bar 2: Bb -> Ab (spiraling paranoia)
+      {
+        heartFreq: 46.25,
+        intensity: 0.86,
+        mel: { 0: 932.33, 2: 830.61, 3: 622.25 }, // Bb5, Ab5, Eb5
+        dissonance: { 0: 830.61 },
+      },
+      // Bar 3: A -> Eb (sharp obsessive tritone catch)
+      {
+        heartFreq: 43.65,
+        intensity: 0.9,
+        mel: { 0: 880.0, 2: 622.25, 3: 554.37 }, // A5, Eb5 (tritone!), C#5
+        stutter: 0,
+      },
+      // Bar 4: D -> F# -> G# (uncanny smile / yandere break)
+      {
+        heartFreq: 51.91,
+        intensity: 0.95,
+        mel: { 0: 587.33, 1: 739.99, 2: 830.61, 3: 880.0 },
+        dissonance: { 2: 587.33 },
+      },
+      // Bar 5: Eb -> D -> C# (suffocating whisper chase)
+      {
+        heartFreq: 55.0,
+        intensity: 1.0,
+        mel: { 0: 1244.51, 1: 1174.66, 2: 1108.73, 3: 830.61 }, // Eb6, D6, C#6, Ab5
+        stutter: 1,
+      },
+      // Bar 6: G# -> A -> Eb (unhinged climax music box spin)
+      {
+        heartFreq: 49.0,
+        intensity: 1.0,
+        mel: { 0: 830.61, 1: 880.0, 2: 622.25, 3: 587.33 },
+        dissonance: { 0: 622.25, 2: 587.33 },
+      },
+      // Bar 7: C# -> D (eerie hollow smile before repeating forever)
+      {
+        heartFreq: 43.65,
+        intensity: 0.85,
+        mel: { 0: 554.37, 2: 587.33 },
+        dissonance: { 2: 830.61 }, // haunting tritone tail
+        stutter: 2,
+      },
+    ];
+
+    const triggerYandereTick = () => {
+      if (!this.isYandereRunning || !this.ctx || !this.yandereInput) return;
+
+      const tickNow = this.ctx.currentTime;
+      const barIdx = Math.floor(this.yandereStep / 4) % bars.length;
+      const beat = this.yandereStep % 4;
+      const bar = bars[barIdx];
+
+      const baseStepMs = 465; // Hypnotic slow creeping tempo (~64 BPM heartbeat)
+      // Subtle unsettling mechanical drag on beats 2 & 3
+      const unevenDrag = beat === 2 ? 26 : beat === 3 ? -14 : 0;
+      const nextDelayMs = baseStepMs + unevenDrag;
+
+      if (!this.muted && this.bgmVolumePercent > 0) {
+        // 1. Deep sub-bass Heartbeat Pulse ("lub - dub")
+        if (beat === 0) {
+          this.playYandereHeartbeatPulse(bar.heartFreq, tickNow, bar.intensity);
+        } else if (beat === 2 && bar.intensity >= 0.9) {
+          // Faint anxious double-thump during climax bars
+          this.playYandereHeartbeatPulse(bar.heartFreq * 0.94, tickNow, bar.intensity * 0.62);
+        }
+
+        // 2. Detuned antique music box dissonant melody
+        const melFreq = bar.mel[beat];
+        if (melFreq) {
+          const pan = Math.sin(this.yandereStep * 0.72) * 0.62;
+          this.playYandereMusicBoxNote(
+            melFreq,
+            tickNow,
+            2.6,
+            0.22 * (0.85 + bar.intensity * 0.2),
+            pan,
+            true
+          );
+
+          // Broken clockwork stutter echo (like a warped gear slipping back a half-turn)
+          if (bar.stutter === beat) {
+            this.playYandereMusicBoxNote(
+              melFreq * 0.985, // noticeably flat sour repeat
+              tickNow + 0.23,
+              2.1,
+              0.115,
+              -pan,
+              true
+            );
+          }
+        }
+
+        // 3. Grinding tritone / minor-second shadow chime underneath
+        const dissFreq = bar.dissonance?.[beat];
+        if (dissFreq) {
+          this.playYandereMusicBoxNote(
+            dissFreq,
+            tickNow + 0.045,
+            3.1,
+            0.115,
+            -Math.sin(this.yandereStep * 0.55) * 0.55,
+            true
+          );
+        }
+      }
+
+      this.yandereStep = (this.yandereStep + 1) % (bars.length * 4);
+      this.yandereTimer = window.setTimeout(triggerYandereTick, nextDelayMs);
+    };
+
+    triggerYandereTick();
+  }
+
+  private stopYandereLoop() {
+    this.isYandereRunning = false;
+    if (this.yandereTimer !== null) {
+      window.clearTimeout(this.yandereTimer);
+      this.yandereTimer = null;
+    }
+    this.stopYandereEerieDrone();
+  }
+
+  /** Deep ominous sub-bass heartbeat ("lub-dub") pulsing in the dark */
+  private playYandereHeartbeatPulse(baseFreq: number, start: number, intensity = 0.85) {
+    if (!this.ctx || !this.yandereInput) return;
+    const ctx = this.ctx;
+
+    const beats = [
+      { offset: 0, startF: baseFreq * 1.48, endF: Math.max(28, baseFreq * 0.68), peak: 0.44 * intensity, dur: 0.28 },
+      { offset: 0.255, startF: baseFreq * 1.24, endF: Math.max(26, baseFreq * 0.6), peak: 0.31 * intensity, dur: 0.24 },
+    ];
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(145, start);
+    lp.Q.value = 0.85;
+    lp.connect(this.yandereInput);
+
+    beats.forEach((b) => {
+      const t = start + b.offset;
+      const osc = ctx.createOscillator();
+      const body = ctx.createOscillator();
+      const bg = ctx.createGain();
+      const g = ctx.createGain();
+
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(b.startF, t);
+      osc.frequency.exponentialRampToValueAtTime(b.endF, t + b.dur * 0.85);
+
+      body.type = 'triangle';
+      body.frequency.setValueAtTime(b.startF * 1.5, t);
+      body.frequency.exponentialRampToValueAtTime(b.endF * 1.2, t + b.dur * 0.7);
+      bg.gain.value = 0.22;
+
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(b.peak, t + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + b.dur);
+
+      osc.connect(g);
+      body.connect(bg);
+      bg.connect(g);
+      g.connect(lp);
+
+      osc.start(t);
+      body.start(t);
+      osc.stop(t + b.dur + 0.04);
+      body.stop(t + b.dur + 0.04);
+    });
+  }
+
+  /** Heavily detuned broken music box chime for Dark Yandere Obsession */
+  private playYandereMusicBoxNote(
+    freq: number,
+    start: number,
+    dur: number,
+    peakGain: number,
+    panValue = 0,
+    extraDrift = false
+  ) {
+    if (!this.ctx || !this.yandereInput) return;
+    const ctx = this.ctx;
+
+    const drift = (Math.random() * 2 - 1) * (extraDrift ? 28 : 14);
+    const fund = ctx.createOscillator();
+    const bell = ctx.createOscillator();
+    const tine = ctx.createOscillator();
+
+    const bellG = ctx.createGain();
+    const tineG = ctx.createGain();
+    const env = ctx.createGain();
+
+    // Sour antique winding-down pitch droop
+    fund.type = 'sine';
+    fund.frequency.setValueAtTime(freq, start);
+    fund.detune.setValueAtTime(drift, start);
+    fund.detune.linearRampToValueAtTime(drift - 24, start + dur);
+
+    // Unsettling slightly off-harmonic metallic bell partial
+    bell.type = 'sine';
+    bell.frequency.setValueAtTime(freq * 2.756, start);
+    bell.detune.setValueAtTime(-drift * 1.15, start);
+    bellG.gain.setValueAtTime(0.0001, start);
+    bellG.gain.linearRampToValueAtTime(0.28, start + 0.007);
+    bellG.gain.exponentialRampToValueAtTime(0.0001, start + Math.min(dur * 0.55, 1.5));
+
+    // Tiny glassy attack tick
+    tine.type = 'triangle';
+    tine.frequency.setValueAtTime(freq * 3.98, start);
+    tineG.gain.setValueAtTime(0.0001, start);
+    tineG.gain.linearRampToValueAtTime(0.14, start + 0.003);
+    tineG.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+
+    env.gain.setValueAtTime(0.0001, start);
+    env.gain.linearRampToValueAtTime(peakGain, start + 0.01);
+    env.gain.exponentialRampToValueAtTime(peakGain * 0.36, start + 0.28);
+    env.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+
+    fund.connect(env);
+    bell.connect(bellG);
+    bellG.connect(env);
+    tine.connect(tineG);
+    tineG.connect(env);
+
+    const panner =
+      typeof ctx.createStereoPanner === 'function' ? ctx.createStereoPanner() : null;
+    if (panner) {
+      panner.pan.value = Math.max(-0.9, Math.min(0.9, panValue));
+      env.connect(panner);
+      panner.connect(this.yandereInput);
+    } else {
+      env.connect(this.yandereInput);
+    }
+
+    const stopAt = start + dur + 0.08;
+    fund.start(start);
+    bell.start(start);
+    tine.start(start);
+    fund.stop(stopAt);
+    bell.stop(stopAt);
+    tine.stop(stopAt);
+  }
+
+  /** Continuous eerie high-pitched tritone bowed-glass drone haunting the background */
+  private startYandereEerieDrone() {
+    const ctx = this.ctx;
+    if (!ctx || !this.yandereInput || this.yandereDroneGain) return;
+    const now = ctx.currentTime;
+
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.linearRampToValueAtTime(0.085, now + 2.2);
+    bus.connect(this.yandereInput);
+    this.yandereDroneGain = bus;
+
+    // Bowed glass / horror violin high tritone pair (D5 + beating D5 + ghostly Ab5)
+    const freqs = [
+      { f: 587.33, detune: -6, gain: 0.38, type: 'sine' as OscillatorType },
+      { f: 587.33, detune: 8, gain: 0.32, type: 'triangle' as OscillatorType },
+      { f: 830.61, detune: -4, gain: 0.24, type: 'sine' as OscillatorType }, // tritone Ab5!
+      { f: 1174.66, detune: 11, gain: 0.14, type: 'sine' as OscillatorType }, // fragile ghostly D6
+    ];
+
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 1.6;
+    bp.frequency.setValueAtTime(920, now);
+
+    // Slow haunting pitch/filter breathe LFO
+    const filterLfo = ctx.createOscillator();
+    const filterLfoGain = ctx.createGain();
+    filterLfo.frequency.value = 0.16;
+    filterLfoGain.gain.value = 380;
+    filterLfo.connect(filterLfoGain);
+    filterLfoGain.connect(bp.frequency);
+
+    const driftLfo = ctx.createOscillator();
+    const driftLfoGain = ctx.createGain();
+    driftLfo.frequency.value = 0.23;
+    driftLfoGain.gain.value = 9.5;
+    driftLfo.connect(driftLfoGain);
+
+    const nodes: AudioScheduledSourceNode[] = [filterLfo, driftLfo];
+
+    freqs.forEach((cfg) => {
+      const o = ctx.createOscillator();
+      const g = ctx.createGain();
+      o.type = cfg.type;
+      o.frequency.setValueAtTime(cfg.f, now);
+      o.detune.setValueAtTime(cfg.detune, now);
+      driftLfoGain.connect(o.detune);
+      g.gain.value = cfg.gain;
+      o.connect(g);
+      g.connect(bp);
+      o.start(now);
+      nodes.push(o);
+    });
+
+    // Subtle cold wind/bow scrape air whisper woven into the high drone
+    const len = Math.floor(ctx.sampleRate * 3.5);
+    const nBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const nd = nBuf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      last = last * 0.6 + w * 0.4;
+      nd[i] = last;
+    }
+    const air = ctx.createBufferSource();
+    air.buffer = nBuf;
+    air.loop = true;
+    const airHp = ctx.createBiquadFilter();
+    airHp.type = 'bandpass';
+    airHp.frequency.setValueAtTime(1480, now);
+    airHp.Q.value = 2.8;
+    const airG = ctx.createGain();
+    airG.gain.value = 0.16;
+    air.connect(airHp);
+    airHp.connect(airG);
+    airG.connect(bus);
+    air.start(now);
+    nodes.push(air);
+
+    bp.connect(bus);
+    filterLfo.start(now);
+    driftLfo.start(now);
+
+    this.yandereDroneNodes = nodes;
+  }
+
+  private stopYandereEerieDrone() {
+    const ctx = this.ctx;
+    const g = this.yandereDroneGain;
+    const nodes = this.yandereDroneNodes;
+    this.yandereDroneGain = null;
+    this.yandereDroneNodes = [];
+    if (ctx && g) {
+      const now = ctx.currentTime;
+      g.gain.cancelScheduledValues(now);
+      g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.9);
+      window.setTimeout(() => {
+        nodes.forEach((n) => {
+          try {
+            n.stop();
+          } catch {
+            // ignore stopped nodes
+          }
+        });
+        try {
+          g.disconnect();
+        } catch {
+          // ignore disconnect errors
+        }
+      }, 1000);
+    }
   }
 
   public startMusic() {
     if (this.muted) return;
-    this.startCityPopBgmLoop(true);
+    this.startActiveThemeWithFade(true);
   }
 
   private playDistantCathedralBell(peakGain = 0.065) {
@@ -589,7 +1575,8 @@ class AudioController {
   }
 
   public stopMusicBox() {
-    this.stopCityPopLoop();
+    this.stopWaltzLoop();
+    this.stopYandereLoop();
   }
   public startMusicBox() {
     this.unlockAndStartAmbience();
@@ -940,7 +1927,7 @@ class AudioController {
     });
   }
 
-  // Old Bloodborne sawtooth theme loop removed in favor of 500Hz warm 80s City Pop Ballad / AOR BGM
+  // Main BGM uses the cavernous slowed+reverb 3/4 Dark Gothic Waltz Music Box loop above.
 
   /**
    * Heart of Darkness / Eldritch Flesh Ancestor (Darkest Dungeon style) whisper:

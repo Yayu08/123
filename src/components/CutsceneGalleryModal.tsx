@@ -24,6 +24,7 @@ interface CGPoseConfig {
   objectPosition: string;
   isSnowy?: boolean;
   isCrimson?: boolean;
+  hideSprite?: boolean;
 }
 
 const CG_POSE_MAP: Record<string, CGPoseConfig> = {
@@ -93,6 +94,22 @@ const CG_POSE_MAP: Record<string, CGPoseConfig> = {
     isSnowy: true,
     isCrimson: true,
   },
+  adella_badend: {
+    character: 'hunter',
+    poseKey: 'yandere',
+    tintClass: 'bg-gradient-to-t from-black/70 via-rose-950/20 to-black/35',
+    objectPosition: '50% 25%',
+    isCrimson: true,
+    hideSprite: true,
+  },
+  iosefka_bloodmoon: {
+    character: 'hunter',
+    poseKey: 'yandere',
+    tintClass: 'bg-gradient-to-t from-black/75 via-purple-950/25 to-black/35',
+    objectPosition: '50% 30%',
+    isCrimson: true,
+    hideSprite: true,
+  },
 };
 
 export function CutsceneGalleryModal({
@@ -135,7 +152,7 @@ export function CutsceneGalleryModal({
 
   const renderCGStage = (cg: CGItem, large = false) => {
     const cfg = CG_POSE_MAP[cg.id] || CG_POSE_MAP.guard;
-    const poseSrc = resolvePoseSrc(cg.id);
+    const poseSrc = cfg.hideSprite ? null : resolvePoseSrc(cg.id);
 
     return (
       <div className="relative w-full h-full bg-[#09090b] overflow-hidden select-none">
@@ -144,9 +161,18 @@ export function CutsceneGalleryModal({
           src={cg.imagePath}
           alt={cg.title}
           referrerPolicy="no-referrer"
-          style={{ imageRendering: 'pixelated' }}
-          className={`w-full h-full object-cover ${
-            cfg.isSnowy ? 'brightness-75 contrast-115 saturate-90' : 'brightness-60 contrast-110'
+          style={{
+            imageRendering: 'pixelated',
+            objectPosition: cfg.objectPosition,
+          }}
+          className={`w-full h-full ${
+            cfg.hideSprite && large ? 'object-contain bg-black sm:object-cover' : 'object-cover'
+          } ${
+            cfg.hideSprite
+              ? 'brightness-90 contrast-105'
+              : cfg.isSnowy
+              ? 'brightness-75 contrast-115 saturate-90'
+              : 'brightness-60 contrast-110'
           }`}
         />
 

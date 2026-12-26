@@ -38,6 +38,7 @@ export type PixelItemKey =
   | 'cainhurstSnowRosePetal'
   | 'hunterOathCharm'
   | 'ringOfBetrothal'
+  | 'iosefkaBloodVial'
   | 'emptySoil';
 
 interface PixelItemIconProps {
@@ -797,6 +798,19 @@ export function PixelItemIcon({ itemKey, size = 36, className = '' }: PixelItemI
           </>
         );
 
+      case 'usedGlassVial':
+        return (
+          <>
+            <rect x="9" y="3" width="6" height="2" fill="#78716c" />
+            <rect x="10" y="5" width="4" height="3" fill="#94a3b8" />
+            <rect x="7" y="8" width="10" height="12" fill="#334155" />
+            <rect x="8" y="9" width="8" height="9" fill="#0f172a" opacity="0.82" />
+            <rect x="8" y="16" width="8" height="2" fill="#38bdf8" opacity="0.38" />
+            <rect x="9" y="10" width="1" height="5" fill="#cbd5e1" opacity="0.6" />
+            <rect x="7" y="18" width="10" height="2" fill="#475569" />
+          </>
+        );
+
       case 'boneMarrowAsh':
         return (
           <>
@@ -874,6 +888,27 @@ export function PixelItemIcon({ itemKey, size = 36, className = '' }: PixelItemI
             <rect x="7" y="10" width="10" height="8" fill="#8b5cf6" />
             <rect x="8" y="10" width="2" height="6" fill="#ddd6fe" />
             <rect x="10" y="12" width="4" height="4" fill="#fde047" />
+          </>
+        );
+
+      case 'iosefkaBloodVial':
+        return (
+          <>
+            {/* Refined White-Gold Healing Church Clinic Vial */}
+            <rect x="5" y="7" width="1" height="2" fill="#bae6fd" opacity="0.8" />
+            <rect x="18" y="6" width="2" height="2" fill="#fef3c7" opacity="0.85" />
+            <rect x="10" y="2" width="4" height="2" fill="#f8fafc" />
+            <rect x="9" y="4" width="6" height="2" fill="#e2e8f0" />
+            <rect x="10" y="6" width="4" height="2" fill="#94a3b8" />
+            <rect x="7" y="8" width="10" height="12" fill="#1e293b" />
+            <rect x="6" y="10" width="1" height="8" fill="#e2e8f0" />
+            <rect x="17" y="10" width="1" height="8" fill="#e2e8f0" />
+            <rect x="7" y="19" width="10" height="2" fill="#cbd5e1" />
+            <rect x="7" y="11" width="10" height="8" fill="#b91c1c" />
+            <rect x="8" y="12" width="8" height="6" fill="#e11d48" />
+            <rect x="8" y="11" width="3" height="5" fill="#fda4af" />
+            <rect x="11" y="9" width="2" height="7" fill="#fef3c7" opacity="0.9" />
+            <rect x="9" y="12" width="6" height="2" fill="#fef3c7" opacity="0.85" />
           </>
         );
 

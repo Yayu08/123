@@ -18,6 +18,7 @@ import {
   loadUnlockedCGsMeta,
   saveUnlockedCGToMeta,
   resetAllGameMemory,
+  resetCurrentRunKeepMeta,
   markSaveJustLoaded,
   clearSaveLoadedFlag,
   CorruptionReason,
@@ -26,6 +27,7 @@ import {
   clearCorruptedRealityFlag,
 } from './utils/saveSystem';
 import { resetFourthWallDailyCounts } from './utils/fourthWallEngine';
+import { preloadCoreGameAssets } from './utils/spriteProcessor';
 
 export default function App() {
   const [gameState, setGameState] = useState<'title' | 'playing'>('title');
@@ -63,9 +65,10 @@ export default function App() {
         prev.map((c) => (savedCGs.includes(c.id) ? { ...c, unlocked: true } : c))
       );
     }
+    void preloadCoreGameAssets();
   }, []);
 
-  // Save & DevTools Tamper Detection (4th Wall Horror)
+  // Save Integrity Check Only (bounds & checksum — no DevTools/window-size false positives)
   useEffect(() => {
     const runSaveIntegrityCheck = () => {
       const check = inspectRawLocalStorageTamper();
@@ -83,45 +86,8 @@ export default function App() {
 
     const pollTimer = window.setInterval(runSaveIntegrityCheck, 4000);
 
-    // Detect explicit DevTools keyboard shortcuts (using physical e.code so Thai keyboard works too)
-    const onKeyDown = (e: KeyboardEvent) => {
-      const isF12 = e.code === 'F12' || e.key === 'F12';
-      const isInspectCombo =
-        (e.ctrlKey || e.metaKey) &&
-        (e.shiftKey || e.altKey) &&
-        (e.code === 'KeyI' || e.code === 'KeyJ' || e.code === 'KeyC');
-      if (isF12 || isInspectCombo) {
-        triggerRealityCorruption('devtools');
-      }
-    };
-    window.addEventListener('keydown', onKeyDown, true);
-
-    // Detect DevTools dock jump strictly outside iframes & on desktop to avoid preview false positives
-    const inIframe = (() => {
-      try {
-        return window.self !== window.top;
-      } catch {
-        return true;
-      }
-    })();
-    const isMobileViewport = window.matchMedia('(max-width: 768px)').matches;
-    const baseGapW = window.outerWidth - window.innerWidth;
-    const baseGapH = window.outerHeight - window.innerHeight;
-
-    const onResize = () => {
-      if (inIframe || isMobileViewport) return;
-      const gapW = window.outerWidth - window.innerWidth;
-      const gapH = window.outerHeight - window.innerHeight;
-      if (gapW - baseGapW >= 180 || gapH - baseGapH >= 180) {
-        triggerRealityCorruption('devtools');
-      }
-    };
-    window.addEventListener('resize', onResize);
-
     return () => {
       window.removeEventListener('storage', onStorageChange);
-      window.removeEventListener('keydown', onKeyDown, true);
-      window.removeEventListener('resize', onResize);
       window.clearInterval(pollTimer);
     };
   }, []);
@@ -165,6 +131,19 @@ export default function App() {
     setGameState('title');
   };
 
+  const handleResetCurrentRunFromCorruption = () => {
+    clearCorruptedRealityFlag();
+    resetCurrentRunKeepMeta();
+    setIsRealityCorrupted(false);
+    setLoadedStats(null);
+    setLoadedLocation(null);
+    setLoadedCompanion(null);
+    setSelectedEnding(null);
+    setShowGallery(false);
+    setShowEndings(false);
+    setGameState('title');
+  };
+
   const handleLoadSavedState = (
     stats: GameStats,
     unlockedIds: number[],
@@ -188,7 +167,7 @@ export default function App() {
     return (
       <CorruptedRealityOverlay
         reason={corruptionReason}
-        onTrueReset={handleTrueReset}
+        onResetCurrentRun={handleResetCurrentRunFromCorruption}
       />
     );
   }
@@ -243,6 +222,7 @@ export default function App() {
       {selectedEnding && (
         <EpilogueModal
           ending={selectedEnding}
+          totalEndings={endings.length}
           onClose={() => setSelectedEnding(null)}
           onReturnToTitle={() => {
             setSelectedEnding(null);

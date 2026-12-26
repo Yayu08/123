@@ -139,6 +139,19 @@ function getEndingVisualConfig(endingId: number): EndingVisualConfig {
       hideSprite: true,
     };
   }
+  if (endingId === 31) {
+    return {
+      src: '/assets/aistudio/badend_8ba22469.jpeg',
+      character: 'hunter',
+      pose: 'yandere',
+      objectPosition: '50% 25%',
+      isSnowy: false,
+      isCosmic: false,
+      isCrimson: true,
+      isFourthWall: false,
+      hideSprite: true,
+    };
+  }
 
   // Cainhurst & Bloody Crow endings (#11 - #20)
   if (endingId >= 11 && endingId <= 20) {
@@ -249,7 +262,7 @@ function getEndingVisualConfig(endingId: number): EndingVisualConfig {
 
 export function EpilogueModal({
   ending,
-  totalEndings = 30,
+  totalEndings = 31,
   onClose,
   onReturnToTitle,
 }: EpilogueModalProps) {
@@ -334,8 +347,13 @@ export function EpilogueModal({
                 setBackdropSrc('/public' + backdropSrc);
               }
             }}
-            style={{ imageRendering: 'pixelated' }}
-            className={`w-full h-full object-cover transition-all duration-300 ${
+            style={{
+              imageRendering: 'pixelated',
+              objectPosition: visual.objectPosition,
+            }}
+            className={`w-full h-full ${
+              ending.id === 31 && hideText ? 'object-contain bg-black sm:object-cover' : 'object-cover'
+            } transition-all duration-300 ${
               hideText
                 ? visual.isSnowy
                   ? 'opacity-95 brightness-95 contrast-110 saturate-95'

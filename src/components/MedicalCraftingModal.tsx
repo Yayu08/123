@@ -3,15 +3,21 @@ import { GameStats } from '../types/game';
 import { IT_DATA } from '../data/gameData';
 import { PixelItemIcon } from './PixelItemIcon';
 import { X, FlaskConical, Sparkles } from 'lucide-react';
+import {
+  getSalineCharges,
+  getSalineStatusLabel,
+  getSalineStatusTone,
+} from '../utils/salineUtils';
 
 export type CraftedItemKey =
   | 'craftedSedative'
   | 'potentBloodVial'
   | 'antidoteTonic'
-  | 'frenzySuppressant';
+  | 'frenzySuppressant'
+  | 'warmHerbTea';
 
 export interface CraftingRecipe {
-  id: CraftedItemKey;
+  id: string;
   outputKey: CraftedItemKey;
   name: string;
   effectBadge: string;
@@ -73,6 +79,18 @@ export const MEDICAL_RECIPES: CraftingRecipe[] = [
     ],
     accentClass: 'border-purple-700/80 hover:border-purple-400/90',
   },
+  {
+    id: 'boiledHerbTeaFromVial',
+    outputKey: 'warmHerbTea',
+    name: 'ต้มชาสมุนไพรในขวดแก้วเก่า (Boiled Herb Tea)',
+    effectBadge: 'HP +18 · สติ +10 · Insight -6',
+    desc: 'นำขวดแก้วเปล่าปนเปื้อนทิงเจอร์มาต้มล้างและบรรจุยาสมุนไพรเท่านั้น (ห้ามใช้บรรจุเลือดสด)',
+    ingredients: [
+      { key: 'usedGlassVial', amount: 1 },
+      { key: 'herb', amount: 1 },
+    ],
+    accentClass: 'border-cyan-800/70 hover:border-cyan-500/80',
+  },
 ];
 
 interface MedicalCraftingModalProps {
@@ -122,10 +140,43 @@ export const MedicalCraftingModal: React.FC<MedicalCraftingModalProps> = ({
 
         {/* Recipes */}
         <div className="p-3 sm:p-5 space-y-3 overflow-y-auto flex-1 min-h-0">
-          {MEDICAL_RECIPES.map((recipe) => {
-            const canCraft = recipe.ingredients.every(
-              (ing) => (stats.inventory[ing.key] || 0) >= ing.amount
+          {(() => {
+            const salineCharges = getSalineCharges(stats);
+            const salineTone = getSalineStatusTone(salineCharges);
+            return (
+              <div
+                className={`px-3 py-2 rounded border text-xs font-sans flex flex-wrap items-center justify-between gap-2 ${
+                  salineTone === 'empty'
+                    ? 'bg-rose-950/50 border-rose-800/70 text-rose-200'
+                    : salineTone === 'low'
+                    ? 'bg-rose-950/35 border-rose-700/70 text-rose-200'
+                    : salineTone === 'partial'
+                    ? 'bg-amber-950/35 border-amber-700/60 text-amber-200'
+                    : 'bg-sky-950/40 border-sky-700/60 text-sky-200'
+                }`}
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <PixelItemIcon itemKey="salineTincture" size={18} />
+                  <strong>น้ำเกลือบริสุทธิ์และทิงเจอร์:</strong> {getSalineStatusLabel(salineCharges)}
+                </span>
+                {(stats.inventory.usedGlassVial || 0) > 0 && (
+                  <span className="text-[11px] text-zinc-300 font-mono">
+                    ขวดแก้วเปล่าปนเปื้อน: {stats.inventory.usedGlassVial} ใบ
+                  </span>
+                )}
+              </div>
             );
+          })()}
+
+          {MEDICAL_RECIPES.map((recipe) => {
+            const salineCharges = getSalineCharges(stats);
+            const canCraft = recipe.ingredients.every((ing) => {
+              const have =
+                ing.key === 'salineTincture'
+                  ? salineCharges
+                  : stats.inventory[ing.key] || 0;
+              return have >= ing.amount;
+            });
             const ownedCount = stats.inventory[recipe.outputKey] || 0;
 
             return (
@@ -162,7 +213,10 @@ export const MedicalCraftingModal: React.FC<MedicalCraftingModalProps> = ({
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800/80">
                   <div className="flex flex-wrap items-center gap-1.5">
                     {recipe.ingredients.map((ing) => {
-                      const have = stats.inventory[ing.key] || 0;
+                      const isSaline = ing.key === 'salineTincture';
+                      const have = isSaline
+                        ? salineCharges
+                        : stats.inventory[ing.key] || 0;
                       const ok = have >= ing.amount;
                       const label = IT_DATA[ing.key as keyof typeof IT_DATA]?.name || ing.key;
                       const shortName = label.split(' (')[0];
@@ -178,7 +232,7 @@ export const MedicalCraftingModal: React.FC<MedicalCraftingModalProps> = ({
                           <PixelItemIcon itemKey={String(ing.key)} size={16} />
                           <span>{shortName}</span>
                           <span className="font-mono font-bold">
-                            {have}/{ing.amount}
+                            {isSaline ? `${have}/${ing.amount} ครั้ง` : `${have}/${ing.amount}`}
                           </span>
                         </span>
                       );

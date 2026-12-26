@@ -1,7 +1,27 @@
 import { useState } from 'react';
 import { CompanionId, GameStats } from '../types/game';
 import { BloodBaseType, ReagentType, RitualMode } from '../data/reactionEngine';
-import { X, Droplet, FlaskConical, Syringe, Wine } from 'lucide-react';
+import { X, Droplet, FlaskConical, Syringe, Wine, Lock } from 'lucide-react';
+import {
+  getSalineCharges,
+  getSalineStatusLabel,
+  getSalineStatusTone,
+} from '../utils/salineUtils';
+
+export function isCainhurstBloodUnlocked(stats: GameStats): boolean {
+  const flags = stats.storyFlags || {};
+  const inv = stats.inventory;
+  return Boolean(
+    flags.met_queen_annalise ||
+      flags.vileblood_covenant_joined ||
+      flags.received_annalise_blessing ||
+      flags.sworn_vileblood_consort ||
+      flags.sworn_annalise_ritual ||
+      (inv.frozenBloodDreg || 0) > 0 ||
+      (inv.bloodDregs || 0) > 0 ||
+      (inv.royalBloodElixir || 0) > 0
+  );
+}
 
 interface BloodRitualModalProps {
   stats: GameStats;
@@ -24,19 +44,32 @@ export function BloodRitualModal({
     isHunterPresentHere !== undefined
       ? isHunterPresentHere
       : activeCompanion !== 'crow' && stats.isHunterPresent;
+  const salineCharges = getSalineCharges(stats);
+  const salineTone = getSalineStatusTone(salineCharges);
   const [bloodBase, setBloodBase] = useState<BloodBaseType>('miracle_self');
   const [reagent, setReagent] = useState<ReagentType>(
-    stats.inventory.herb > 0 ? 'herb' : 'saline'
+    stats.inventory.herb > 0
+      ? 'herb'
+      : salineCharges > 0
+      ? 'saline'
+      : stats.inventory.lumen > 0
+      ? 'lumen'
+      : stats.inventory.bloodRose > 0
+      ? 'bloodRose'
+      : 'saline'
   );
   const [mode, setMode] = useState<RitualMode>(
     hunterPresentHere ? 'ministration' : 'distill'
   );
+
+  const cainhurstBloodUnlocked = isCainhurstBloodUnlocked(stats);
 
   const bloodBases: Array<{
     id: BloodBaseType;
     title: string;
     subtitle: string;
     effectHint: string;
+    locked?: boolean;
   }> = [
     {
       id: 'miracle_self',
@@ -53,8 +86,13 @@ export function BloodRitualModal({
     {
       id: 'cainhurst_tainted',
       title: 'โลหิตต้องห้ามเคนเฮิร์สต์ (ปนเปื้อนคำสาป)',
-      subtitle: 'กระตุ้นความลุ่มหลงรุนแรงและพิษคลั่ง',
-      effectHint: 'ผูกพัน +7 · หมกมุ่น +8 · ลุ่มหลงอีกา +5 · สติ -6',
+      subtitle: cainhurstBloodUnlocked
+        ? 'กระตุ้นความลุ่มหลงรุนแรงและพิษคลั่ง'
+        : 'ล็อก: ต้องเดินทางไปยังปราสาทเคนเฮิร์สต์เพื่อพบราชินีแอนนาลีส หรือได้รับโลหิตจาก Bloody Crow ก่อน',
+      effectHint: cainhurstBloodUnlocked
+        ? 'ผูกพัน +7 · หมกมุ่น +8 · ลุ่มหลงอีกา +5 · สติ -6'
+        : '🔒 ยังไม่ปลดล็อก',
+      locked: !cainhurstBloodUnlocked,
     },
   ];
 
@@ -89,11 +127,20 @@ export function BloodRitualModal({
     {
       id: 'saline',
       name: 'น้ำเกลือบริสุทธิ์และทิงเจอร์สมุนไพร (Purified Saline & Herbal Tincture)',
-      count: null,
-      effectHint: 'วัตถุดิบพื้นฐานของแพทย์ศาสนจักร (ไม่จำกัด)',
-      disabled: false,
+      count: salineCharges,
+      effectHint: getSalineStatusLabel(salineCharges),
+      disabled: salineCharges <= 0,
     },
   ];
+
+  const selectedBloodBaseObj = bloodBases.find((b) => b.id === bloodBase);
+  const selectedReagentObj = reagents.find((r) => r.id === reagent);
+  const canExecuteRitual = Boolean(
+    selectedBloodBaseObj &&
+      !selectedBloodBaseObj.locked &&
+      selectedReagentObj &&
+      !selectedReagentObj.disabled
+  );
 
   // hunterPresentHere computed from current location above
 
@@ -113,7 +160,9 @@ export function BloodRitualModal({
           <div className="flex items-center space-x-2 text-rose-400 min-w-0">
             <Droplet className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
             <h2 className="text-sm sm:text-base font-bold tracking-wider truncate">
-              พิธีถ่ายเลือดและปรุงยาโลหิตแห่งศาสนจักร (-2 AP)
+              {stats.hunterBetrayedChurch
+                ? 'ปรุงยาและกลั่นโลหิตบนโต๊ะทำงานในโรงฝึก (-1 AP)'
+                : 'พิธีถ่ายเลือดและปรุงยาโลหิตแห่งศาสนจักร (-2 AP)'}
             </h2>
           </div>
           <button
@@ -168,7 +217,7 @@ export function BloodRitualModal({
                 <div>
                   <div className="text-xs sm:text-sm font-bold">ถ่ายเลือดลงขวดให้นักล่า</div>
                   <div className="text-[11px] text-zinc-400 font-sans">
-                    บรรจุ "ขวดเลือดหมอปรุงพิเศษ" ไว้ส่งมอบให้นักล่า
+                    บรรจุ "ขวดเลือดหมอปรุงพิเศษ" ลงขวดบรรจุโลหิตปลอดเชื้อแยกต่างหาก (ไม่ใช้ขวดเปล่าปนเปื้อนทิงเจอร์)
                   </div>
                 </div>
               </button>
@@ -218,18 +267,36 @@ export function BloodRitualModal({
               {bloodBases.map((b) => (
                 <button
                   key={b.id}
-                  onClick={() => setBloodBase(b.id)}
-                  className={`w-full min-h-[44px] p-2.5 sm:p-3 rounded border text-left transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 cursor-pointer ${
-                    bloodBase === b.id
-                      ? 'bg-[#881337]/40 border-rose-500 text-zinc-100'
-                      : 'bg-zinc-900/70 border-zinc-800 hover:border-zinc-700 text-zinc-300'
+                  disabled={Boolean(b.locked)}
+                  onClick={() => !b.locked && setBloodBase(b.id)}
+                  className={`w-full min-h-[44px] p-2.5 sm:p-3 rounded border text-left transition flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 ${
+                    b.locked
+                      ? 'bg-zinc-950 border-zinc-900 text-zinc-500 opacity-75 cursor-not-allowed'
+                      : bloodBase === b.id
+                      ? 'bg-[#881337]/40 border-rose-500 text-zinc-100 cursor-pointer'
+                      : 'bg-zinc-900/70 border-zinc-800 hover:border-zinc-700 text-zinc-300 cursor-pointer'
                   }`}
                 >
                   <div>
-                    <div className="text-xs sm:text-sm font-semibold">{b.title}</div>
-                    <div className="text-[11px] text-zinc-400 font-sans">{b.subtitle}</div>
+                    <div className="text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                      {b.locked && <Lock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />}
+                      <span>{b.title}</span>
+                    </div>
+                    <div
+                      className={`text-[11px] font-sans ${
+                        b.locked ? 'text-zinc-500 mt-0.5' : 'text-zinc-400'
+                      }`}
+                    >
+                      {b.subtitle}
+                    </div>
                   </div>
-                  <span className="text-[11px] font-mono text-rose-300 shrink-0">{b.effectHint}</span>
+                  <span
+                    className={`text-[11px] font-mono shrink-0 ${
+                      b.locked ? 'text-zinc-500' : 'text-rose-300'
+                    }`}
+                  >
+                    {b.effectHint}
+                  </span>
                 </button>
               ))}
             </div>
@@ -256,11 +323,41 @@ export function BloodRitualModal({
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-semibold">{r.name}</span>
-                    <span className="text-[10px] font-mono text-zinc-400 shrink-0">
-                      {r.count === null ? '∞' : `เหลือ ${r.count}`}
+                    <span
+                      className={`text-[10px] font-mono shrink-0 tabular-nums ${
+                        r.id === 'saline'
+                          ? salineTone === 'empty'
+                            ? 'text-rose-400 font-semibold'
+                            : salineTone === 'low'
+                            ? 'text-rose-300 font-semibold'
+                            : salineTone === 'partial'
+                            ? 'text-amber-300'
+                            : 'text-sky-300'
+                          : 'text-zinc-400'
+                      }`}
+                    >
+                      {r.id === 'saline'
+                        ? salineCharges <= 0
+                          ? 'หมดแล้ว'
+                          : `เหลือ ${salineCharges} ครั้ง`
+                        : `เหลือ ${r.count}`}
                     </span>
                   </div>
-                  <div className="text-[11px] text-zinc-400 font-sans mt-1">{r.effectHint}</div>
+                  <div
+                    className={`text-[11px] font-sans mt-1 ${
+                      r.id === 'saline'
+                        ? salineTone === 'empty'
+                          ? 'text-rose-400/90'
+                          : salineTone === 'low'
+                          ? 'text-rose-300'
+                          : salineTone === 'partial'
+                          ? 'text-amber-300/90'
+                          : 'text-sky-300/90'
+                        : 'text-zinc-400'
+                    }`}
+                  >
+                    {r.effectHint}
+                  </div>
                 </button>
               ))}
             </div>
@@ -289,11 +386,22 @@ export function BloodRitualModal({
               ยกเลิก
             </button>
           <button
-            onClick={() => onExecute(bloodBase, reagent, mode)}
-            className="min-h-[44px] px-5 py-2 bg-[#881337] hover:bg-rose-800 text-zinc-100 rounded text-xs sm:text-sm font-semibold uppercase tracking-wider shadow-[0_0_15px_rgba(136,19,55,0.5)] transition flex items-center space-x-2 cursor-pointer"
+            disabled={!canExecuteRitual}
+            onClick={() => canExecuteRitual && onExecute(bloodBase, reagent, mode)}
+            className={`min-h-[44px] px-5 py-2 rounded text-xs sm:text-sm font-semibold uppercase tracking-wider transition flex items-center space-x-2 ${
+              canExecuteRitual
+                ? 'bg-[#881337] hover:bg-rose-800 text-zinc-100 shadow-[0_0_15px_rgba(136,19,55,0.5)] cursor-pointer'
+                : 'bg-zinc-900 border border-zinc-800 text-zinc-500 cursor-not-allowed'
+            }`}
           >
             <Droplet className="w-4 h-4" />
-            <span>เริ่มพิธีถ่ายเลือด / สกัดโอสถ (-2 AP)</span>
+            <span>
+              {canExecuteRitual
+                ? stats.hunterBetrayedChurch
+                  ? 'ปรุงยาและกลั่นโลหิต (-1 AP)'
+                  : 'เริ่มพิธีถ่ายเลือด / สกัดโอสถ (-2 AP)'
+                : 'สารสกัดผสมหมดแล้ว'}
+            </span>
           </button>
           </div>
         </div>

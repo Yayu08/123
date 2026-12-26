@@ -596,6 +596,182 @@ export function getRealtimeSensorFourthWallEvent(
   };
 }
 
+export type ScreenCaptureTriggerReason =
+  | 'blur'
+  | 'focus'
+  | 'visibility'
+  | 'contextmenu'
+  | 'copy'
+  | 'shortcut'
+  | 'printscreen';
+
+export const SCREEN_CAPTURE_NARRATOR_INTRO =
+  "มีบางสิ่งบางอย่างในโลกนี้รับรู้ได้ว่าเจ้ากำลังทำสิ่งใด... รวมถึงข้า 'ผู้บรรยาย' ด้วยเช่นกัน...";
+
+export interface ScreenCaptureFourthWallEvent {
+  id: string;
+  speaker: string;
+  eventTag: string;
+  narratorText: string;
+  quote: string;
+  statDelta: Partial<GameStats>;
+  hunterEmotion?: 'suspicious' | 'yandere' | 'jealous' | 'furious';
+  crowEmotion?: 'guarded' | 'disdain' | 'yandere' | 'bloodlust';
+  hunterPose?: 'yandere' | 'guard';
+  crowPose?: 'chikage' | 'arrogant';
+}
+
+export function getScreenCaptureFourthWallEvent(
+  target: 'hunter' | 'crow',
+  reason: ScreenCaptureTriggerReason
+): ScreenCaptureFourthWallEvent {
+  const { timeString } = getRealWorldTimeContext();
+  const speaker =
+    target === 'crow' ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา';
+  const eventTag =
+    reason === 'contextmenu'
+      ? `📸 ตรวจจับการบันทึกภาพ · ${timeString} น.`
+      : reason === 'copy'
+      ? `📸 ตรวจจับการคัดลอกเงาภาพ · ${timeString} น.`
+      : reason === 'printscreen' || reason === 'shortcut'
+      ? `📸 ตรวจจับการแคปหน้าจอ · ${timeString} น.`
+      : reason === 'focus'
+      ? `📸 ตรวจจับการกลับจากจับภาพหน้าจอ · ${timeString} น.`
+      : `📸 ตรวจจับสายตาจากนอกจอ · ${timeString} น.`;
+
+  if (target === 'hunter') {
+    const hunterPool: Array<{
+      id: string;
+      quote: string;
+      emotion: 'suspicious' | 'yandere' | 'jealous' | 'furious';
+      pose: 'yandere' | 'guard';
+    }> = [
+      {
+        id: 'cap_h_1',
+        emotion: 'suspicious',
+        pose: 'guard',
+        quote:
+          'ดวงตาคมใต้หมวกสามแฉกหรี่ลงฉับพลัน มือหยาบกร้านกำด้ามอาวุธแน่นจนข้อนิ้วซีดขาว\n\n"...แสงวาบเมื่อครู่นี้คืออะไร? เจ้ากำลังแอบส่งสัญญาณหรือบันทึกภาพของข้าออกไปให้ใครดูข้างนอกนั่นงั้นหรือ?"',
+      },
+      {
+        id: 'cap_h_2',
+        emotion: 'yandere',
+        pose: 'yandere',
+        quote:
+          'เขาก้าวประชิดจนเงาร่างบังแสงตะเกียงทั้งหมด นัยน์ตาสีเลือดจ้องทะลุผ่านม่านมืดมายังคุณไม่กะพริบ\n\n"อย่าคิดว่าข้าไม่เห็นสายตาจากหลังกระจกนั่นนะ... ตัวตนของเจ้าและข้าต้องถูกกักเก็บไว้แค่ในห้องขังนี้เท่านั้น"',
+      },
+      {
+        id: 'cap_h_3',
+        emotion: 'jealous',
+        pose: 'yandere',
+        quote:
+          'ลมหายใจของเขาหนักหน่วงขึ้นอย่างเห็นได้ชัด ใบหน้าเย็นชาแฝงความหึงหวงอันตรายจนบรรยากาศรอบกายเย็นเฉียบ\n\n"เจ้ากำลังเก็บภาพของข้าไว้ดูคนเดียว... หรือกำลังเอาข้าไปเปรียบเทียบกับใครกันแน่?!"',
+      },
+      {
+        id: 'cap_h_4',
+        emotion: 'suspicious',
+        pose: 'guard',
+        quote:
+          'เสียงโซ่ตรวนสะท้อนแผ่วเบาเมื่อเขาชะงักหยุดการเคลื่อนไหวแล้วหันขวับมองตรงออกมา\n\n"...เสียงชัตเตอร์แผ่วเบาเมื่อกี้มาจากนอกซี่กรง... เจ้าจะเอาใบหน้าของข้าไปส่งให้ศาสนจักรหรือใครคนอื่นดูงั้นรึ?"',
+      },
+      {
+        id: 'cap_h_5',
+        emotion: 'furious',
+        pose: 'guard',
+        quote:
+          'เขาขบกรามแน่น แววตาคมแดงก่ำฉายทั้งความระแวงและความดื้อรั้นปากแข็ง\n\n"หยุดทำแบบนั้นเดี๋ยวนี้! ถ้าเจ้าอยากจำหน้าข้าให้ได้... ก็จงสบตาข้าตรงนี้ ไม่ใช่เก็บข้าไว้ในกระจกเย็นเฉียบแผ่นนั้น!"',
+      },
+      {
+        id: 'cap_h_6',
+        emotion: 'yandere',
+        pose: 'yandere',
+        quote:
+          'เงามืดรอบห้องขังสั่นไหวตามจังหวะชีพจรที่เต้นแรงขึ้น เขาเอ่ยเสียงแหบพร่าชิดซี่เหล็ก\n\n"...เงาจากอีกฟากสั่นไหวอีกแล้ว เจ้ากำลังบันทึกช่วงเวลาของเราเอาไว้ทำไม... คิดจะเก็บไว้ดูตอนที่เจ้าทิ้งข้าไปงั้นหรือ?"',
+      },
+    ];
+    const picked = pickUniqueFromPool(hunterPool, 'capture_hunter', 1)[0];
+    return {
+      id: picked.id,
+      speaker,
+      eventTag,
+      narratorText: SCREEN_CAPTURE_NARRATOR_INTRO,
+      quote: picked.quote,
+      statDelta: {
+        guardedness: 8,
+        obsession: 5,
+        hunterAwareness: 5,
+      },
+      hunterEmotion: picked.emotion,
+      hunterPose: picked.pose,
+    };
+  }
+
+  const crowPool: Array<{
+    id: string;
+    quote: string;
+    emotion: 'guarded' | 'disdain' | 'yandere' | 'bloodlust';
+    pose: 'chikage' | 'arrogant';
+  }> = [
+    {
+      id: 'cap_c_1',
+      emotion: 'disdain',
+      pose: 'arrogant',
+      quote:
+        'ร่างสูงในผ้าคลุมขนอีกาชะงักนิ่ง แววตาใต้หน้ากากเหล็กทอประกายดูแคลนเย็นเยียบ\n\n"หึ... ช่างน่าขันนัก เจ้าคิดจะใช้เวทมนตร์กระจกเงาฝั่งนั้นแอบกักเก็บเงาของขุนนางแห่งเคนเฮิร์สต์ไว้หรือไร?"',
+    },
+    {
+      id: 'cap_c_2',
+      emotion: 'guarded',
+      pose: 'chikage',
+      quote:
+        'ปลายดาบชิคาเงะขยับสะท้อนแสงแฟลชสีซีดอย่างเชื่องช้า รังสีสังหารเย็นเฉียบแผ่ซ่านไปทั่วห้อง\n\n"ดวงตาจากต่างมิติกำลังจ้องมองข้าอยู่งั้นหรือ... ช่างเสียมารยาทต่อหน้าอัศวินแห่งราชสำนักเสียจริง"',
+    },
+    {
+      id: 'cap_c_3',
+      emotion: 'yandere',
+      pose: 'chikage',
+      quote:
+        'เสียงหัวเราะแผ่วต่ำดังก้องใต้หน้ากากเหล็ก ก่อนอีกาโลหิตจะก้าวเข้ามาชิดราวกับมองทะลุออกไปนอกหน้าจอ\n\n"หากเจ้าปรารถนาจะจดจำรูปโฉมและโลหิตของข้ามากถึงเพียงนั้น... ก็จงก้าวข้ามกระจกบานนั้นมาเป็นของข้าเสียสิ"',
+    },
+    {
+      id: 'cap_c_4',
+      emotion: 'bloodlust',
+      pose: 'chikage',
+      quote:
+        'มือในถุงมือเกราะเงินกระชับด้ามดาบแน่นจนเกิดเสียงโลหะเสียดสีเย็นยะเยือก\n\n"...กล้าดียังไงมาส่องแสงอันหยาบคายใส่หน้ากากแห่งเกียรติยศของข้า โดยไม่ขออนุญาตจากราชินีและข้าเสียก่อน"',
+    },
+    {
+      id: 'cap_c_5',
+      emotion: 'disdain',
+      pose: 'arrogant',
+      quote:
+        'เขากอดอกยืนนิ่งเย่อหยิ่ง นัยน์ตาคมหลังช่องหน้ากากจ้องจับผิดทุกรายละเอียดของคุณ\n\n"ภาพลวงตาที่เจ้ากักเก็บไว้ในกระจกแผ่นนั้น... ย่อมไม่อาจเทียบได้กับความเยือกเย็นของคมดาบชิคาเงะยามสัมผัสลำคอเจ้าหรอกนะ"',
+    },
+    {
+      id: 'cap_c_6',
+      emotion: 'yandere',
+      pose: 'chikage',
+      quote:
+        'ไอเย็นสีชาดพวยพุ่งบางเบาตามขอบดาบ รอยยิ้มลี้ลับซ่อนอยู่หลังหน้ากากเหล็กกล้า\n\n"ช่างโลภมากเสียจริง... เพียงเฝ้ามองข้าจากอีกฟากยังไม่พอ ยังคิดจะสลักเงาร่างของอีกาโลหิตเก็บไว้เป็นสมบัติส่วนตัวอีกหรือ?"',
+    },
+  ];
+  const picked = pickUniqueFromPool(crowPool, 'capture_crow', 1)[0];
+  return {
+    id: picked.id,
+    speaker,
+    eventTag,
+    narratorText: SCREEN_CAPTURE_NARRATOR_INTRO,
+    quote: picked.quote,
+    statDelta: {
+      crowGuardedness: 8,
+      crowObsession: 5,
+      crowAwareness: 5,
+    },
+    crowEmotion: picked.emotion,
+    crowPose: picked.pose,
+  };
+}
+
 export function getFourthWallTalkEvent(stats: GameStats): FourthWallEvent {
   const stage = getFourthWallStage(stats);
   const { timeString, periodComment } = getRealWorldTimeContext();

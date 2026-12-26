@@ -1,11 +1,16 @@
 import React, { useEffect, useState } from 'react';
 import {
+  AdellaPose,
   AlfredPose,
   AnnalisePose,
+  AriannaPose,
   CompanionId,
   CrowPose,
+  DwellerPose,
   EileenPose,
   HunterPose,
+  IosefkaPose,
+  MariaPose,
   ValtrPose,
   WeaponId,
 } from '../types/game';
@@ -17,18 +22,33 @@ import {
   getAlfredSprites,
   getValtrSprites,
   getAnnaliseSprites,
+  getMariaSprites,
+  getDwellerSprites,
+  getAriannaSprites,
+  getAdellaSprites,
+  getIosefkaSprites,
   getCachedHunterSprites,
   getCachedCrowSprites,
   getCachedEileenSprites,
   getCachedAlfredSprites,
   getCachedValtrSprites,
   getCachedAnnaliseSprites,
+  getCachedMariaSprites,
+  getCachedDwellerSprites,
+  getCachedAriannaSprites,
+  getCachedAdellaSprites,
+  getCachedIosefkaSprites,
   ProcessedHunterSprites,
   ProcessedCrowSprites,
   ProcessedEileenSprites,
   ProcessedAlfredSprites,
   ProcessedValtrSprites,
   ProcessedAnnaliseSprites,
+  ProcessedMariaSprites,
+  ProcessedDwellerSprites,
+  ProcessedAriannaSprites,
+  ProcessedAdellaSprites,
+  ProcessedIosefkaSprites,
   resolveHunterSpriteKey,
   resolveCrowSpriteKey,
 } from '../utils/spriteProcessor';
@@ -49,6 +69,11 @@ interface PixelSpriteStageProps {
   alfredPoseOverride?: AlfredPose;
   valtrPoseOverride?: ValtrPose;
   annalisePoseOverride?: AnnalisePose;
+  mariaPoseOverride?: MariaPose;
+  dwellerPoseOverride?: DwellerPose;
+  ariannaPoseOverride?: AriannaPose;
+  adellaPoseOverride?: AdellaPose;
+  iosefkaPoseOverride?: IosefkaPose;
   crowAffinity: number;
   crowGuardedness: number;
   hunterObsession: number;
@@ -60,6 +85,12 @@ interface PixelSpriteStageProps {
   slashFx?: SlashFxState | null;
   location?: LocationType;
   isBloodMoon?: boolean;
+  oedonRefugees?: {
+    showEnsemble: boolean;
+    dwellerAlive: boolean;
+    adellaPresent: boolean;
+    focused?: 'dweller' | 'arianna' | 'adella' | null;
+  };
 }
 
 const SPARK_VECTORS = [
@@ -133,6 +164,11 @@ export function PixelSpriteStage({
   alfredPoseOverride = 'polite',
   valtrPoseOverride = 'cane',
   annalisePoseOverride = 'seated',
+  mariaPoseOverride = 'seated',
+  dwellerPoseOverride = 'kneel',
+  ariannaPoseOverride = 'sit',
+  adellaPoseOverride = 'stand',
+  iosefkaPoseOverride = 'real',
   crowAffinity,
   crowGuardedness,
   hunterObsession,
@@ -144,6 +180,7 @@ export function PixelSpriteStage({
   slashFx = null,
   location = 'cell',
   isBloodMoon = false,
+  oedonRefugees,
 }: PixelSpriteStageProps) {
   const [hunterSprites, setHunterSprites] = useState<ProcessedHunterSprites | null>(() =>
     getCachedHunterSprites()
@@ -162,6 +199,21 @@ export function PixelSpriteStage({
   );
   const [annaliseSprites, setAnnaliseSprites] = useState<ProcessedAnnaliseSprites | null>(() =>
     getCachedAnnaliseSprites()
+  );
+  const [mariaSprites, setMariaSprites] = useState<ProcessedMariaSprites | null>(() =>
+    getCachedMariaSprites()
+  );
+  const [dwellerSprites, setDwellerSprites] = useState<ProcessedDwellerSprites | null>(() =>
+    getCachedDwellerSprites()
+  );
+  const [ariannaSprites, setAriannaSprites] = useState<ProcessedAriannaSprites | null>(() =>
+    getCachedAriannaSprites()
+  );
+  const [adellaSprites, setAdellaSprites] = useState<ProcessedAdellaSprites | null>(() =>
+    getCachedAdellaSprites()
+  );
+  const [iosefkaSprites, setIosefkaSprites] = useState<ProcessedIosefkaSprites | null>(() =>
+    getCachedIosefkaSprites()
   );
   const [isBlinking, setIsBlinking] = useState(false);
 
@@ -196,6 +248,31 @@ export function PixelSpriteStage({
       if (!annaliseSprites) {
         const res = await getAnnaliseSprites().catch(() => null);
         if (active && res) setAnnaliseSprites(res);
+      }
+      if (!active) return;
+      if (!mariaSprites) {
+        const res = await getMariaSprites().catch(() => null);
+        if (active && res) setMariaSprites(res);
+      }
+      if (!active) return;
+      if (!dwellerSprites) {
+        const res = await getDwellerSprites().catch(() => null);
+        if (active && res) setDwellerSprites(res);
+      }
+      if (!active) return;
+      if (!ariannaSprites) {
+        const res = await getAriannaSprites().catch(() => null);
+        if (active && res) setAriannaSprites(res);
+      }
+      if (!active) return;
+      if (!adellaSprites) {
+        const res = await getAdellaSprites().catch(() => null);
+        if (active && res) setAdellaSprites(res);
+      }
+      if (!active) return;
+      if (!iosefkaSprites) {
+        const res = await getIosefkaSprites().catch(() => null);
+        if (active && res) setIosefkaSprites(res);
       }
     };
     void loadInPriorityOrder();
@@ -233,6 +310,7 @@ export function PixelSpriteStage({
       location === 'cathedral_lady_altar' ||
       location === 'cathedral_logarius_altar' ||
       location === 'woods_windmill_interior' ||
+      location === 'oedon_chapel' ||
       location === 'cainhurst_entrance' ||
       location === 'cainhurst_hallway' ||
       location === 'cainhurst_throne' ||
@@ -469,26 +547,128 @@ export function PixelSpriteStage({
     ? 'drop-shadow-[0_0_28px_rgba(0,0,0,0.96)] drop-shadow-[0_0_12px_rgba(88,12,28,0.7)]'
     : 'drop-shadow-[0_12px_24px_rgba(0,0,0,0.92)]';
 
-  // Relative Height Proportions:
-  // Eileen 165cm -> noticeably shorter (mt offset + shorter height)
-  // Male Hunter 180cm & Crow 182cm -> mobile head-to-torso 70dvh, desktop 88dvh
-  // Alfred 185cm & Valtr 188cm -> tall imposing stature
+  // Relative Height Proportions (Half-Body / Cowboy Shot Zoom: 145% - 155% of stage height):
+  // Unlocked max-height; head/hat sits cleanly near top-2, waist/belt sits flush above the dialogue box,
+  // and lower legs/boots are clipped underneath via overflow-hidden.
+  // Eileen 165cm -> 145%
+  // Male Hunter 180cm & Crow 182cm -> 150%
+  // Alfred 185cm -> 153%, Valtr 188cm -> 155%
   const balancedSpriteClass =
-    'w-auto h-full max-h-full md:h-[88dvh] md:max-h-none landscape:h-full md:landscape:h-[80dvh] max-w-[94vw] md:max-w-none object-contain object-top';
+    'w-auto h-[150%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel';
   const eileenHeightClass =
-    'w-auto h-[90%] max-h-full md:h-[75dvh] md:max-h-none landscape:h-[90%] md:landscape:h-[70dvh] mt-2 md:mt-[11dvh] max-w-[92vw] md:max-w-none object-contain object-top';
+    'w-auto h-[145%] shrink-0 max-w-none max-h-none mt-1 md:mt-3 object-cover object-top crisp-pixel';
   const alfredHeightClass =
-    'w-auto h-full max-h-full md:h-[90dvh] md:max-h-none landscape:h-full md:landscape:h-[82dvh] max-w-[94vw] md:max-w-none object-contain object-top';
+    'w-auto h-[153%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel';
   const valtrHeightClass =
-    'w-auto h-full max-h-full md:h-[92dvh] md:max-h-none landscape:h-full md:landscape:h-[84dvh] max-w-[94vw] md:max-w-none object-contain object-top';
+    'w-auto h-[155%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel';
 
   const isClashImpulse = slashFx?.variant === 'clash';
+
+  // 0. Oedon Chapel Living Refugees Ensemble (Dweller + Arianna + Sister Adella together on stage, Half-Body Zoom 145%-152%)
+  if (
+    location === 'oedon_chapel' &&
+    oedonRefugees?.showEnsemble &&
+    companion !== 'crow' &&
+    companion !== 'clash' &&
+    companion !== 'crow_vs_alfred'
+  ) {
+    const focused = oedonRefugees.focused ?? null;
+    const dwellerSrc = dwellerSprites ? dwellerSprites[dwellerPoseOverride] : '';
+    const ariannaSrc = ariannaSprites ? ariannaSprites[ariannaPoseOverride] : '';
+    const adellaSrc = adellaSprites ? adellaSprites[adellaPoseOverride] : '';
+    const isKnife = adellaPoseOverride === 'knife';
+    const isCowering = dwellerPoseOverride === 'cower';
+    const getEnsembleTone = (id: 'dweller' | 'arianna' | 'adella') => {
+      if (!focused) return 'opacity-95 brightness-95';
+      return focused === id
+        ? 'opacity-100 brightness-105 scale-[1.03] z-20'
+        : 'opacity-75 brightness-75 scale-[0.96] z-10';
+    };
+
+    return (
+      <div className="relative w-full h-full flex items-start justify-center gap-0 sm:gap-2 md:gap-8 px-1 sm:px-4 pb-0 pt-2 pointer-events-none select-none overflow-hidden">
+        {oedonRefugees.dwellerAlive && dwellerSrc && (
+          <div
+            key={`ens-dweller-${focused === 'dweller' ? speakPulseKey : 0}`}
+            className={`relative w-[32%] md:w-auto flex flex-col items-center justify-start h-full pt-4 md:pt-8 transition-all duration-300 ${getEnsembleTone(
+              'dweller'
+            )} ${focused === 'dweller' && speakPulseKey > 0 ? 'fx-speak-bounce' : ''}`}
+          >
+            <img
+              src={dwellerSrc}
+              alt="ผู้ดูแลโบสถ์โอเดียน (Oedon Chapel Dweller)"
+              referrerPolicy="no-referrer"
+              className={`w-auto h-[145%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel ${
+                isCowering
+                  ? 'drop-shadow-[0_0_20px_rgba(225,29,72,0.65)]'
+                  : focused === 'dweller'
+                  ? 'drop-shadow-[0_0_22px_rgba(251,191,36,0.45)] drop-shadow-[0_12px_24px_rgba(0,0,0,0.92)]'
+                  : 'drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]'
+              }`}
+            />
+          </div>
+        )}
+
+        {ariannaSrc && (
+          <div
+            key={`ens-arianna-${focused === 'arianna' ? speakPulseKey : 0}`}
+            className={`relative w-[34%] md:w-auto flex flex-col items-center justify-start h-full pt-1 md:pt-2 transition-all duration-300 ${getEnsembleTone(
+              'arianna'
+            )} ${focused === 'arianna' && speakPulseKey > 0 ? 'fx-speak-bounce' : ''}`}
+          >
+            <img
+              src={ariannaSrc}
+              alt="อาเรียนน่า (Arianna)"
+              referrerPolicy="no-referrer"
+              className={`w-auto h-[150%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel ${
+                focused === 'arianna'
+                  ? 'drop-shadow-[0_0_22px_rgba(251,113,133,0.48)] drop-shadow-[0_12px_24px_rgba(0,0,0,0.92)]'
+                  : 'drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]'
+              }`}
+            />
+          </div>
+        )}
+
+        {oedonRefugees.adellaPresent && adellaSrc && (
+          <div
+            key={`ens-adella-${focused === 'adella' ? speakPulseKey : 0}-${adellaPoseOverride}`}
+            className={`relative w-[33%] md:w-auto flex flex-col items-center justify-start h-full pt-0 md:pt-1 transition-all duration-300 ${getEnsembleTone(
+              'adella'
+            )} ${
+              (focused === 'adella' && speakPulseKey > 0) || isKnife ? 'fx-speak-bounce' : ''
+            }`}
+          >
+            <img
+              src={adellaSrc}
+              alt="ซิสเตอร์อเดลลา (Sister Adella)"
+              referrerPolicy="no-referrer"
+              className={`w-auto h-[152%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel ${
+                isKnife
+                  ? 'drop-shadow-[0_0_26px_rgba(225,29,72,0.85)]'
+                  : focused === 'adella'
+                  ? 'drop-shadow-[0_0_22px_rgba(226,232,240,0.42)] drop-shadow-[0_12px_24px_rgba(0,0,0,0.92)]'
+                  : 'drop-shadow-[0_12px_22px_rgba(0,0,0,0.9)]'
+              }`}
+            />
+          </div>
+        )}
+
+        {!dwellerSrc && !ariannaSrc && !adellaSrc && (
+          <div className="text-xs font-mono text-zinc-400 animate-pulse mt-28">
+            กำลังปรากฏร่างผู้ลี้ภัยในโบสถ์โอเดียน...
+          </div>
+        )}
+        {renderForegroundAtmosphere()}
+        {renderSlashOverlay()}
+      </div>
+    );
+  }
 
   // 1. Eileen the Crow (165 cm)
   if (companion === 'eileen') {
     const eileenSrc = eileenSprites ? eileenSprites[eileenPoseOverride] : '';
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-3 md:pt-10 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
         {eileenSrc ? (
           <div className="relative flex flex-col items-center justify-start h-full">
             <div
@@ -501,7 +681,6 @@ export function PixelSpriteStage({
                 src={eileenSrc}
                 alt="ไอลีน อีกาเฒ่า (Eileen the Crow · 165 ซม.)"
                 referrerPolicy="no-referrer"
-                style={{ imageRendering: 'pixelated' }}
                 className={`${eileenHeightClass} drop-shadow-[0_12px_24px_rgba(0,0,0,0.92)]`}
               />
             </div>
@@ -522,7 +701,7 @@ export function PixelSpriteStage({
     const alfredSrc = alfredSprites ? alfredSprites[alfredPoseOverride] : '';
     const isArdeo = alfredPoseOverride === 'ardeo_ready' || alfredPoseOverride === 'ardeo_blood';
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 md:pt-8 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
         {alfredSrc ? (
           <div className="relative flex flex-col items-center justify-start h-full">
             <div
@@ -536,7 +715,6 @@ export function PixelSpriteStage({
                 alt="อัลเฟรด (Alfred · 185 ซม.)"
                 referrerPolicy="no-referrer"
                 style={{
-                  imageRendering: 'pixelated',
                   transform: 'scale(1)',
                   transformOrigin: 'top center',
                 }}
@@ -563,7 +741,7 @@ export function PixelSpriteStage({
   if (companion === 'valtr') {
     const valtrSrc = valtrSprites ? valtrSprites[valtrPoseOverride] : '';
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 md:pt-7 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
         {valtrSrc ? (
           <div className="relative flex flex-col items-center justify-start h-full">
             <div
@@ -576,7 +754,6 @@ export function PixelSpriteStage({
                 src={valtrSrc}
                 alt="วอลเตอร์ จ้าวแห่งสมาพันธ์ (Valtr · 188 ซม.)"
                 referrerPolicy="no-referrer"
-                style={{ imageRendering: 'pixelated' }}
                 className={`${valtrHeightClass} drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]`}
               />
             </div>
@@ -597,10 +774,10 @@ export function PixelSpriteStage({
     const annaliseSrc = annaliseSprites ? annaliseSprites[annalisePoseOverride] : '';
     const isWounded = annalisePoseOverride === 'wounded';
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-4 md:pt-12 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
         <div
           key={`annalise-pulse-${speakPulseKey}`}
-          className={`relative flex flex-col items-center justify-start h-full translate-x-[4%] md:translate-x-[9%] translate-y-[2%] md:translate-y-[4%] ${
+          className={`relative flex flex-col items-center justify-start h-full translate-x-[4%] md:translate-x-[9%] ${
             speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -609,8 +786,7 @@ export function PixelSpriteStage({
               src={annaliseSrc}
               alt="ราชินี Annalise แห่ง Vilebloods"
               referrerPolicy="no-referrer"
-              style={{ imageRendering: 'pixelated' }}
-              className={`w-auto h-full max-h-full md:h-[78dvh] md:max-h-none landscape:h-full md:landscape:h-[72dvh] max-w-[92vw] md:max-w-none object-contain object-top ${
+              className={`w-auto h-[145%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel ${
                 isWounded
                   ? 'drop-shadow-[0_0_28px_rgba(225,29,72,0.82)]'
                   : 'drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]'
@@ -662,16 +838,210 @@ export function PixelSpriteStage({
     );
   }
 
+  // 3.6. Lady Maria of the Astral Clocktower (Seated / Standing Sheathed / Standing Dual Rakuyo)
+  if (companion === 'maria') {
+    const mariaSrc = mariaSprites ? mariaSprites[mariaPoseOverride] : '';
+    const isRakuyo = mariaPoseOverride === 'rakuyo';
+    const isSeated = mariaPoseOverride === 'seated';
+    return (
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
+        {mariaSrc ? (
+          <div className="relative flex flex-col items-center justify-start h-full">
+            <div
+              key={`maria-pulse-${speakPulseKey}`}
+              className={`relative flex flex-col items-center justify-start h-full ${
+                speakPulseKey > 0 ? 'fx-speak-bounce' : ''
+              }`}
+            >
+              <img
+                src={mariaSrc}
+                alt="Lady Maria of the Astral Clocktower"
+                referrerPolicy="no-referrer"
+                className={`${
+                  isSeated
+                    ? 'w-auto h-[145%] shrink-0 max-w-none max-h-none mt-1 md:mt-2 object-cover object-top crisp-pixel'
+                    : balancedSpriteClass
+                } ${
+                  isRakuyo
+                    ? 'drop-shadow-[0_0_28px_rgba(225,29,72,0.78)]'
+                    : 'drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]'
+                }`}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs font-mono text-zinc-400 animate-pulse mt-28">
+            กำลังปรากฏร่าง Lady Maria...
+          </div>
+        )}
+        {renderForegroundAtmosphere()}
+        {renderSlashOverlay()}
+      </div>
+    );
+  }
+
+  // 3.7. Oedon Chapel Dweller (Kneeling with Lantern / Cowering in Terror)
+  if (companion === 'dweller') {
+    const dwellerSrc = dwellerSprites ? dwellerSprites[dwellerPoseOverride] : '';
+    const isCowering = dwellerPoseOverride === 'cower';
+    return (
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
+        {dwellerSrc ? (
+          <div className="relative flex flex-col items-center justify-start h-full">
+            <div
+              key={`dweller-pulse-${speakPulseKey}`}
+              className={`relative flex flex-col items-center justify-start h-full ${
+                speakPulseKey > 0 ? 'fx-speak-bounce' : ''
+              }`}
+            >
+              <img
+                src={dwellerSrc}
+                alt="ผู้ดูแลโบสถ์โอเดียน (Oedon Chapel Dweller)"
+                referrerPolicy="no-referrer"
+                className={`w-auto h-[145%] shrink-0 max-w-none max-h-none mt-2 md:mt-4 object-cover object-top crisp-pixel ${
+                  isCowering
+                    ? 'drop-shadow-[0_0_24px_rgba(225,29,72,0.62)]'
+                    : 'drop-shadow-[0_12px_24px_rgba(0,0,0,0.92)]'
+                }`}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs font-mono text-zinc-400 animate-pulse mt-28">
+            กำลังปรากฏร่างผู้ดูแลโบสถ์โอเดียน...
+          </div>
+        )}
+        {renderForegroundAtmosphere()}
+        {renderSlashOverlay()}
+      </div>
+    );
+  }
+
+  // 3.75. Arianna, Woman of Pleasure (Seated on Wooden Bench / Standing)
+  if (companion === 'arianna') {
+    const ariannaSrc = ariannaSprites ? ariannaSprites[ariannaPoseOverride] : '';
+    const isSeated = ariannaPoseOverride === 'sit';
+    return (
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
+        {ariannaSrc ? (
+          <div className="relative flex flex-col items-center justify-start h-full">
+            <div
+              key={`arianna-pulse-${speakPulseKey}`}
+              className={`relative flex flex-col items-center justify-start h-full ${
+                speakPulseKey > 0 ? 'fx-speak-bounce' : ''
+              }`}
+            >
+              <img
+                src={ariannaSrc}
+                alt="อาเรียนน่า (Arianna)"
+                referrerPolicy="no-referrer"
+                className={`${
+                  isSeated
+                    ? 'w-auto h-[145%] shrink-0 max-w-none max-h-none mt-1 md:mt-2 object-cover object-top crisp-pixel'
+                    : 'w-auto h-[150%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel'
+                } drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]`}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs font-mono text-zinc-400 animate-pulse mt-28">
+            กำลังปรากฏร่างอาเรียนน่า...
+          </div>
+        )}
+        {renderForegroundAtmosphere()}
+        {renderSlashOverlay()}
+      </div>
+    );
+  }
+
+  // 3.76. Sister Adella, Blood Saint of the Healing Church (Standing Prayerful / Lunging Bloody Knife)
+  if (companion === 'adella') {
+    const adellaSrc = adellaSprites ? adellaSprites[adellaPoseOverride] : '';
+    const isKnife = adellaPoseOverride === 'knife';
+    return (
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
+        {adellaSrc ? (
+          <div className="relative flex flex-col items-center justify-start h-full">
+            <div
+              key={`adella-pulse-${speakPulseKey}-${adellaPoseOverride}`}
+              className={`relative flex flex-col items-center justify-start h-full ${
+                speakPulseKey > 0 || isKnife ? 'fx-speak-bounce' : ''
+              }`}
+            >
+              <img
+                src={adellaSrc}
+                alt="ซิสเตอร์อเดลลา (Sister Adella)"
+                referrerPolicy="no-referrer"
+                style={{
+                  transform: isKnife ? 'scale(1.04)' : undefined,
+                  transformOrigin: 'top center',
+                }}
+                className={`w-auto h-[152%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel ${
+                  isKnife
+                    ? 'drop-shadow-[0_0_28px_rgba(225,29,72,0.88)]'
+                    : 'drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]'
+                }`}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs font-mono text-zinc-400 animate-pulse mt-28">
+            กำลังปรากฏร่างซิสเตอร์อเดลลา...
+          </div>
+        )}
+        {renderForegroundAtmosphere()}
+        {renderSlashOverlay()}
+      </div>
+    );
+  }
+
+  // 3.77. Iosefka (Real Gentle Physician / Imposter Choir Spy with Threaded Cane & Repeating Pistol)
+  if (companion === 'iosefka') {
+    const iosefkaSrc = iosefkaSprites ? iosefkaSprites[iosefkaPoseOverride] : '';
+    const isImposter = iosefkaPoseOverride === 'imposter';
+    return (
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
+        {iosefkaSrc ? (
+          <div className="relative flex flex-col items-center justify-start h-full">
+            <div
+              key={`iosefka-pulse-${speakPulseKey}-${iosefkaPoseOverride}`}
+              className={`relative flex flex-col items-center justify-start h-full ${
+                speakPulseKey > 0 ? 'fx-speak-bounce' : ''
+              }`}
+            >
+              <img
+                src={iosefkaSrc}
+                alt={isImposter ? 'Iosefka (ตัวปลอม · The Choir)' : 'ไอโอเซฟกา (Iosefka)'}
+                referrerPolicy="no-referrer"
+                className={`w-auto h-[150%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel ${
+                  isImposter
+                    ? 'drop-shadow-[0_0_26px_rgba(34,211,238,0.45)] drop-shadow-[0_12px_26px_rgba(0,0,0,0.95)]'
+                    : 'drop-shadow-[0_12px_26px_rgba(0,0,0,0.94)]'
+                }`}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="text-xs font-mono text-zinc-400 animate-pulse mt-28">
+            กำลังปรากฏร่าง Iosefka...
+          </div>
+        )}
+        {renderForegroundAtmosphere()}
+        {renderSlashOverlay()}
+      </div>
+    );
+  }
+
   // 3.8. Throne Room Climax Face-Off: Bloody Crow (Chikage) VS Gold Ardeo Alfred (Logarius' Wheel)
   if (companion === 'crow_vs_alfred') {
     const clashCrowSrc = crowSprites?.dash || crowSprites?.chikage || crowSrc;
     const clashAlfredSrc = alfredSprites?.ardeo_blood || alfredSprites?.ardeo_ready || '';
 
     return (
-      <div className="relative w-full h-full flex items-start justify-center gap-0 md:gap-5 px-1.5 md:px-2 pt-3 md:pt-10 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex items-start justify-center gap-0 md:gap-6 px-1 md:px-2 pt-2 pointer-events-none select-none overflow-hidden">
         <div
           key={`climax-crow-${speakPulseKey}-${slashFx?.id || 0}`}
-          className={`relative flex flex-col items-center justify-start h-full max-w-[47%] ${
+          className={`relative flex flex-col items-center justify-start h-full w-[47%] md:w-auto shrink-0 ${
             isClashImpulse ? 'fx-clash-lunge-left' : speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -680,19 +1050,18 @@ export function PixelSpriteStage({
               src={clashCrowSrc}
               alt="อีกาโลหิตปกป้องบัลลังก์ราชินี"
               referrerPolicy="no-referrer"
-              style={{ imageRendering: 'pixelated' }}
-              className="w-auto h-full max-h-full md:h-[80dvh] md:max-h-none landscape:h-full md:landscape:h-[76dvh] max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(225,29,72,0.82)]"
+              className="w-auto h-[150%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel drop-shadow-[0_0_24px_rgba(225,29,72,0.82)]"
             />
           )}
         </div>
 
-        <div className="mt-[20dvh] flex flex-col items-center justify-center shrink-0">
+        <div className="mt-[18dvh] md:mt-[20dvh] flex flex-col items-center justify-center shrink-0 z-10">
           <div className="w-0.5 h-24 sm:h-36 bg-gradient-to-b from-amber-300 via-rose-500 to-red-700 opacity-95 animate-pulse shadow-[0_0_16px_rgba(244,63,94,0.95)]" />
         </div>
 
         <div
           key={`climax-alfred-${speakPulseKey}-${slashFx?.id || 0}`}
-          className={`relative flex flex-col items-center justify-start h-full max-w-[48%] ${
+          className={`relative flex flex-col items-center justify-start h-full w-[47%] md:w-auto shrink-0 ${
             isClashImpulse ? 'fx-clash-lunge-right' : speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -702,11 +1071,10 @@ export function PixelSpriteStage({
               alt="อัลเฟรดสวมหมวก Gold Ardeo ควงกงล้อโลการิอุส"
               referrerPolicy="no-referrer"
               style={{
-                imageRendering: 'pixelated',
                 transform: 'scaleX(-1)',
                 transformOrigin: 'top center',
               }}
-              className="w-auto h-full max-h-full md:h-[80dvh] md:max-h-none landscape:h-full md:landscape:h-[76dvh] max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_26px_rgba(220,38,38,0.82)]"
+              className="w-auto h-[150%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel drop-shadow-[0_0_26px_rgba(220,38,38,0.82)]"
             />
           )}
         </div>
@@ -725,10 +1093,10 @@ export function PixelSpriteStage({
       crowSprites?.chikage || crowSprites?.arrogant || crowSrc;
 
     return (
-      <div className="relative w-full h-full flex items-start justify-center gap-0 md:gap-5 px-1.5 md:px-2 pt-2 md:pt-7 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex items-start justify-center gap-0 md:gap-6 px-1 md:px-2 pt-2 pointer-events-none select-none overflow-hidden">
         <div
           key={`clash-h-${speakPulseKey}-${slashFx?.id || 0}`}
-          className={`relative flex flex-col items-center justify-start h-[64dvh] md:h-[90dvh] landscape:h-[84dvh] max-w-[47%] ${
+          className={`relative flex flex-col items-center justify-start h-full w-[47%] md:w-auto shrink-0 ${
             isClashImpulse ? 'fx-clash-lunge-left' : speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -737,19 +1105,18 @@ export function PixelSpriteStage({
               src={clashHunterSrc}
               alt="นักล่าปริศนาปะทะอีกาโลหิต"
               referrerPolicy="no-referrer"
-              style={{ imageRendering: 'pixelated' }}
-              className="w-auto h-full max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(225,29,72,0.75)]"
+              className="w-auto h-[150%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel drop-shadow-[0_0_24px_rgba(225,29,72,0.75)]"
             />
           )}
         </div>
 
-        <div className="mt-[18dvh] md:mt-[22dvh] flex flex-col items-center justify-center shrink-0">
+        <div className="mt-[18dvh] md:mt-[22dvh] flex flex-col items-center justify-center shrink-0 z-10">
           <div className="w-0.5 h-20 md:h-36 bg-gradient-to-b from-transparent via-amber-400 to-rose-600 opacity-90 animate-pulse shadow-[0_0_14px_rgba(244,63,94,0.9)]" />
         </div>
 
         <div
           key={`clash-c-${speakPulseKey}-${slashFx?.id || 0}`}
-          className={`relative flex flex-col items-center justify-start h-[64dvh] md:h-[90dvh] landscape:h-[84dvh] max-w-[47%] ${
+          className={`relative flex flex-col items-center justify-start h-full w-[47%] md:w-auto shrink-0 ${
             isClashImpulse ? 'fx-clash-lunge-right' : speakPulseKey > 0 ? 'fx-speak-bounce' : ''
           }`}
         >
@@ -759,10 +1126,9 @@ export function PixelSpriteStage({
               alt="อีกาโลหิตแห่งเคนเฮิร์สต์"
               referrerPolicy="no-referrer"
               style={{
-                imageRendering: 'pixelated',
                 transform: 'scaleX(-1)',
               }}
-              className="w-auto h-full max-w-full md:max-w-none object-contain object-top drop-shadow-[0_0_24px_rgba(244,63,94,0.72)]"
+              className="w-auto h-[150%] shrink-0 max-w-none max-h-none object-cover object-top crisp-pixel drop-shadow-[0_0_24px_rgba(244,63,94,0.72)]"
             />
           )}
         </div>
@@ -776,7 +1142,7 @@ export function PixelSpriteStage({
   // 5. Bloody Crow Active Center Stage
   if (companion === 'crow') {
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-start pt-3 md:pt-10 pointer-events-none select-none overflow-hidden">
+      <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
         {crowSrc ? (
           <div className="relative flex flex-col items-center justify-start h-full">
             {(isIntenseFourthWall || slashFx?.variant === 'crimson') && (
@@ -816,7 +1182,6 @@ export function PixelSpriteStage({
                 alt="อีกาโลหิตแห่งเคนเฮิร์สต์ (Bloody Crow of Cainhurst)"
                 referrerPolicy="no-referrer"
                 style={{
-                  imageRendering: 'pixelated',
                   filter: isCrowClimax ? 'contrast(1.06) saturate(1.12)' : undefined,
                 }}
                 className={`${balancedSpriteClass} ${crowGlow}`}
@@ -837,7 +1202,7 @@ export function PixelSpriteStage({
   // 6. Default: Male Hunter Active Center Stage
   if (!isHunterPresent && !fourthWallDirectGaze) {
     return (
-      <div className="relative w-full h-full flex flex-col items-center justify-center text-center space-y-2 opacity-75 p-4 pb-44 sm:pb-48">
+      <div className="relative w-full h-full flex flex-col items-center justify-center text-center space-y-2 opacity-75 p-4 pb-4 md:pb-48">
         <div className="px-4 py-3 border border-zinc-700/60 rounded-lg bg-zinc-950/75 backdrop-blur-sm">
           <p className="text-xs sm:text-sm text-zinc-300 font-serif tracking-wide">
             ห้องขังว่างเปล่า... นักล่าออกไปกวาดล้างอสูรในยาร์แธม
@@ -852,7 +1217,7 @@ export function PixelSpriteStage({
   const closeScale = fourthWallDirectGaze ? 1.04 : 1;
 
   return (
-    <div className="relative w-full h-full flex flex-col items-center justify-start pt-3 md:pt-10 pointer-events-none select-none overflow-hidden">
+    <div className="relative w-full h-full flex flex-col items-center justify-start pt-2 pointer-events-none select-none overflow-hidden">
       {hunterBaseSrc ? (
         <div
           className="relative flex flex-col items-center justify-start h-full"
@@ -875,7 +1240,6 @@ export function PixelSpriteStage({
               alt="นักล่าปริศนา (Male Hunter)"
               referrerPolicy="no-referrer"
               style={{
-                imageRendering: 'pixelated',
                 filter: fourthWallDirectGaze
                   ? 'contrast(1.12) brightness(0.92)'
                   : slashFx?.variant === 'crimson'

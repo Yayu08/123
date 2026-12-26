@@ -20,7 +20,7 @@ const CHOICE_MEMORY_KEY = 'blood_lumenflower_choice_mem_v1';
 const FOURTH_WALL_HISTORY_KEY = 'blood_lumenflower_fw_history_v1';
 const CORRUPTED_REALITY_KEY = 'blood_lumenflower_corrupted_v1';
 
-export type CorruptionReason = 'save_bounds' | 'save_checksum' | 'devtools';
+export type CorruptionReason = 'save_bounds' | 'save_checksum';
 
 export function computeSaveIntegrityHash(stats: Partial<GameStats>): string {
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : 0);
@@ -52,7 +52,7 @@ export function computeSaveIntegrityHash(stats: Partial<GameStats>): string {
 export function readCorruptedRealityFlag(): CorruptionReason | null {
   try {
     const raw = localStorage.getItem(CORRUPTED_REALITY_KEY);
-    if (raw === 'save_bounds' || raw === 'save_checksum' || raw === 'devtools') {
+    if (raw === 'save_bounds' || raw === 'save_checksum') {
       return raw;
     }
     if (raw === '1' || raw === 'true') return 'save_checksum';
@@ -84,7 +84,25 @@ function checkStatsBoundsAndHash(
 ): CorruptionReason | null {
   if (!rawStats || typeof rawStats !== 'object') return 'save_checksum';
   const s = rawStats as Record<string, unknown>;
-  const boundedKeys = ['intimacy', 'obsession', 'crowAffinity', 'insight', 'hp'];
+
+  // Respect legitimate maxHp increases from in-game items/relics (avoid false positives when maxHp > 100)
+  let effectiveMaxHp = 100;
+  if ('maxHp' in s && s.maxHp !== undefined && s.maxHp !== null) {
+    const rawMaxHp = s.maxHp;
+    if (typeof rawMaxHp !== 'number' || !Number.isFinite(rawMaxHp) || rawMaxHp <= 0 || rawMaxHp > 999) {
+      return 'save_bounds';
+    }
+    effectiveMaxHp = Math.max(100, rawMaxHp);
+  }
+
+  if ('hp' in s && s.hp !== undefined && s.hp !== null) {
+    const hpVal = s.hp;
+    if (typeof hpVal !== 'number' || !Number.isFinite(hpVal) || hpVal < 0 || hpVal > effectiveMaxHp) {
+      return 'save_bounds';
+    }
+  }
+
+  const boundedKeys = ['intimacy', 'obsession', 'crowAffinity', 'insight'];
   for (const key of boundedKeys) {
     if (key in s && s[key] !== undefined && s[key] !== null) {
       const val = s[key];
@@ -184,7 +202,7 @@ export const INITIAL_GAME_STATS: GameStats = {
   obsession: 0,
   toxic: 0,
   yandereActive: false,
-  crowGuardedness: 85,
+  crowGuardedness: 100,
   crowAffinity: 10,
   crowIntimacy: 5,
   crowObsession: 0,
@@ -245,12 +263,14 @@ export const INITIAL_GAME_STATS: GameStats = {
     ringOfBetrothal: 0,
     thickBeastBlood: 0,
     salineTincture: 1,
+    usedGlassVial: 0,
     boneMarrowAsh: 0,
     nightbloomPetals: 0,
     craftedSedative: 0,
     potentBloodVial: 0,
     antidoteTonic: 0,
     frenzySuppressant: 0,
+    iosefkaBloodVial: 0,
   },
   readLetterIds: [],
   storyFlags: {},
@@ -269,7 +289,19 @@ export const INITIAL_GAME_STATS: GameStats = {
   lastErrandRequestDayCrow: -99,
   lastHuntGiftDayHunter: -99,
   lastHuntGiftDayCrow: -99,
+  lastVisitedCrowDay: -99,
   oathAccepted: null,
+  salineCharges: 4,
+  chapelTrust: 0,
+  isFugitiveMode: false,
+  dwellerDeceased: false,
+  ariannaFriendship: 0,
+  hunterBetrayedChurch: false,
+  adellaAbdomenWound: false,
+  playerAngryAtHunter: false,
+  playerAngryAtCrow: false,
+  hunterHoldingReturnedWhistle: false,
+  crowHoldingReturnedBell: false,
   branchCheckpoints: [],
   gardenPlots: [
     {
@@ -331,9 +363,28 @@ export function normalizeLoadedStats(rawStats: Partial<GameStats>): GameStats {
   return {
     ...INITIAL_GAME_STATS,
     ...rawStats,
-    hp: typeof rawStats.hp === 'number' ? Math.max(0, Math.min(100, rawStats.hp)) : 100,
     maxHp: typeof rawStats.maxHp === 'number' ? rawStats.maxHp : 100,
+    hp:
+      typeof rawStats.hp === 'number'
+        ? Math.max(0, Math.min(typeof rawStats.maxHp === 'number' ? rawStats.maxHp : 100, rawStats.hp))
+        : 100,
     insight: typeof rawStats.insight === 'number' ? Math.max(0, Math.min(100, rawStats.insight)) : 2,
+    hunterBetrayedChurch: Boolean(rawStats.hunterBetrayedChurch),
+    adellaAbdomenWound: Boolean(rawStats.adellaAbdomenWound),
+    playerAngryAtHunter: Boolean(rawStats.playerAngryAtHunter),
+    playerAngryAtCrow: Boolean(rawStats.playerAngryAtCrow),
+    hunterHoldingReturnedWhistle: Boolean(rawStats.hunterHoldingReturnedWhistle),
+    crowHoldingReturnedBell: Boolean(rawStats.crowHoldingReturnedBell),
+    hunterAngerDay: typeof rawStats.hunterAngerDay === 'number' ? rawStats.hunterAngerDay : undefined,
+    hunterAngerPhase: rawStats.hunterAngerPhase,
+    crowAngerDay: typeof rawStats.crowAngerDay === 'number' ? rawStats.crowAngerDay : undefined,
+    crowAngerPhase: rawStats.crowAngerPhase,
+    lastHunterApologyDay:
+      typeof rawStats.lastHunterApologyDay === 'number' ? rawStats.lastHunterApologyDay : undefined,
+    lastHunterApologyPhase: rawStats.lastHunterApologyPhase,
+    lastCrowApologyDay:
+      typeof rawStats.lastCrowApologyDay === 'number' ? rawStats.lastCrowApologyDay : undefined,
+    lastCrowApologyPhase: rawStats.lastCrowApologyPhase,
     bloodEchoes:
       typeof rawStats.bloodEchoes === 'number' && Number.isFinite(rawStats.bloodEchoes)
         ? Math.max(0, Math.round(rawStats.bloodEchoes))
@@ -405,6 +456,8 @@ export function normalizeLoadedStats(rawStats: Partial<GameStats>): GameStats {
       typeof rawStats.lastHuntGiftDayHunter === 'number' ? rawStats.lastHuntGiftDayHunter : -99,
     lastHuntGiftDayCrow:
       typeof rawStats.lastHuntGiftDayCrow === 'number' ? rawStats.lastHuntGiftDayCrow : -99,
+    lastVisitedCrowDay:
+      typeof rawStats.lastVisitedCrowDay === 'number' ? rawStats.lastVisitedCrowDay : -99,
     oathAccepted:
       rawStats.oathAccepted === 'hunter' || rawStats.oathAccepted === 'crow'
         ? rawStats.oathAccepted
@@ -427,6 +480,20 @@ export function normalizeLoadedStats(rawStats: Partial<GameStats>): GameStats {
     branchCheckpoints: Array.isArray(rawStats.branchCheckpoints)
       ? rawStats.branchCheckpoints
       : [],
+    salineCharges:
+      typeof rawStats.salineCharges === 'number' && Number.isFinite(rawStats.salineCharges)
+        ? Math.max(0, Math.floor(rawStats.salineCharges))
+        : Math.max(0, Math.floor((rawStats.inventory?.salineTincture ?? 1) * 4)),
+    chapelTrust:
+      typeof rawStats.chapelTrust === 'number' && Number.isFinite(rawStats.chapelTrust)
+        ? Math.max(0, Math.min(100, Math.round(rawStats.chapelTrust)))
+        : 0,
+    isFugitiveMode: Boolean(rawStats.isFugitiveMode),
+    dwellerDeceased: Boolean(rawStats.dwellerDeceased),
+    ariannaFriendship:
+      typeof rawStats.ariannaFriendship === 'number' && Number.isFinite(rawStats.ariannaFriendship)
+        ? Math.max(0, Math.min(100, Math.round(rawStats.ariannaFriendship)))
+        : 0,
     gardenPlots: normalizedPlots,
   };
 }
@@ -652,7 +719,7 @@ function persistUnlockedEndings(endings: EndingInfo[]): number[] {
   const merged = Array.from(
     new Set([
       ...existing,
-      ...endings.filter((e) => e.unlocked && e.id >= 1 && e.id <= 30).map((e) => e.id),
+      ...endings.filter((e) => e.unlocked && e.id >= 1 && e.id <= 31).map((e) => e.id),
     ])
   );
   const hasHunter = Boolean(meta.romancedHunter) || merged.some((id) => HUNTER_ENDING_IDS.includes(id));
@@ -871,6 +938,19 @@ export function createNewGameStatsWithCrossRunMemory(): GameStats {
 export function clearAutoSaveFromLocalStorage(): void {
   try {
     localStorage.removeItem(AUTOSAVE_KEY);
+  } catch {
+    // Ignore storage removal errors silently
+  }
+}
+
+export function resetCurrentRunKeepMeta(): void {
+  try {
+    localStorage.removeItem(AUTOSAVE_KEY);
+    localStorage.removeItem(SLOTS_KEY);
+    localStorage.removeItem(QUICKSAVE_KEY);
+    localStorage.removeItem(CHOICE_MEMORY_KEY);
+    localStorage.removeItem(FOURTH_WALL_HISTORY_KEY);
+    localStorage.removeItem(CORRUPTED_REALITY_KEY);
   } catch {
     // Ignore storage removal errors silently
   }
@@ -1166,6 +1246,100 @@ export function quickLoadGame(): SaveSlotEntry | null {
   } catch {
     return null;
   }
+}
+
+export function clearQuickSaveFromLocalStorage(): void {
+  try {
+    localStorage.removeItem(QUICKSAVE_KEY);
+  } catch {
+    // Ignore storage removal errors silently
+  }
+}
+
+export interface UnifiedSaveRecord {
+  id: string;
+  kind: 'auto' | 'quick' | 'slot';
+  slotId?: number;
+  label: string;
+  stats: GameStats;
+  location: LocationType;
+  activeCompanion: CompanionId;
+  savedAt: string;
+  savedAtMs: number;
+  saveCode: string;
+  unlockedEndingIds: number[];
+  detailLabel?: string;
+}
+
+function parseSavedAtMs(iso?: string): number {
+  if (!iso) return 0;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+export function getAllExistingSaves(): UnifiedSaveRecord[] {
+  const list: UnifiedSaveRecord[] = [];
+
+  const auto = loadAutoSaveFromLocalStorage();
+  if (auto) {
+    list.push({
+      id: 'auto',
+      kind: 'auto',
+      label: 'Auto-Save',
+      stats: auto.stats,
+      location: auto.location || 'cell',
+      activeCompanion: auto.activeCompanion || 'hunter',
+      savedAt: auto.savedAt || '',
+      savedAtMs: parseSavedAtMs(auto.savedAt),
+      saveCode: auto.saveCode || '',
+      unlockedEndingIds: [],
+      detailLabel: auto.reasonLabel || 'บันทึกอัตโนมัติ',
+    });
+  }
+
+  const quick = quickLoadGame();
+  if (quick) {
+    list.push({
+      id: 'quick',
+      kind: 'quick',
+      label: 'Quick Save',
+      stats: quick.stats,
+      location: quick.location || 'cell',
+      activeCompanion: quick.activeCompanion || 'hunter',
+      savedAt: quick.savedAt || '',
+      savedAtMs: parseSavedAtMs(quick.savedAt),
+      saveCode: quick.saveCode || '',
+      unlockedEndingIds: quick.unlockedEndingIds || [],
+      detailLabel: quick.note || 'บันทึกด่วน',
+    });
+  }
+
+  const slots = getAllSaveSlots();
+  for (let slotId = 1; slotId <= 6; slotId++) {
+    const entry = slots[slotId];
+    if (!entry) continue;
+    list.push({
+      id: `slot-${slotId}`,
+      kind: 'slot',
+      slotId,
+      label: `SLOT #${slotId}`,
+      stats: entry.stats,
+      location: entry.location || 'cell',
+      activeCompanion: entry.activeCompanion || 'hunter',
+      savedAt: entry.savedAt || '',
+      savedAtMs: parseSavedAtMs(entry.savedAt),
+      saveCode: entry.saveCode || '',
+      unlockedEndingIds: entry.unlockedEndingIds || [],
+      detailLabel: entry.note,
+    });
+  }
+
+  return list.sort((a, b) => b.savedAtMs - a.savedAtMs);
+}
+
+export function getLatestSave(): UnifiedSaveRecord | null {
+  const all = getAllExistingSaves();
+  return all.length > 0 ? all[0] : null;
 }
 
 export function loadUnlockedEndingsMeta(): number[] {
