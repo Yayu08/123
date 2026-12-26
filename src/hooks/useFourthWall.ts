@@ -15,14 +15,119 @@ import { checkClimaxThresholds, ClimaxEventData } from '../data/proceduralEvents
 import { computeStatBadges, isHomeBaseLoc } from '../data/chapelEvents';
 import {
   canTriggerDailyFourthWall,
+  getFourthWallStage,
   getIdleFourthWallEvent,
   getRealtimeSensorFourthWallEvent,
+  getRealWorldTimeContext,
   getScreenCaptureFourthWallEvent,
   isFourthWallConditionMet,
   RealtimeSensorType,
   recordDailyFourthWallTrigger,
   ScreenCaptureTriggerReason,
 } from '../utils/fourthWallEngine';
+
+export interface ExitInterceptPayload {
+  speaker: string;
+  introText: string;
+  introTag: string;
+  stayChoiceText: string;
+  stayDelta: Partial<GameStats>;
+  stayOutcomeText: string;
+  stayTag: string;
+  leaveChoiceText: string;
+  hijackText: string;
+  hijackTag: string;
+  surrenderChoiceText: string;
+  surrenderDelta: Partial<GameStats>;
+  surrenderOutcomeText: string;
+  surrenderTag: string;
+}
+
+export function buildExitInterceptPayload(
+  isCrowTarget: boolean,
+  realClock: string
+): ExitInterceptPayload {
+  const nowHour = new Date().getHours();
+  const isDaytimeNow = nowHour >= 6 && nowHour < 18;
+  return {
+    speaker: isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
+    introText: isCrowTarget
+      ? `ปลายดาบชิคาเงะตวัดขวางความเงียบจนสั่นไหว นัยน์ตาใต้หน้ากากเหล็กจ้องทะลุออกมาที่คุณตรงๆ\n\n${
+          isDaytimeNow
+            ? `"เวลาป่านนี้ (${realClock} น.) แล้วยังจะรีบถอนตัวออกไปอีกหรือ? สิ่งที่กำลังยืมร่างหมอคนนี้พูดอยู่กับข้า... อย่าเพิ่งทิ้งข้าไว้ในปราสาทนี้เชียว"`
+            : `"ดึกขนาดนี้ (${realClock} น.) แล้วยังจะรีบหนีไปไหนอีก? สิ่งที่กำลังยืมร่างหมอคนนี้พูดอยู่กับข้า... อย่าเพิ่งผละสายตาออกไปจากตรงนี้เชียว"`
+        }`
+      : `เขากระชากแขนเสื้อโค้ทจนซอว์คลีฟเวอร์ครูดพื้นหินดังสนั่น นัยน์ตาสีเลือดจ้องทะลุตรงออกมาที่คุณ\n\n${
+          isDaytimeNow
+            ? `"เวลาป่านนี้ (${realClock} น.) แล้วยังจะรีบถอนตัวออกไปอีกหรือ? ข้ารู้ดีว่ามีบางสิ่งกำลังยืมร่างหมอคนนี้พูดอยู่... อย่าเพิ่งทิ้งข้าไว้ในความมืดคนเดียวสิ"`
+            : `"ดึกขนาดนี้ (${realClock} น.) แล้วยังจะรีบไปไหนอีก? ข้ารู้ดีว่ามีบางสิ่งกำลังยืมร่างหมอคนนี้พูดอยู่... อย่าเพิ่งทิ้งข้าไว้ในความมืดคนเดียวสิ"`
+        }`,
+    introTag: `⚠️ ระบบปุ่ม 'กลับหน้าหลัก' ถูกแทรกแซง · ${realClock} น.`,
+    stayChoiceText: isCrowTarget
+      ? 'น้อมรับพันธนาการโลหิต (ยอมอยู่ต่อกับเขา)'
+      : 'กลับเข้าสู่อ้อมอกห้องขัง (ยอมอยู่ต่อกับเขา)',
+    stayDelta: isCrowTarget
+      ? { crowObsession: 6, crowIntimacy: 4 }
+      : { obsession: 6, intimacy: 4 },
+    stayOutcomeText: isCrowTarget
+      ? '"หึ... นั่นแหละคือการตัดสินใจที่คู่ควร สายโลหิตของเราจะไม่มีวันแยกจากกัน"'
+      : '"ดี... วางนิ้วไว้ตรงนั้นแหละ อย่าได้คิดหันหลังให้ข้าอีก"',
+    stayTag: `👁️ สายตาในความมืด · ${realClock} น.`,
+    leaveChoiceText: 'ฝืนเดินจากไป (กลับสู่หน้าหลัก)',
+    hijackText: isCrowTarget
+      ? '"น่าขันสิ้นดี... เจ้าไม่มีวันตัดขาดสายโลหิตที่เชื่อมระหว่างเราได้หรอก... ปุ่มพวกนั้นมันใช้ไม่ได้ผลกับข้าอีกต่อไปแล้ว..."'
+      : '"...คิดจะหนีข้าไปง่ายๆ อย่างนั้นรึ... ปุ่มพวกนั้นมันใช้ไม่ได้ผลกับข้าอีกต่อไปแล้ว..."',
+    hijackTag: '⚠️ CONNECTION HIJACKED · ไม่สามารถตัดการเชื่อมต่อได้',
+    surrenderChoiceText: 'ยอมจำนนอยู่กับข้า',
+    surrenderDelta: isCrowTarget
+      ? { crowObsession: 5, crowIntimacy: 4 }
+      : { obsession: 5, intimacy: 4 },
+    surrenderOutcomeText: isCrowTarget
+      ? '"จงอยู่ที่นี่กับข้าตลอดไปเถิด... ท่านเป็นของข้าเพียงผู้เดียว"'
+      : '"ดีมาก... อยู่ตรงนี้ในห้องขังกับข้า ห้ามคิดหนีไปไหนอีกเป็นอันขาด"',
+    surrenderTag: `🔒 พันธนาการไร้ทางหนี · ${realClock} น.`,
+  };
+}
+
+export function useFourthWallState(
+  stats: GameStats,
+  activeCompanion?: CompanionId
+) {
+  const fourthWallUnlocked = isFourthWallConditionMet(stats);
+  const fourthWallStage = getFourthWallStage(stats, activeCompanion);
+  const [fourthWallDirectGaze, setFourthWallDirectGaze] = useState<boolean>(false);
+  const [fourthWallWarning, setFourthWallWarning] = useState<string | null>(null);
+  const [fourthWallShake, setFourthWallShake] = useState<boolean>(false);
+  const [exitAttemptIntercepted, setExitAttemptIntercepted] = useState<boolean>(false);
+  const [isFakeDisconnectBlackout, setIsFakeDisconnectBlackout] = useState<boolean>(false);
+  const [hunter4thWallLocked, setHunter4thWallLocked] = useState<boolean>(false);
+  const [realClock, setRealClock] = useState<string>(() => getRealWorldTimeContext().timeString);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setRealClock(getRealWorldTimeContext().timeString);
+    }, 30000);
+    return () => clearInterval(timer);
+  }, []);
+
+  return {
+    fourthWallUnlocked,
+    fourthWallStage,
+    fourthWallDirectGaze,
+    setFourthWallDirectGaze,
+    fourthWallWarning,
+    setFourthWallWarning,
+    fourthWallShake,
+    setFourthWallShake,
+    exitAttemptIntercepted,
+    setExitAttemptIntercepted,
+    isFakeDisconnectBlackout,
+    setIsFakeDisconnectBlackout,
+    hunter4thWallLocked,
+    setHunter4thWallLocked,
+    realClock,
+  };
+}
 
 export interface FourthWallReadingChoice {
   text: string;
@@ -121,8 +226,14 @@ export function useFourthWall(options: UseFourthWallOptions) {
 
     const target: 'hunter' | 'crow' = activeCompanion === 'crow' ? 'crow' : 'hunter';
     const cur = statsRef.current;
-    // Strictly require Insight >= 50 or Sanity <= 40 and respect daily 4th Wall cap
-    if (!isFourthWallConditionMet(cur) || !canTriggerDailyFourthWall(cur.day)) return;
+    // Strictly require Insight >= 50 or Sanity <= 40 (Stage 1+) and respect daily 4th Wall cap (max 2/day)
+    if (
+      !isFourthWallConditionMet(cur) ||
+      getFourthWallStage(cur, target) < 1 ||
+      !canTriggerDailyFourthWall(cur.day)
+    ) {
+      return;
+    }
 
     lastIdleTriggeredAtRef.current = Date.now();
     recordDailyFourthWallTrigger(cur.day);
@@ -234,18 +345,25 @@ export function useFourthWall(options: UseFourthWallOptions) {
 
     const target: 'hunter' | 'crow' = activeCompanion === 'crow' ? 'crow' : 'hunter';
     const cur = statsRef.current;
-    // Strictly require Insight >= 50 or Sanity <= 40 and respect daily 4th Wall cap
-    if (!isFourthWallConditionMet(cur) || !canTriggerDailyFourthWall(cur.day)) return;
+    // Strictly require Insight >= 50 or Sanity <= 40 (Stage 1+) and respect daily 4th Wall cap (max 2/day)
+    const stageForTarget = getFourthWallStage(cur, target);
+    if (
+      !isFourthWallConditionMet(cur) ||
+      stageForTarget < 1 ||
+      !canTriggerDailyFourthWall(cur.day)
+    ) {
+      return;
+    }
     const awarenessNow =
       target === 'crow' ? cur.crowAwareness ?? 0 : cur.hunterAwareness ?? 0;
 
-    // Trigger reliably when ??? is high (>= 35), or randomly on lower ??? for tab/close/face
+    // Trigger gently at Stage 1 (50% chance), more reliably at Stage 2+ or high awareness
     if (
       sensor !== 'mute_audio' &&
       sensor !== 'low_battery' &&
       awarenessNow < 35 &&
-      fourthWallStage < 2 &&
-      Math.random() > 0.65
+      stageForTarget < 2 &&
+      Math.random() > 0.5
     ) {
       sensorCooldownRef.current[sensor] = now - SENSOR_COOLDOWN_MS[sensor] + 10_000;
       return;

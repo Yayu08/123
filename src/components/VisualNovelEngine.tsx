@@ -76,7 +76,6 @@ import {
 } from '../data/playerDignityReactions';
 import { generateOfflineWhisperReply } from '../data/offlineChatEngine';
 import {
-  getFourthWallStage,
   isFourthWallConditionMet,
   getFourthWallTalkEvent,
   getRandomMetaFourthWallChoices,
@@ -85,7 +84,11 @@ import {
   recordDailyFourthWallTrigger,
   MetaFourthWallChoice,
 } from '../utils/fourthWallEngine';
-import { useFourthWall } from '../hooks/useFourthWall';
+import {
+  useFourthWall,
+  useFourthWallState,
+  buildExitInterceptPayload,
+} from '../hooks/useFourthWall';
 import {
   INSIGHT_WHISPER_THRESHOLDS,
   InsightWhisperTier,
@@ -98,13 +101,25 @@ import {
   FUGITIVE_CHAPEL_RAID_COPY,
   ADELLA_AMBUSH_QTE_CONFIG,
   ADELLA_AMBUSH_OUTCOMES,
-} from '../data/chapelEvents';
-import { HUNTER_ABSENT_COPY, buildSaveScumConfrontation } from '../data/hunterEvents';
+  DWELLER_GIFT_CANDIDATES,
+  DWELLER_GIFT_COPY,
+  FUGITIVE_CHAPEL_RETURN_COPY,
+} from '../data/chapelReactions';
+import {
+  HUNTER_ABSENT_COPY,
+  buildSaveScumConfrontation,
+  RESEARCH_HALL_ESCORT_DATA,
+  HUNTER_EXPLORATION_LOCKDOWN_DATA,
+  HUNTER_RETURN_HOME_COPY,
+} from '../data/hunterReactions';
 import {
   CROW_FRESH_BLOOD_EVENTS,
   CROW_CAINHURST_FOLLOWUP_CHOICES,
   ALFRED_THRONE_CLIMAX_DATA,
-} from '../data/crowEvents';
+  CROW_HOME_RETREAT_COPY,
+  THREE_WAY_CLASH_COPY,
+  CROW_RETURN_LOCKDOWN_DATA,
+} from '../data/crowReactions';
 import { HYPOGEAN_GAOL_COPY, MONSTER_ENCOUNTER_COPY } from '../data/monsterEvents';
 export { computeStatBadges };
 import { PixelSpriteStage, SlashFxState } from './PixelSpriteStage';
@@ -408,25 +423,26 @@ export function VisualNovelEngine({
     IosefkaPortraitEmotion | undefined
   >(undefined);
 
-  // Break the 4th Wall Horror State
-  const fourthWallStage = getFourthWallStage(stats);
-  const [fourthWallDirectGaze, setFourthWallDirectGaze] = useState<boolean>(false);
+  // Break the 4th Wall Horror State (Stage 0-3, real-time clock, hijack/blackout state)
+  const {
+    fourthWallStage,
+    fourthWallDirectGaze,
+    setFourthWallDirectGaze,
+    fourthWallWarning,
+    setFourthWallWarning,
+    fourthWallShake,
+    setFourthWallShake,
+    exitAttemptIntercepted,
+    setExitAttemptIntercepted,
+    isFakeDisconnectBlackout,
+    setIsFakeDisconnectBlackout,
+    hunter4thWallLocked,
+    setHunter4thWallLocked,
+    realClock,
+  } = useFourthWallState(stats, activeCompanion);
   const [lockedChoiceIntercepted, setLockedChoiceIntercepted] = useState<Record<number, boolean>>({});
-  const [fourthWallWarning, setFourthWallWarning] = useState<string | null>(null);
-  const [fourthWallShake, setFourthWallShake] = useState<boolean>(false);
-  const [exitAttemptIntercepted, setExitAttemptIntercepted] = useState<boolean>(false);
-  const [isFakeDisconnectBlackout, setIsFakeDisconnectBlackout] = useState<boolean>(false);
-  const [hunter4thWallLocked, setHunter4thWallLocked] = useState<boolean>(false);
   const [speakPulseKey, setSpeakPulseKey] = useState<number>(0);
   const [slashFx, setSlashFx] = useState<SlashFxState | null>(null);
-  const [realClock, setRealClock] = useState<string>(() => getRealWorldTimeContext().timeString);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setRealClock(getRealWorldTimeContext().timeString);
-    }, 30000);
-    return () => clearInterval(timer);
-  }, []);
 
   // Modals
   const [showInventory, setShowInventory] = useState<boolean>(false);
@@ -1019,12 +1035,14 @@ export function VisualNovelEngine({
       (isHomeBaseLoc(currentLocation) || isEscortedOutside);
 
     let whisperText: string | null = null;
-    if (isCrowVisible && (stats.crowAwareness ?? 0) >= 40) {
-      whisperText =
-        'หึ... ปัดทุกสิ่งออกเพื่อมองข้าให้ชัดขึ้นหรือ? ตามใจเจ้าเถอะ... ข้าเองก็กำลังจ้องมองเจ้าอยู่เช่นกัน';
-    } else if (isHunterVisible && (stats.hunterAwareness ?? 0) >= 40) {
-      whisperText =
-        '...เงียบไปเพื่อจ้องข้าอย่างนั้นหรือ? อยากมองนานแค่ไหนก็ตามใจ แต่อย่าเผลอละสายตาไปมองความมืดอื่นก็แล้วกัน';
+    if (isFourthWallConditionMet(stats)) {
+      if (isCrowVisible && (stats.crowAwareness ?? 0) >= 40) {
+        whisperText =
+          'หึ... ปัดทุกสิ่งออกเพื่อมองข้าให้ชัดขึ้นหรือ? ตามใจเจ้าเถอะ... ข้าเองก็กำลังจ้องมองเจ้าอยู่เช่นกัน';
+      } else if (isHunterVisible && (stats.hunterAwareness ?? 0) >= 40) {
+        whisperText =
+          '...เงียบไปเพื่อจ้องข้าอย่างนั้นหรือ? อยากมองนานแค่ไหนก็ตามใจ แต่อย่าเผลอละสายตาไปมองความมืดอื่นก็แล้วกัน';
+      }
     }
 
     if (!whisperText) return;
@@ -1043,6 +1061,8 @@ export function VisualNovelEngine({
     hideUiMode,
     activeCompanion,
     stats.isHunterPresent,
+    stats.insight,
+    stats.sanity,
     stats.hunterAwareness,
     stats.crowAwareness,
     stats.playerName,
@@ -3213,7 +3233,7 @@ export function VisualNovelEngine({
         'นักล่าปริศนา',
         outcomeText,
         buildHunterDignityChoices('research_hall', 'นักล่าปริศนา'),
-        '🩸 กลับจากหอวิจัย (Research Hall) · แรงอาฆาตต่อศาสนจักรปะทุ',
+        RESEARCH_HALL_ESCORT_DATA.returnEventTag,
         [...extraRestBadges, ...computeStatBadges(enforcedDelta)],
         true,
         true,
@@ -3221,89 +3241,64 @@ export function VisualNovelEngine({
       );
     };
 
-    const adelineLine = nextStatsSnapshot.storyFlags?.adeline_quest_done
-      ? 'จากเก้าอี้ไม้ริมบันได Saint Adeline เอียงคอฟังเสียงหยดน้ำใสในศีรษะพลางพึมพำเสียงแผ่วเบาอย่างคุ้นเคยกับคุณ'
-      : 'ไม่ไกลจากม่านขาวขุ่น ร่างผู้ป่วยอย่าง Saint Adeline นั่งกุมศีรษะสั่นเทาอยู่บนเก้าอี้ไม้ เอ่ยพึมพำซ้ำๆ ถึง "เสียงหยดน้ำในกะโหลก" ท่ามกลางขวดแก้วเรืองแสงสีฟ้าซีดและเสียงสวดอันเย็นชาของนักวิจัยกลุ่ม The Choir';
-
-    const introBody = choirAddicted
-      ? `${transitionPrefix}ครั้งที่ ${prevExtractions + 1} ที่คุณถูกคุมตัวขึ้นสู่ "หอวิจัย (Research Hall)" — ทว่าคราวนี้บรรยากาศกลับวิปลาสยิ่งกว่าครั้งใด! นักบวชระดับสูงแห่งกลุ่ม The Choir ที่มีรอยเข็มช้ำคล้ำและเส้นเลือดเรืองแสงสีฟ้าซีดบนต้นคอกรูเข้าห้อมล้อมคุณแทนที่จะเป็นเพียงนักวิจัย\n\nพวกมันแอบนำเลือดต้านความคลั่งของคุณไปฉีดใส่ร่างกายตนเองเพื่อบรรเทาผลข้างเคียงจากการติดต่อกับเทพโบราณ (Great Ones)... จนบัดนี้พวกมัน **เสพติดและคลั่งไคล้โลหิตของคุณอย่างรุนแรง!**\n\n"อ้า... ภาชนะแห่งโลหิตบริสุทธิ์มาถึงแล้ว...!" เสียงแหบพร่าที่สั่นระริกด้วยความละโมบและคลั่งศรัทธากระซิบข้างแท่นหิน ขณะที่สายตาใต้ผ้าปิดตากลับตวัดมองไปที่ Male Hunter ด้วยจิตสังหารอันอำมหิต — "ได้ยินไหม... คืนนี้เราต้องหาทาง **กำจัดสุนัขเฝ้ากรงอย่าง Male Hunter ทิ้ง** เสียที แล้วนำภาชนะอันประเสริฐนี้ขึ้นไปกักขังบนหอคอยชั้นบนสุดของกลุ่ม The Choir เพียงฝ่ายเดียว!"\n\n${adelineLine}\n\n"...ไอ้พวกวิปลาส..." เสียงกระดูกกรามของ Male Hunter บดขยี้กันดังกรอด มือที่กำซอว์คลีฟเวอร์สั่นด้วยโทสะอำมหิต "...กล้าเรียกเจ้าว่าภาชนะและวางแผนเชือดข้าต่อหน้าต่อตางั้นรึ... ถอยไปให้พ้นตัวหมอเดี๋ยวนี้!!"`
-      : `${transitionPrefix}หลังจากที่คุณตื่นขึ้นในเช้าวันใหม่ได้ไม่นาน เสียงโซ่ตรวนและฝีเท้าหนักแน่นของนักบวชและทหารศาสนจักรก็ดังก้องลงมาหยุดหน้ากรงขัง — พวกมันไขกุญแจกรงเพื่อคุมตัวคุณขึ้นไปยัง "หอวิจัย (Research Hall)" ตามกำหนดรอบการเก็บตัวอย่างโลหิต โดยมีนักล่าในชุดโค้ทสีดำจำใจต้องเดินคุมเชิงตามขึ้นไปด้วย เพื่อให้เหล่านักบวชและนักวิจัยกลุ่ม The Choir สกัดเลือดต้านความคลั่งไปทดลอง\n\nกลิ่นคาวเลือดผสมไอสารเคมีเย็นเยียบลอยคละคลุ้งไปทั่วห้องโถงสูง เตียงผ่าตัดเรียงรายด้วยผู้ป่วยที่ถูกพันธนาการและหลอดแก้วบรรจุของเหลวเรืองแสงน่าสยดสยอง ${adelineLine}\n\nมือสวมถุงมือของนักล่าบีบกรามแน่นจนเส้นเลือดปูดโปน เขาจำต้องยืนคุมเชิงมองคุณถูกพาขึ้นแท่นเก็บเลือดด้วยแววตาโกรธแค้นที่แทบกลั้นไม่อยู่...\n\n"...อดทนไว้ครู่เดียวนะ เจ้าหมอ ถ้าพวกมันกล้าลงเข็มลึกเกินไปแม้แต่นิดเดียว ข้าจะเชือดพวกมันให้หมดทั้งหอวิจัยนี่เลย"`;
+    const adelineLine = RESEARCH_HALL_ESCORT_DATA.getAdelineLine(
+      Boolean(nextStatsSnapshot.storyFlags?.adeline_quest_done)
+    );
+    const introBody = RESEARCH_HALL_ESCORT_DATA.getIntroBody(
+      choirAddicted,
+      transitionPrefix,
+      prevExtractions + 1,
+      adelineLine
+    );
 
     openResultReading(
-      choirAddicted
-        ? 'นักบวชคลั่งแห่ง The Choir · หอวิจัย'
-        : 'นักล่าปริศนา · หอวิจัย (Research Hall)',
+      RESEARCH_HALL_ESCORT_DATA.getIntroSpeaker(choirAddicted),
       introBody,
       [
         ...(choirAddicted
           ? [
               {
-                text: '⚠️ กระซิบเตือน Male Hunter ถึงแผนลับของ The Choir (+14 Obsession, +8 Intimacy, +6 Insight)',
+                text: RESEARCH_HALL_ESCORT_DATA.warnPlot.choiceText,
                 action: () =>
                   finishEscortBackToCell(
-                    {
-                      hp: -10,
-                      obsession: 14,
-                      intimacy: 8,
-                      insight: 6,
-                      churchSuspicion: 8,
-                      sanity: -4,
-                    },
-                    'คุณฉวยจังหวะกระซิบเตือน Male Hunter ถึงรอยเข็มและเสียงซุบซิบเรื่องการกำจัดเขาเพื่อชิงตัวคุณขึ้นสู่หอคอยชั้นบนสุดของ The Choir!\n\nทันทีที่กลับมาถึงห้องขังใต้ดิน เขาปิดลูกกรงกระแทกเสียงดังสนั่นแล้วคว้าไหล่คุณเข้ามาใกล้จนลมหายใจร้อนผ่าวรดต้นคอ...\n\n"...พวกมันเสพติดเลือดเจ้าจนเสียสติไปแล้วใช่ไหม? หึ... อยากกำจัดข้าเพื่อลักพาตัวเจ้าไปขังบนหอคอยของมันนักก็เชิญลองดู! ข้าจะสับคอกลุ่ม The Choir ให้หมดก่อนที่พวกมันจะได้แตะต้องเจ้าแม้แต่ปลายนิ้ว!"',
+                    RESEARCH_HALL_ESCORT_DATA.warnPlot.delta,
+                    RESEARCH_HALL_ESCORT_DATA.warnPlot.outcomeText,
                     undefined,
                     undefined,
-                    'เปิดโปงแผนกำจัด Male Hunter ของกลุ่ม The Choir!',
+                    RESEARCH_HALL_ESCORT_DATA.warnPlot.toast,
                     '🩸',
-                    'choir_assassin_plot_warned'
+                    RESEARCH_HALL_ESCORT_DATA.warnPlot.flagKey
                   ),
               },
             ]
           : []),
         {
-          text: choirAddicted
-            ? '🩸 ยอมให้ดูดเลือดท่ามกลางสายตาคลั่งบูชาของนักบวช (HP -10, ลดความระแวง, ได้เสบียง)'
-            : '🩸 อดทนให้สกัดเลือดโดยดี (HP -10, ลดความระแวงศาสนจักร, ได้เสบียง)',
+          text: RESEARCH_HALL_ESCORT_DATA.comply.getChoiceText(choirAddicted),
           action: () =>
             finishEscortBackToCell(
-              {
-                hp: -10,
-                sanity: choirAddicted ? -7 : -4,
-                churchSuspicion: -8,
-                obsession: choirAddicted ? 16 : 10,
-                intimacy: 4,
-                guardedness: -3,
-              },
-              choirAddicted
-                ? 'นักบวชระดับสูงประคองหลอดแก้วบรรจุเลือดของคุณราวกับจอกศักดิ์สิทธิ์ บางคนถึงกับสูดกลิ่นคาวโลหิตอย่างเหม่อลอยและกระซิบสรรเสริญ "ภาชนะแห่งโลหิตบริสุทธิ์" จน Male Hunter ทนไม่ไหวและกระชากคุณกลับลงห้องขังทันที!\n\n"...พอได้แล้ว! สายตาละโมบพวกนั้น... ข้าจะไม่ยอมปล่อยให้พวก The Choir ขุดเลือดเจ้าไปดื่มกินอีกต่อไปแล้ว!"'
-                : 'คุณกัดฟันอดทนให้เข็มเงินของนักวิจัย The Choir สูบโลหิตต้านความคลั่งไปจนเต็มหลอดแก้วโดยไม่ขัดขืน เหล่านักบวชพยักหน้าอย่างพึงพอใจและโยนเสบียงชดเชยให้เล็กน้อย ทันทีที่เสร็จสิ้น นักล่าก็รีบดึงเสื้อคลุมมาห่มไหล่คุณแล้วพาเดินลงบันไดกลับห้องขังใต้ดินทันที\n\nตลอดทางเดินกลับ ลมหายใจของเขาหนักหน่วงและกรุ่นโกรธยิ่งกว่าเดิม เขากดไหล่คุณพิงผนังหินในห้องขังด้วยแรงหวงแหนที่พลุ่งพล่าน\n\n"...พอที ข้าเกลียดสายตาของไอ้พวกนักวิจัย The Choir ที่มองเลือดของเจ้าเหมือนเหยื่อทดลอง... อย่าให้ใครแตะต้องแขนของเจ้านอกจากข้าอีก"',
+              RESEARCH_HALL_ESCORT_DATA.comply.getDelta(choirAddicted),
+              RESEARCH_HALL_ESCORT_DATA.comply.getOutcomeText(choirAddicted),
               { key: 'bread', amount: 1 },
               { key: 'herb', amount: 1 },
-              'ได้รับเสบียงชดเชย: ขนมปังแข็ง x1 & สมุนไพร x1',
+              RESEARCH_HALL_ESCORT_DATA.comply.toast,
               '🍞'
             ),
         },
         {
-          text: '👁️ แอบสังเกตการณ์เพื่อเก็บค่า Insight/เบาะแส (HP -10, +8 Insight, เบาะแส The Choir)',
+          text: RESEARCH_HALL_ESCORT_DATA.observe.choiceText,
           action: () =>
             finishEscortBackToCell(
-              {
-                hp: -10,
-                insight: 8,
-                sanity: -6,
-                churchSuspicion: 4,
-                obsession: 12,
-                familiarity: 3,
-              },
-              'ระหว่างถูกตรึงแขนเพื่อถ่ายเลือด สายตาแพทย์ของคุณกวาดเก็บรายละเอียดบนโต๊ะทดลองของกลุ่ม The Choir ทั้งสูตรผสมของเหลวสมองดารา รหัสผู้ป่วยของ Saint Adeline และแผนผังการสกัดเลือดเพื่อเรียกขาน Great Ones! นักล่าจับสังเกตเห็นสายตาของคุณจึงรีบก้าวเข้าบังร่างนักบวชแล้วพาคุณกลับลงห้องขังอย่างเร่งรีบ\n\nทันทีที่ประตูลูกกรงปิดลง เขาโน้มตัวเข้ามาใกล้จนแทบไร้ช่องว่าง แววตาเต็มไปด้วยความโกรธแค้นศาสนจักรและความคลั่งหวงแหน\n\n"...อย่าไปจ้องความลับของพวกวิปลาสนั่นมากนัก ข้าจะไม่มีวันยอมให้พวกศาสนจักรลากตัวเจ้าขึ้นมาเป็นหนูทดลองเหมือน Saint Adeline เด็ดขาด"',
+              RESEARCH_HALL_ESCORT_DATA.observe.delta,
+              RESEARCH_HALL_ESCORT_DATA.observe.outcomeText,
               undefined,
               undefined,
-              'ค้นพบเบาะแสการทดลองของกลุ่ม The Choir! (Insight +8)',
+              RESEARCH_HALL_ESCORT_DATA.observe.toast,
               '👁️',
-              'research_hall_choir_clue'
+              RESEARCH_HALL_ESCORT_DATA.observe.flagKey
             ),
         },
         {
-          text: '⚗️ แอบหยิบไอเทมวิจัยติดมือ (HP -10, ได้ไอเทมวิจัย + ยาระงับประสาท)',
+          text: RESEARCH_HALL_ESCORT_DATA.steal.choiceText,
           action: () => {
             const needBrainFluid =
               !statsRef.current.storyFlags?.adeline_quest_done &&
@@ -3315,22 +3310,17 @@ export function VisualNovelEngine({
               ? 'ของเหลวสมองดารา (Brain Fluid)'
               : 'ยาโลหิตปรุงพิเศษ (Blood Elixir)';
             finishEscortBackToCell(
-              {
-                hp: -10,
-                churchSuspicion: 8,
-                obsession: 12,
-                sanity: -4,
-              },
-              `ในเสี้ยววินาทีที่นักบวชหันไปจดบันทึกผลเลือด คุณแอบซ่อน "${stolenLabel}" และ "ยาระงับประสาท" จากถาดโลหะลงใต้แขนเสื้ออย่างแนบเนียน นักล่าเหลือบเห็นการเคลื่อนไหวนั้นและรีบใช้เสื้อคลุมสีดำบังสายตาผู้คุมให้ก่อนจะพาคุณเดินกลับลงห้องขังใต้ดิน\n\nเมื่อกลับถึงห้องขัง เขาล็อกสลักประตูแน่นและจ้องมองคุณด้วยสายตาที่เดือดดาลต่อศาสนจักรและหวงแหนอย่างสุดขีด\n\n"...กล้าเสี่ยงดีนี่ หมอ ถ้าครั้งหน้าพวกมันจับได้ ข้าคงต้องสังหารทั้งหอวิจัยเพื่อชิงตัวเจ้ากลับมาอยู่ดี"`,
+              RESEARCH_HALL_ESCORT_DATA.steal.delta,
+              RESEARCH_HALL_ESCORT_DATA.steal.getOutcomeText(stolenLabel),
               { key: stolenKey, amount: 1 },
               { key: 'bloodSedative', amount: 1 },
-              `แอบหยิบสำเร็จ: ${stolenLabel} x1 & ยาระงับประสาท x1`,
+              RESEARCH_HALL_ESCORT_DATA.steal.getToast(stolenLabel),
               '⚗️'
             );
           },
         },
       ],
-      '🩸 อีเวนต์บังคับ: คุมตัวถ่ายเลือดที่หอวิจัย (Research Hall)',
+      RESEARCH_HALL_ESCORT_DATA.eventTag,
       extraRestBadges,
       true,
       true
@@ -3361,96 +3351,24 @@ export function VisualNovelEngine({
     if (cur.dwellerDeceased) {
       openResultReading(
         'ผู้บรรยาย',
-        'ไม่มีใครเหลืออยู่ข้างโถกำยานอีกแล้ว... เหลือเพียงความเงียบสงัดของโบสถ์โอเดียน',
+        DWELLER_GIFT_COPY.deceasedText,
         undefined,
-        '🕯️ โบสถ์โอเดียน (ไร้ผู้ดูแล)'
+        DWELLER_GIFT_COPY.deceasedTag
       );
       return;
     }
     if (cur.lastDwellerGiftDay === cur.day) {
-      showToast('วันนี้ได้มอบของฝากให้ผู้ดูแลโบสถ์ไปแล้ว (จำกัด 1 ครั้ง/วัน)', '⏳');
+      showToast(DWELLER_GIFT_COPY.alreadyGiftedToast, '⏳');
       openResultReading(
-        'ผู้ดูแลโบสถ์โอเดียน (Oedon Chapel Dweller)',
-        'วันนี้คุณได้มอบเสบียงให้ลุงผู้ดูแลโบสถ์ไปแล้ว (จำกัด 1 ครั้ง/วัน)\n\n"พอแล้วล่ะเจ้า... เก็บไว้ดูแลตัวเองก่อนเถอะนะ ไว้พรุ่งนี้ค่อยแวะมาคุยกันใหม่ก็ยังได้"',
+        DWELLER_GIFT_COPY.speaker,
+        DWELLER_GIFT_COPY.alreadyGiftedText,
         undefined,
-        '🕯️ โบสถ์โอเดียน (มอบของฝากแล้ว 1/1 วันนี้)'
+        DWELLER_GIFT_COPY.alreadyGiftedTag
       );
       return;
     }
 
-    const giftCandidates: Array<{
-      key: keyof GameStats['inventory'];
-      label: string;
-      trustGain: number;
-      sanityGain: number;
-      dwellerLine: string;
-    }> = [
-      {
-        key: 'bread',
-        label: 'ขนมปังแห้ง',
-        trustGain: 1,
-        sanityGain: 1,
-        dwellerLine: '"อ๊ะ... ขนมปัง... ให้เราจริงๆ เหรอ...? มันอุ่นจังเลย ขอบคุณนะ..."',
-      },
-      {
-        key: 'herb',
-        label: 'สมุนไพรสด',
-        trustGain: 1,
-        sanityGain: 1,
-        dwellerLine: '"สมุนไพรหอมจังเลย... ข้าจะเอาไปต้มแบ่งให้คนที่หนีมาหลบในโบสถ์นะ..."',
-      },
-      {
-        key: 'warmHerbTea',
-        label: 'ชาสมุนไพรอุ่นๆ',
-        trustGain: 2,
-        sanityGain: 2,
-        dwellerLine: '"โอะ... กลิ่นชานี่ทำให้ลืมความหนาวข้างนอกไปเลย... เจ้าใจดีกับเรามากเกินไปแล้ว..."',
-      },
-      {
-        key: 'bloodVial',
-        label: 'ขวดเลือดศักดิ์สิทธิ์',
-        trustGain: 2,
-        sanityGain: 2,
-        dwellerLine: '"ขวดเลือดของล้ำค่าขนาดนี้... ให้ข้าไว้ช่วยคนบาดเจ็บเหรอ ข้าจะดูแลอย่างดีที่สุดเลย!"',
-      },
-      {
-        key: 'basicBandage',
-        label: 'ผ้าพันแผลพื้นฐาน',
-        trustGain: 1,
-        sanityGain: 1,
-        dwellerLine: '"ผ้าสะอาดแบบนี้หายากมากในยาร์แธม... ขอบคุณนะ เรา... เราดีใจจริงๆ ที่มีเจ้าเป็นเพื่อน"',
-      },
-      {
-        key: 'lumenBandage',
-        label: 'ผ้าพันแผลลูเมน',
-        trustGain: 2,
-        sanityGain: 2,
-        dwellerLine: '"แสงเรืองอ่อนๆ บนผ้านี่อบอุ่นมาก... ข้าสัญญาว่าจะช่วยบังตาพวกนักบวชให้เจ้าเท่าที่ทำได้เลย!"',
-      },
-      {
-        key: 'bloodSedative',
-        label: 'ยาระงับประสาท',
-        trustGain: 2,
-        sanityGain: 2,
-        dwellerLine: '"ยานี่ช่วยคนที่กำลังคลุ้มคลั่งได้มากเลย... ขอบใจนะ หมอน้อย เจ้าช่างมีเมตตาเหลือเกิน"',
-      },
-      {
-        key: 'craftedSedative',
-        label: 'ยาระงับประสาทปรุงเอง',
-        trustGain: 2,
-        sanityGain: 2,
-        dwellerLine: '"เจ้าปรุงยานี่เองเลยเหรอ...? กลิ่นสะอาดมาก เรา... เราไม่เคยมีใครดีกับเราเท่าเจ้ามาก่อนเลย"',
-      },
-      {
-        key: 'lumen',
-        label: 'ดอกลูเมนเรืองแสง',
-        trustGain: 2,
-        sanityGain: 2,
-        dwellerLine: '"ด... ดอกไม้แห่งแสงจันทร์... สวยมากเลย! เราจะวางไว้ข้างโถกำยานเพื่อคุ้มครองเจ้าเสมอนะ..."',
-      },
-    ];
-
-    const available = giftCandidates.filter((g) => (cur.inventory[g.key] || 0) > 0);
+    const available = DWELLER_GIFT_CANDIDATES.filter((g) => (cur.inventory[g.key] || 0) > 0);
     const curTrust = cur.chapelTrust ?? 0;
 
     if (!cur.dwellerDeceased) {
@@ -3461,8 +3379,8 @@ export function VisualNovelEngine({
 
     if (available.length === 0) {
       openResultReading(
-        'ผู้ดูแลโบสถ์โอเดียน (Oedon Chapel Dweller)',
-        `ตอนนี้คุณยังไม่มีเสบียงหรือยาที่จะมอบให้ผู้ดูแลโบสถ์ได้ (ความเชื่อใจปัจจุบัน: ${curTrust}/100)\n\nสามารถหาขนมปัง สมุนไพร ขวดเลือด ผ้าพันแผล ยาระงับประสาท หรือดอกลูเมน มาฝากลุงได้ที่นี่โดยไม่เสีย AP`,
+        DWELLER_GIFT_COPY.speaker,
+        DWELLER_GIFT_COPY.getEmptyText(curTrust),
         [
           {
             text: 'ปิดหน้าต่าง',
@@ -3475,8 +3393,8 @@ export function VisualNovelEngine({
     }
 
     openResultReading(
-      'ผู้ดูแลโบสถ์โอเดียน (Oedon Chapel Dweller)',
-      `เลือกเสบียงหรือเวชภัณฑ์ที่ต้องการมอบให้ลุงผู้ดูแลโบสถ์ (0 AP · ความเชื่อใจปัจจุบัน: ${curTrust}/100)\n\n"อ๊ะ... โบสถ์โอเดียนอยู่ใน Cathedral Ward ใกล้ศาสนจักรมาก เรา... เราทำได้เพียงช่วยบังมุมหลังแท่นบูชาให้เจ้าชั่วคราวเท่านั้นนะ ไม่อาจกันพวกมันได้ตลอดไปหรอก..."`,
+      DWELLER_GIFT_COPY.speaker,
+      DWELLER_GIFT_COPY.getMenuIntroText(curTrust),
       [
         ...available.map((gift) => ({
           text: `🎁 มอบ ${gift.label} (มี ${cur.inventory[gift.key] || 0}) — ความเชื่อใจ +${gift.trustGain}, สติ +${gift.sanityGain}`,
@@ -5589,60 +5507,53 @@ export function VisualNovelEngine({
       return;
     }
 
-    const canTrigger4thWall = getCurrentCycle() >= 2 && isFourthWallConditionMet(stats);
+    const canTrigger4thWall = isFourthWallConditionMet(stats) && fourthWallStage >= 1;
     const trigger4thWall =
       canTrigger4thWall &&
       canTriggerDailyFourthWall(stats.day) &&
-      (fourthWallStage >= 2 || (fourthWallStage === 1 && Math.random() < 0.55));
+      (fourthWallStage >= 2 || (fourthWallStage === 1 && Math.random() < 0.5));
 
     if (trigger4thWall) {
       recordDailyFourthWallTrigger(stats.day);
-      const fw = getFourthWallTalkEvent(stats);
-      const extraMeta = getRandomMetaFourthWallChoices('hunter', stats, 1);
+      const fw = getFourthWallTalkEvent(stats, 'hunter');
       setFourthWallDirectGaze(fw.forceDirectGaze);
       openResultReading(
         fw.speaker,
         `${fw.narrative}\n\n${fw.hunterQuote}`,
-        [
-          ...fw.choices.map((choice) => ({
-            text: choice.text,
-            lockedInitially: choice.lockedInitially,
-            lockWarning: choice.lockWarning,
-            hijackedText: choice.hijackedText,
-            action: () => {
-              const badges = choice.statChanges
-                ? computeStatBadges(choice.statChanges)
-                : undefined;
-              const predictedAwareness = Math.min(
-                100,
-                (statsRef.current.hunterAwareness ?? 0) +
-                  (choice.statChanges?.hunterAwareness || 0)
-              );
-              if (choice.statChanges) {
-                ch(choice.statChanges);
+        fw.choices.map((choice) => ({
+          text: choice.text,
+          lockedInitially: choice.lockedInitially,
+          lockWarning: choice.lockWarning,
+          hijackedText: choice.hijackedText,
+          action: () => {
+            const badges = choice.statChanges
+              ? computeStatBadges(choice.statChanges)
+              : undefined;
+            const predictedAwareness = Math.min(
+              100,
+              (statsRef.current.hunterAwareness ?? 0) +
+                (choice.statChanges?.hunterAwareness || 0)
+            );
+            if (choice.statChanges) {
+              ch(choice.statChanges);
+            }
+            if (predictedAwareness >= 100) {
+              const nextSnap = { ...statsRef.current, hunterAwareness: 100 };
+              const climax = checkClimaxThresholds(nextSnap);
+              if (climax) {
+                triggerClimaxPrompt(climax, nextSnap);
+                return;
               }
-              if (predictedAwareness >= 100) {
-                const nextSnap = { ...statsRef.current, hunterAwareness: 100 };
-                const climax = checkClimaxThresholds(nextSnap);
-                if (climax) {
-                  triggerClimaxPrompt(climax, nextSnap);
-                  return;
-                }
-              }
-              openResultReading(
-                fw.speaker,
-                choice.responseQuote,
-                undefined,
-                fw.eventTag,
-                badges
-              );
-            },
-          })),
-          ...extraMeta.map((mc) => ({
-            text: mc.text,
-            action: () => handleMetaChoiceSelection('hunter', mc),
-          })),
-        ],
+            }
+            openResultReading(
+              fw.speaker,
+              choice.responseQuote,
+              undefined,
+              fw.eventTag,
+              badges
+            );
+          },
+        })),
         fw.eventTag
       );
       return;
@@ -8967,11 +8878,9 @@ export function VisualNovelEngine({
       const isSafehouse = currentLocation === 'hunter_safehouse';
       openResultReading(
         'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        isSafehouse
-          ? 'เงาร่างสูงในผ้าคลุมขนนกอีกาชะงักลงฉับพลัน เมื่อเสียงฝีเท้าหนักๆ ดังแว่วใกล้เข้ามาตามตรอกหินด้านนอกประตูโรงฝึก\n\n"...ดูเหมือนสุนัขเฝ้ากรงของเจ้ากำลังจะกลับมาแล้วสินะ หมอน้อย ข้าขอตัวเร้นกายไปก่อนก็แล้วกัน ไว้ทางสะดวกเมื่อใดค่อยพบกันใหม่"\n\nสิ้นคำเตือนสั้นๆ อีกาโลหิตก็พลิ้วกายกลืนหายไปในม่านหมอกยามค่ำคืนตามลำพัง โดยไม่ปล่อยให้เกิดการปะทะใดๆ'
-          : 'เงาร่างสูงในผ้าคลุมขนนกอีกาชะงักลงฉับพลัน พลางหันหน้ากากเหล็กไปทางบันไดหินด้านบนเมื่อเสียงฝีเท้าหนักๆ และเสียงโซ่เหล็กดังแว่วใกล้เข้ามา\n\n"...สุนัขเฝ้ากรงของเจ้ากำลังจะเดินลงมาแล้วสินะ หมอน้อย รีบทำตัวให้เป็นปกติเสีย ไว้ทางสะดวกเมื่อใดข้าจะกลับมาหาใหม่"\n\nสิ้นคำเตือนสั้นๆ อีกาโลหิตก็พลิ้วกายเร้นหายไปในเงามืดนอกซี่กรงห้องขังตามลำพัง โดยไร้เงาการเผชิญหน้าใดๆ',
+        isSafehouse ? CROW_HOME_RETREAT_COPY.safehouse : CROW_HOME_RETREAT_COPY.cell,
         undefined,
-        '🦅 อีกาโลหิตเอ่ยเตือนและเร้นกายหนีตามลำพัง',
+        CROW_HOME_RETREAT_COPY.eventTag,
         extraBadges
       );
       return;
@@ -9057,15 +8966,15 @@ export function VisualNovelEngine({
                   setStats((prev) => ({ ...prev, isHunterPresent: false }));
                   showToast(
                     isSafehouseDest
-                      ? 'แอบหนีกลับถึงโรงฝึกนักล่าร้างแล้ว (นักล่ายังปะทะอยู่ด้านนอก)'
-                      : 'แอบหนีกลับถึงห้องขังใต้ดินแล้ว (นักล่ายังปะทะอยู่ด้านบน)',
+                      ? THREE_WAY_CLASH_COPY.homeEmptySafehouseToast
+                      : THREE_WAY_CLASH_COPY.homeEmptyCellToast,
                     isSafehouseDest ? '🔥' : '🔒'
                   );
                   openResultReading(
                     'ผู้บรรยาย',
                     isSafehouseDest
-                      ? 'คุณวิ่งลัดเลาะตรอกหมอกกลับเข้าสู่โรงฝึกนักล่าร้างและลงกลอนประตูไม้ได้สำเร็จ ขณะที่นักล่าและอีกาโลหิตยังคงฟาดฟันกันอยู่เหนือสวนร้างหลังโบสถ์ ทำให้โรงฝึกเงียบสงบชั่วคราว'
-                      : 'คุณวิ่งลัดเลาะลงบันไดหินกลับสู่ห้องขังใต้ดินจนพ้นจุดปะทะ! ประตูเหล็กยังคงแง้มค้างไว้ ขณะที่นักล่าและอีกาโลหิตยังคงฟาดฟันกันอยู่เหนือสวนร้างด้านบน ทำให้ห้องขังว่างเปล่าชั่วคราว',
+                      ? THREE_WAY_CLASH_COPY.homeEmptySafehouseText
+                      : THREE_WAY_CLASH_COPY.homeEmptyCellText,
                     undefined,
                     isSafehouseDest
                       ? '🔥 หลบหนีออกจากจุดปะทะ → โรงฝึกนักล่าร้าง'
@@ -9076,15 +8985,15 @@ export function VisualNovelEngine({
                   setCurrentPose('yandere');
                   showToast(
                     isSafehouseDest
-                      ? 'หนีกลับถึงโรงฝึกนักล่าร้าง — แต่นักล่าตามมาทัน!'
-                      : 'หนีกลับถึงห้องขังใต้ดิน — แต่นักล่าตามลงมาทัน!',
+                      ? THREE_WAY_CLASH_COPY.homeCaughtSafehouseToast
+                      : THREE_WAY_CLASH_COPY.homeCaughtCellToast,
                     isSafehouseDest ? '🔥' : '🔒'
                   );
                   openResultReading(
                     'นักล่าปริศนา',
                     isSafehouseDest
-                      ? 'ทันทีที่คุณผลักประตูกลับเข้ามาในโรงฝึกนักล่าร้าง เสียงฝีเท้าหนักๆ ก็พุ่งตามเข้ามาขวางบานประตูไว้ทันควัน ดวงตาคมกริบจ้องมองคุณด้วยแรงหวงแหนอันมืดมิด!'
-                      : 'ทันทีที่คุณวิ่งหนีกลับลงมาถึงห้องขังใต้ดิน เสียงฝีเท้าหนักๆ ก็พุ่งตามลงมาขวางซี่กรงเหล็กไว้ทันควัน ดวงตาคมกริบจ้องมองคุณด้วยแรงหวงแหนอันมืดมิด!',
+                      ? THREE_WAY_CLASH_COPY.homeCaughtSafehouseText
+                      : THREE_WAY_CLASH_COPY.homeCaughtCellText,
                     undefined,
                     isSafehouseDest
                       ? '🔥 หลบหนีออกจากจุดปะทะ → โรงฝึกนักล่าร้าง'
@@ -9140,8 +9049,8 @@ export function VisualNovelEngine({
                       '🕯️',
                       '🕯️ หลบหนีออกจากจุดปะทะ → โบสถ์โอเดียน',
                       statsRef.current.dwellerDeceased
-                        ? 'คุณวิ่งฝ่าหมอกหนามาถึงโถงโบสถ์โอเดียนจนพ้นระยะคมดาบของทั้งสองคน กลิ่นกำยานจางๆ ช่วยให้คุณได้พักหายใจห่างไกลจากสวนร้างหลังโบสถ์'
-                        : 'คุณผลักบานประตูไม้เข้าสู่โบสถ์โอเดียนได้อย่างปลอดภัย! แสงตะเกียงและกลิ่นกำยานของลุงผู้ดูแลโบสถ์ช่วยกันอสูรและเสียงปะทะด้านนอกออกไปจนหมดสิ้น'
+                        ? THREE_WAY_CLASH_COPY.chapelDeadText
+                        : THREE_WAY_CLASH_COPY.chapelAliveText
                     ),
                 },
                 {
@@ -9152,7 +9061,7 @@ export function VisualNovelEngine({
                       'หนีมาหลบที่คลินิกของไอโอเซฟกาสำเร็จ!',
                       '🏥',
                       "🏥 หลบหนีออกจากจุดปะทะ → คลินิกของไอโอเซฟกา",
-                      'คุณเร่งฝีเท้าลัดเลาะตรอกหินมาจนถึงคลินิกของไอโอเซฟกาและปิดประตูลงกลอนแน่นหนา ทิ้งเสียงปะทะของนักล่าทั้งสองไว้เบื้องหลังอย่างสิ้นเชิง'
+                      THREE_WAY_CLASH_COPY.clinicText
                     ),
                 },
                 {
@@ -9163,11 +9072,11 @@ export function VisualNovelEngine({
                       'หนีลัดเลาะเข้าสู่ตรอกมืดแห่งยาร์นัมแล้ว!',
                       '🌑',
                       '🌑 หลบหนีออกจากจุดปะทะ → ตรอกมืดแห่งยาร์นัม',
-                      'คุณแทรกตัวหายเข้าไปในเงามืดระหว่างตึกเก่าแก่ของตรอกยาร์นัม ทิ้งระยะห่างจากสวนร้างหลังโบสถ์และสายตาของทั้ง Male Hunter และ Bloody Crow ได้สำเร็จ'
+                      THREE_WAY_CLASH_COPY.alleysText
                     ),
                 },
               ],
-              '🏃 เมนูเลือกสถานที่หลบหนีทันที',
+              THREE_WAY_CLASH_COPY.escapeMenuEventTag,
               badges
             );
             return;
@@ -10095,7 +10004,7 @@ export function VisualNovelEngine({
 
     if (hasSedative || hasNectar) {
       lockdownChoices.push({
-        text: `ใช้ยาระงับประสาท / น้ำอมฤตดอกลูเมน (${sedativeTotal}) ผสมน้ำให้เขาดื่มเพื่อสงบสติ`,
+        text: HUNTER_EXPLORATION_LOCKDOWN_DATA.sedative.getChoiceText(sedativeTotal),
         action: () => {
           setStats((prev) => ({
             ...prev,
@@ -10110,22 +10019,22 @@ export function VisualNovelEngine({
                   : prev.inventory.lumenNectar,
             },
           }));
-          const delta: Partial<GameStats> = { obsession: -8, guardedness: -4, sanity: 4 };
+          const delta = HUNTER_EXPLORATION_LOCKDOWN_DATA.sedative.delta;
           ch(delta);
-          showToast('ใช้ยาระงับประสาทกล่อมนักล่าสำเร็จ!', '🧪');
+          showToast(HUNTER_EXPLORATION_LOCKDOWN_DATA.sedative.toast, '🧪');
           openResultReading(
             'นักล่าปริศนา',
-            'เขายอมรับแก้วน้ำมาดื่มอย่างว่าง่าย ก่อนลมหายใจจะผ่อนช้าลงและแผ่นหลังกว้างยอมหลบทางออกจากหน้าประตูเหล็กชั่วคราว\n\n"...รีบกลับมา... ข้าจะรออยู่ตรงนี้"',
+            HUNTER_EXPLORATION_LOCKDOWN_DATA.sedative.outcomeText,
             [
               {
-                text: 'อาศัยจังหวะที่เขาสงบลง แอบเปิดประตูออกไปข้างนอก',
+                text: HUNTER_EXPLORATION_LOCKDOWN_DATA.sedative.proceedChoice,
                 action: () => {
                   closeResultReading();
                   setShowExploration(true);
                 },
               },
             ],
-            '🔒 กักขังหน่วงเหนี่ยว: ใช้ยาระงับประสาท',
+            HUNTER_EXPLORATION_LOCKDOWN_DATA.sedative.eventTag,
             computeStatBadges(delta)
           );
         },
@@ -10135,46 +10044,38 @@ export function VisualNovelEngine({
     const isSafehouseLock = Boolean(cur.hunterBetrayedChurch);
     lockdownChoices.push(
       {
-        text: 'เกลี้ยกล่อมเสียงเรียบ: "ข้าแค่ไปเก็บสมุนไพรมารักษาเจ้า แล้วจะรีบกลับมาก่อนฟ้ามืด"',
+        text: HUNTER_EXPLORATION_LOCKDOWN_DATA.persuade.choiceText,
         action: () => {
           const curNow = statsRef.current;
           const success = curNow.guardedness <= 55 || Math.random() < 0.52;
           if (success) {
-            const delta: Partial<GameStats> = { obsession: -3, intimacy: 3, guardedness: -2 };
+            const delta = HUNTER_EXPLORATION_LOCKDOWN_DATA.persuade.successDelta;
             ch(delta);
             openResultReading(
               'นักล่าปริศนา',
-              isSafehouseLock
-                ? 'เขากัดฟันนิ่งมองลึกเข้ามาในตาคุณครู่ยาว ก่อนจะลดมือลงจากกลอนประตูไม้ของโรงฝึกอย่างฝืนใจ\n\n"...ได้ แต่ระวังพวก The Choir กับ Alfred ให้ดี หากเจ้าเลยเวลากลับแม้แต่นิดเดียว ข้าจะตามไปรับเจ้ากลับมาเอง"'
-                : 'เขากัดฟันนิ่งมองลึกเข้ามาในตาคุณครู่ยาว ก่อนจะลดมือลงจากลูกกรงเหล็กอย่างฝืนใจ\n\n"...ได้ แต่ถ้าเจ้าเลยเวลากลับแม้แต่นิดเดียว ข้าจะตามไปลากตัวเจ้ากลับมาเอง"',
+              HUNTER_EXPLORATION_LOCKDOWN_DATA.persuade.getSuccessText(isSafehouseLock),
               [
                 {
-                  text: isSafehouseLock
-                    ? 'ก้าวออกจากโรงฝึกตามคำสัญญา'
-                    : 'ก้าวออกจากห้องขังตามคำสัญญา',
+                  text: HUNTER_EXPLORATION_LOCKDOWN_DATA.persuade.getSuccessProceedChoice(
+                    isSafehouseLock
+                  ),
                   action: () => {
                     closeResultReading();
                     setShowExploration(true);
                   },
                 },
               ],
-              isSafehouseLock
-                ? '🔥 รั้งตัวในโรงฝึก: เกลี้ยกล่อมสำเร็จ'
-                : '🔒 กักขังหน่วงเหนี่ยว: เกลี้ยกล่อมสำเร็จ',
+              HUNTER_EXPLORATION_LOCKDOWN_DATA.persuade.getSuccessEventTag(isSafehouseLock),
               computeStatBadges(delta)
             );
           } else {
-            const delta: Partial<GameStats> = { obsession: 3, guardedness: 2 };
+            const delta = HUNTER_EXPLORATION_LOCKDOWN_DATA.persuade.failDelta;
             ch(delta);
             openResultReading(
               'นักล่าปริศนา',
-              isSafehouseLock
-                ? 'แขนแกร่งยังคงขวางหน้าประตูไม้โรงฝึกไว้แน่น ไม่มีทีท่าจะหลีกทางให้แม้แต่น้อย ก่อนเขาจะหยิบยาสมุนไพรและผ้าห่มมาวางไว้ให้ตรงมุมโต๊ะ\n\n"...ไม่ ข้างนอกพวกศาสนจักรกำลังไล่ล่าเราอยู่ อยู่ในนี้ซะ ข้าจะออกไปหาของให้เจ้าเอง"'
-                : 'แขนแกร่งยังคงขวางหน้าซี่กรงเหล็กไว้แน่น ไม่มีทีท่าจะหลีกทางให้แม้แต่น้อย ก่อนเขาจะเลื่อนห่อยากับผ้าห่มลอดลูกกรงเข้ามาวางไว้ให้\n\n"...ไม่ ข้าไม่เชื่อแล้ว อยู่ในนี้ซะ ข้าหาของให้เจ้าเอง"',
+              HUNTER_EXPLORATION_LOCKDOWN_DATA.persuade.getFailText(isSafehouseLock),
               buildHunterDignityChoices('lockdown', 'นักล่าปริศนา'),
-              isSafehouseLock
-                ? '🔥 รั้งตัวในโรงฝึก: ถูกปฏิเสธ'
-                : '🔒 กักขังหน่วงเหนี่ยว: ถูกปฏิเสธ',
+              HUNTER_EXPLORATION_LOCKDOWN_DATA.persuade.getFailEventTag(isSafehouseLock),
               computeStatBadges(delta),
               false,
               true,
@@ -10184,47 +10085,37 @@ export function VisualNovelEngine({
         },
       },
       {
-        text: isSafehouseLock
-          ? 'รอจังหวะที่เขาหันไปดูช่องหน้าต่างแล้วรีบลอบออกทางหลังโรงฝึก'
-          : 'เบี่ยงเบนความสนใจด้วยเสียงจากทางเดินแล้วรีบลอบหนีออกไป',
+        text: HUNTER_EXPLORATION_LOCKDOWN_DATA.sneak.getChoiceText(isSafehouseLock),
         action: () => {
-          const delta: Partial<GameStats> = { obsession: 5, guardedness: 4, sanity: -4, hp: -5 };
+          const delta = HUNTER_EXPLORATION_LOCKDOWN_DATA.sneak.delta;
           ch(delta);
           openResultReading(
             'ผู้บรรยาย',
-            isSafehouseLock
-              ? 'คุณอาศัยจังหวะที่เขาเพ่งมองหน่วยลาดตระเวนนอกหน้าต่าง ค่อยๆ เปิดช่องทางลับหลังโรงฝึกนักล่าร้างหลบออกไปท่ามกลางสายหมอกได้สำเร็จ!'
-              : 'คุณปัดถาดยาโลหะกลิ้งไปในมุมมืดจนเสียงดังก้อง ชั่ววินาทีที่นักล่าหันขวับไปทางซี่กรง คุณรีบเบียดตัวแทรกผ่านช่องประตูด้านข้างหลบหนีออกมาได้สำเร็จ!\n\nเสียงคำรามต่ำและรอยเท้าหนักๆ ดังไล่หลังมาจางๆ จากใต้ห้องขัง',
+            HUNTER_EXPLORATION_LOCKDOWN_DATA.sneak.getOutcomeText(isSafehouseLock),
             [
               {
-                text: 'รีบหนีออกไปเลือกสถานที่สำรวจข้างนอก',
+                text: HUNTER_EXPLORATION_LOCKDOWN_DATA.sneak.proceedChoice,
                 action: () => {
                   closeResultReading();
                   setShowExploration(true);
                 },
               },
             ],
-            isSafehouseLock
-              ? '🔥 ลอบออกจากโรงฝึกนักล่าร้างสำเร็จ'
-              : '🔒 กักขังหน่วงเหนี่ยว: ลอบหนีสำเร็จ',
+            HUNTER_EXPLORATION_LOCKDOWN_DATA.sneak.getEventTag(isSafehouseLock),
             computeStatBadges(delta)
           );
         },
       },
       {
-        text: isSafehouseLock
-          ? 'ยอมถอยกลับไปนั่งข้างเตาผิงเงียบๆ เพื่อให้เขาคลายความกังวล'
-          : 'ยอมถอยกลับไปนั่งบนเตียงฟางเงียบๆ เพื่อไม่ให้เขาคลั่งไปกว่านี้',
+        text: HUNTER_EXPLORATION_LOCKDOWN_DATA.stay.getChoiceText(isSafehouseLock),
         action: () => {
-          const delta: Partial<GameStats> = { obsession: -2, guardedness: -2, sanity: 2 };
+          const delta = HUNTER_EXPLORATION_LOCKDOWN_DATA.stay.delta;
           ch(delta);
           openResultReading(
             'นักล่าปริศนา',
-            'เมื่อเห็นคุณยอมถอยกลับเข้าไปในมุมสงบ ความตึงเครียดบนบ่าของเขาก็ค่อยๆ ลดลงเล็กน้อย\n\n"...ดี อยู่ที่นี่ ปลอดภัยที่สุดแล้ว"',
+            HUNTER_EXPLORATION_LOCKDOWN_DATA.stay.outcomeText,
             undefined,
-            isSafehouseLock
-              ? '🔥 รั้งตัวในโรงฝึก: ยอมอยู่ด้วยกัน'
-              : '🔒 กักขังหน่วงเหนี่ยว: ยอมอยู่ในห้องขัง',
+            HUNTER_EXPLORATION_LOCKDOWN_DATA.stay.getEventTag(isSafehouseLock),
             computeStatBadges(delta)
           );
         },
@@ -10233,13 +10124,9 @@ export function VisualNovelEngine({
 
     openResultReading(
       'นักล่าปริศนา',
-      isSafehouseLock
-        ? 'ทันทีที่คุณเอื้อมมือแตะกลอนประตูไม้ของโรงฝึกนักล่าร้าง ร่างสูงใหญ่ในชุดโค้ทสีดำก็ก้าวมาขวางทางออกไว้ทันที แววตาคมกริบเต็มไปด้วยความหวงแหนและเป็นห่วงอย่างปิดไม่มิด\n\n"...จะออกไปไหน? พวก Alfred กับ The Choir กำลังควานหาเราทั่วเมือง ข้าไม่ยอมให้เจ้าออกไปเสี่ยงอันตรายคนเดียวเด็ดขาด"'
-        : 'ทันทีที่คุณเอื้อมมือแตะลูกกรงเหล็ก ร่างสูงใหญ่ในชุดโค้ทสีดำก็ก้าวพรวดมาขวางทางออกไว้เต็มตัว กลิ่นเหล็กเย็นและแรงกดดันอันมืดมิดแผ่ซ่านจนแทบหายใจไม่ออก\n\n"...จะไปไหน? ข้ายังไม่เคยอนุญาตให้เจ้าก้าวออกไปจากห้องนี้ ข้างนอกนั่นมันอันตราย—และข้าไม่ยอมให้ใครหน้าไหนแตะต้องตัวเจ้าทั้งนั้น"',
+      HUNTER_EXPLORATION_LOCKDOWN_DATA.getIntroText(isSafehouseLock),
       lockdownChoices,
-      isSafehouseLock
-        ? '🔥 นักล่ารั้งตัวไว้ในโรงฝึก (เสี่ยงถูกศาสนจักรไล่ล่า)'
-        : '🔒 กักขังหน่วงเหนี่ยว (Yandere Lockdown)'
+      HUNTER_EXPLORATION_LOCKDOWN_DATA.getIntroEventTag(isSafehouseLock)
     );
   };
 
@@ -10264,21 +10151,21 @@ export function VisualNovelEngine({
         return;
       }
       openResultReading(
-        cur.dwellerDeceased ? 'ผู้บรรยาย' : 'ผู้ดูแลโบสถ์โอเดียน (Oedon Chapel Dweller)',
+        cur.dwellerDeceased ? 'ผู้บรรยาย' : DWELLER_GIFT_COPY.speaker,
         cur.dwellerDeceased
-          ? 'คุณลอบกลับเข้าสู่โบสถ์โอเดียนอันเงียบสงัด กลิ่นกำยานจางหายเหลือเพียงความหนาวเหน็บ...'
-          : '"อ๊ะ... กลับมาแล้วเหรอ รีบมาหลบหลังแท่นบูชานี่เร็วเข้า ข้างนอกพวกนักบวชยังเดินตรวจตราอยู่เลย..."',
+          ? FUGITIVE_CHAPEL_RETURN_COPY.deceasedText
+          : FUGITIVE_CHAPEL_RETURN_COPY.aliveText,
         [
           {
-            text: 'พักซ่อนตัวเงียบๆ หลังแท่นบูชา',
+            text: FUGITIVE_CHAPEL_RETURN_COPY.hideChoice,
             action: () => closeResultReading(),
           },
           {
-            text: 'ขอยอมมอบตัวกลับห้องขังใต้ดิน (เลิกหลบหนี)',
+            text: FUGITIVE_CHAPEL_RETURN_COPY.surrenderChoice,
             action: () => handleSurrenderToCell(),
           },
         ],
-        `🕯️ ที่ซ่อนผู้หลบหนี: โบสถ์โอเดียน (ระแวงศาสนจักร ${cur.churchSuspicion}/100)`
+        FUGITIVE_CHAPEL_RETURN_COPY.getTag(cur.churchSuspicion)
       );
       return;
     }
@@ -10303,48 +10190,42 @@ export function VisualNovelEngine({
         if (rescuer === 'hunter') {
           setCurrentPose('yandere');
           triggerImpactFX('clash', true, 'sawCleaver', 'chikage');
-          const delta: Partial<GameStats> = { obsession: 4, crowObsession: 3, sanity: -3 };
-          ch(delta);
+          ch(CROW_RETURN_LOCKDOWN_DATA.hunterRescueDelta);
           openResultReading(
             'นักล่าปริศนา',
-            'ก่อนที่อีกาโลหิตจะฉุดรั้งคุณไปไกลกว่านี้ เสียงเหล็กกระแทกซุ้มหินก็ดังสนั่นจากด้านหลัง ร่างของนักล่าห้องขังแกะรอยตามมาถึงอย่างรวดเร็ว! เขากระชากข้อมือคุณออกจากเงาขนนกอีกาและพาตัวกลับเข้าห้องขังใต้ดินทันที\n\n"...หมดเวลาหนีเที่ยวของเจ้าแล้ว กลับลงไปซะ"\n(เวลาล่วงเลยเข้าสู่ช่วงเวลาถัดไป: ' +
-              nextPhaseStats.timePhase +
-              ')',
+            CROW_RETURN_LOCKDOWN_DATA.getHunterRescueText(nextPhaseStats.timePhase),
             undefined,
-            '🔒 อีกาโลหิตรั้งตัว · นักล่าแกะรอยพากลับ',
-            computeStatBadges(delta)
+            CROW_RETURN_LOCKDOWN_DATA.hunterRescueTag,
+            computeStatBadges(CROW_RETURN_LOCKDOWN_DATA.hunterRescueDelta)
           );
         } else {
           setCurrentPose('guard');
           audioManager.playBell();
-          const delta: Partial<GameStats> = { crowObsession: 4, churchSuspicion: 4, sanity: -2 };
-          ch(delta);
+          ch(CROW_RETURN_LOCKDOWN_DATA.alfredRescueDelta);
           openResultReading(
-            'อีกาโลหิตแห่งเคนเฮิร์สต์',
-            'เสียงฝีเท้าและประกายแสงตะเกียงจากหน่วยสอดแนมของอัลเฟรดที่ซุ่มจับตาอยู่แถวตรอกด้านนอกดังใกล้เข้ามา อีกาโลหิตสบถเบาๆ ในลำคอก่อนจะจำใจคลายข้อมือคุณออกอย่างอาลัยอาวรณ์\n\n"...ชิ สุนัขสอดแนมของศาสนจักรจมูกไวเสียนี่ รีบกลับลงไปก่อนที่มันจะเห็นตัวเจ้าข้างนอก คราวหน้าข้าไม่ปล่อยเจ้ากลับง่ายๆ แน่"\n(เวลาล่วงเลยเข้าสู่ช่วงเวลาถัดไป: ' +
-              nextPhaseStats.timePhase +
-              ')',
+            CROW_RETURN_LOCKDOWN_DATA.introSpeaker,
+            CROW_RETURN_LOCKDOWN_DATA.getAlfredRescueText(nextPhaseStats.timePhase),
             undefined,
-            '🔒 อีกาโลหิตรั้งตัว · อัลเฟรดสอดแนมอยู่ด้านนอก',
-            computeStatBadges(delta)
+            CROW_RETURN_LOCKDOWN_DATA.alfredRescueTag,
+            computeStatBadges(CROW_RETURN_LOCKDOWN_DATA.alfredRescueDelta)
           );
         }
       };
 
       openResultReading(
-        'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        'ทันทีที่คุณหันหลังเตรียมลอบกลับสู่ห้องขังใต้ดิน มือสวมถุงมือเกราะเย็นเฉียบก็คว้าข้อมือคุณรั้งไว้แน่นจนไม่อาจขยับหนีได้ ดวงตาสีแดงทับทิมจับจ้องคุณอย่างดื้อดึงและหวงแหน\n\n"...คิดจะเดินกลับไปหาไอ้หมาเฝ้ากรงนั่นอีกแล้วงั้นรึ? ข้าไม่ปล่อยเจ้ากลับไปหรอก คืนนี้เจ้าต้องอยู่กับข้า..."',
+        CROW_RETURN_LOCKDOWN_DATA.introSpeaker,
+        CROW_RETURN_LOCKDOWN_DATA.introText,
         [
           {
-            text: 'พยายามดิ้นรั้งรอจังหวะ — เสียงฝีเท้าหนักๆ ดังพุ่งเข้ามา (นักล่าห้องขังแกะรอยตามมา)',
+            text: CROW_RETURN_LOCKDOWN_DATA.hunterRescueChoice,
             action: () => finishCrowLockdown('hunter'),
           },
           {
-            text: 'กระซิบเตือนเขาถึงเงาสอดแนมด้านนอก — อัลเฟรดกำลังจับตาดูอยู่แถวนี้!',
+            text: CROW_RETURN_LOCKDOWN_DATA.alfredRescueChoice,
             action: () => finishCrowLockdown('alfred'),
           },
         ],
-        '🔒 กักขังหน่วงเหนี่ยว: อีกาโลหิตไม่ยอมปล่อย'
+        CROW_RETURN_LOCKDOWN_DATA.introEventTag
       );
       return;
     }
@@ -10377,8 +10258,8 @@ export function VisualNovelEngine({
         openResultReading(
           'นักล่าปริศนา',
           isSafehouse
-            ? 'นักล่าเดินตามคุณกลับเข้าสู่โรงฝึกนักล่าร้าง ก่อนจะลงกลอนประตูไม้หนักอย่างแน่นหนาและเติมฟืนลงในเตาผิง\n\n"...กลับมาถึงที่ปลอดภัยแล้ว รีบเช็ดรองเท้าและผิงไฟพักผ่อนซะ ก่อนที่หน่วยไล่ล่าของศาสนจักรจะตามรอยมา"'
-            : 'นักล่าเดินตามคุณลงบันไดหินกลับเข้าสู่ห้องขังใต้ดิน ก่อนจะดึงประตูเหล็กปิดลงอย่างเงียบเชียบ\n\n"...กลับมาถึงแล้ว รีบเช็ดรองเท้าและพักผ่อนซะ ก่อนที่เวรยามศาสนจักรจะเดินผ่านมาทางนี้"',
+            ? HUNTER_RETURN_HOME_COPY.escortedSafehouse
+            : HUNTER_RETURN_HOME_COPY.escortedCell,
           undefined,
           isSafehouse ? '🔥 กลับสู่โรงฝึกนักล่าร้างพร้อมนักล่า' : '🛡️ กลับสู่ห้องขังใต้ดินพร้อมนักล่า'
         );
@@ -10422,9 +10303,7 @@ export function VisualNovelEngine({
 
       openResultReading(
         'ผู้บรรยาย',
-        isSafehouse
-          ? 'คุณลอบเดินผ่านตรอกหมอกกลับเข้าสู่โรงฝึกนักล่าร้างอันอบอุ่นและปิดประตูลงกลอนอย่างระมัดระวัง...'
-          : 'คุณลอบปีนบันไดหินลงจากความมืดมิดด้านบน กลับเข้าสู่ห้องขังใต้ดินอันเงียบสงัดอย่างระมัดระวัง...'
+        isSafehouse ? HUNTER_RETURN_HOME_COPY.soloSafehouse : HUNTER_RETURN_HOME_COPY.soloCell
       );
     };
 
@@ -10441,16 +10320,16 @@ export function VisualNovelEngine({
     ) {
       setCrowPoseOverride('arrogant');
       openResultReading(
-        'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        'เมื่อเห็นคุณชะงักฝีเท้าเตรียมหันหลังกลับลงบันไดหินไปยังห้องขังใต้ดิน เสียงหัวเราะแผ่วเบาปนรู้ทันก็ดังลอดหน้ากากเหล็กสีเงินออกมา\n\n"หมดแรงแล้วสินะ... เจ้ากำลังจะกลับลงไปในกรงขังใต้ดินของสุนัขรับใช้ศาสนจักรนั่นใช่ไหม? ระวังตัวไว้เถิด ข้าจะคอยเฝ้ามองเจ้าอยู่ไม่ไกล"',
+        CROW_RETURN_LOCKDOWN_DATA.introSpeaker,
+        CROW_RETURN_LOCKDOWN_DATA.farewellText,
         [
           {
-            text: 'ก้าวลงบันไดหินกลับสู่ห้องขังใต้ดิน',
+            text: CROW_RETURN_LOCKDOWN_DATA.farewellChoice,
             action: () =>
               completeReturnToCell(wasOutsideNow, true, lastLocationNow, false),
           },
         ],
-        '🌙 คำรั้งท้ายของอีกาโลหิต'
+        CROW_RETURN_LOCKDOWN_DATA.farewellTag
       );
       return;
     }
@@ -10740,54 +10619,37 @@ export function VisualNovelEngine({
 
     if (
       isExitHardLocked ||
-      (fourthWallStage >= 2 &&
+      (isFourthWallConditionMet(stats) &&
+        fourthWallStage >= 2 &&
         activeCompanion === 'hunter' &&
         stats.isHunterPresent &&
         !exitAttemptIntercepted)
     ) {
       const isCrowTarget = isCrowHardLocked;
+      const intercept = buildExitInterceptPayload(isCrowTarget, realClock);
       setExitAttemptIntercepted(true);
       setFourthWallDirectGaze(true);
       triggerImpactFX('crimson', true);
 
-      const nowHour = new Date().getHours();
-      const isDaytimeNow = nowHour >= 6 && nowHour < 18;
       openResultReading(
-        isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
-        isCrowTarget
-          ? `ปลายดาบชิคาเงะตวัดขวางความเงียบจนสั่นไหว นัยน์ตาใต้หน้ากากเหล็กจ้องตรงมาที่คุณนิ่งๆ\n\n${
-              isDaytimeNow
-                ? `"เวลาป่านนี้ (${realClock} น.) แล้วยังจะรีบออกไปข้างนอกอีกหรือ? ไม่ต้องหันหลัง... จิตใจของเจ้ากำลังลอยไปอยู่ที่โลกอื่นอีกแล้วใช่ไหม?"`
-                : `"ดึกขนาดนี้ (${realClock} น.) แล้วยังจะรีบไปไหนอีก? ไม่ต้องหันหลัง... จิตใจของเจ้ากำลังลอยไปอยู่ที่โลกอื่นอีกแล้วใช่ไหม?"`
-            }`
-          : `เขากระชากแขนเสื้อโค้ทจนซอว์คลีฟเวอร์ครูดพื้นหินดังสนั่น นัยน์ตาสีเลือดจ้องตรงมาที่คุณ\n\n${
-              isDaytimeNow
-                ? `"เวลาป่านนี้ (${realClock} น.) แล้วยังจะรีบออกไปข้างนอกอีกหรือ? อย่าเพิ่งทิ้งข้าไว้ในความมืดคนเดียวสิ..."`
-                : `"ดึกขนาดนี้ (${realClock} น.) แล้วยังจะรีบไปไหนอีก? อย่าเพิ่งทิ้งข้าไว้ในความมืดคนเดียวสิ..."`
-            }`,
+        intercept.speaker,
+        intercept.introText,
         [
           {
-            text: isCrowTarget
-              ? 'น้อมรับพันธนาการโลหิต (ยอมอยู่ต่อกับเขา)'
-              : 'กลับเข้าสู่อ้อมอกห้องขัง (ยอมอยู่ต่อกับเขา)',
+            text: intercept.stayChoiceText,
             action: () => {
-              const delta = isCrowTarget
-                ? { crowObsession: 6, crowIntimacy: 4 }
-                : { obsession: 6, intimacy: 4 };
-              ch(delta);
+              ch(intercept.stayDelta);
               openResultReading(
-                isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
-                isCrowTarget
-                  ? '"หึ... นั่นแหละคือการตัดสินใจที่คู่ควร สายโลหิตของเราจะไม่มีวันแยกจากกัน"'
-                  : '"ดี... วางนิ้วไว้ตรงนั้นแหละ อย่าได้คิดหันหลังให้ข้าอีก"',
+                intercept.speaker,
+                intercept.stayOutcomeText,
                 undefined,
-                `👁️ สายตาในความมืด · ${realClock} น.`,
-                computeStatBadges(delta)
+                intercept.stayTag,
+                computeStatBadges(intercept.stayDelta)
               );
             },
           },
           {
-            text: 'ฝืนเดินจากไป (กลับสู่หน้าหลัก)',
+            text: intercept.leaveChoiceText,
             action: () => {
               if (!isExitHardLocked) {
                 onReturnToTitle();
@@ -10816,33 +10678,26 @@ export function VisualNovelEngine({
                 });
 
                 openResultReading(
-                  isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
-                  isCrowTarget
-                    ? '"น่าขันสิ้นดี... เจ้าไม่มีวันตัดขาดสายโลหิตที่เชื่อมระหว่างเราได้หรอก... ปุ่มพวกนั้นมันใช้ไม่ได้ผลกับข้าอีกต่อไปแล้ว..."'
-                    : '"...คิดจะหนีข้าไปง่ายๆ อย่างนั้นรึ... ปุ่มพวกนั้นมันใช้ไม่ได้ผลกับข้าอีกต่อไปแล้ว..."',
+                  intercept.speaker,
+                  intercept.hijackText,
                   [
                     {
-                      text: 'ยอมจำนนอยู่กับข้า',
-                      hijackedText: 'ยอมจำนนอยู่กับข้า',
+                      text: intercept.surrenderChoiceText,
+                      hijackedText: intercept.surrenderChoiceText,
                       action: () => {
-                        const surrenderDelta = isCrowTarget
-                          ? { crowObsession: 5, crowIntimacy: 4 }
-                          : { obsession: 5, intimacy: 4 };
-                        ch(surrenderDelta);
+                        ch(intercept.surrenderDelta);
                         openResultReading(
-                          isCrowTarget ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา',
-                          isCrowTarget
-                            ? '"จงอยู่ที่นี่กับข้าตลอดไปเถิด... ท่านเป็นของข้าเพียงผู้เดียว"'
-                            : '"ดีมาก... อยู่ตรงนี้ในห้องขังกับข้า ห้ามคิดหนีไปไหนอีกเป็นอันขาด"',
+                          intercept.speaker,
+                          intercept.surrenderOutcomeText,
                           undefined,
-                          `🔒 พันธนาการไร้ทางหนี · ${realClock} น.`,
-                          computeStatBadges(surrenderDelta),
+                          intercept.surrenderTag,
+                          computeStatBadges(intercept.surrenderDelta),
                           true
                         );
                       },
                     },
                   ],
-                  `⚠️ CONNECTION HIJACKED · ไม่สามารถตัดการเชื่อมต่อได้`,
+                  intercept.hijackTag,
                   undefined,
                   true
                 );
@@ -10850,7 +10705,7 @@ export function VisualNovelEngine({
             },
           },
         ],
-        `⚠️ ระบบปุ่ม 'กลับหน้าหลัก' ถูกแทรกแซง · ${realClock} น.`
+        intercept.introTag
       );
       return;
     }
