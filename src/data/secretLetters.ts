@@ -1,8 +1,9 @@
 import { GameStats } from '../types/game';
+import { LORE_SECRET_LETTERS } from './loreNotes';
 
 export interface SecretLetter {
   id: string;
-  sender: 'hunter' | 'crow';
+  sender: 'hunter' | 'crow' | 'church';
   title: string;
   subtitle: string;
   deliveryNote: string;
@@ -181,6 +182,7 @@ export const SECRET_LETTERS: SecretLetter[] = [
     unlockHint: 'ปลดล็อกเมื่อความลุ่มหลงโลหิต ≥ 80',
     isUnlocked: (s) => s.crowAffinity >= 80,
   },
+  ...LORE_SECRET_LETTERS,
 ];
 
 export function getUnlockedLetters(stats: GameStats): SecretLetter[] {

@@ -7,6 +7,7 @@ import { ending27 } from './ending27';
 import { ending28 } from './ending28';
 import { ending29 } from './ending29';
 import { ending30 } from './ending30';
+import { ending32 } from './ending32';
 
 export type { EndingBuildupChoice, EndingBuildupStep };
 
@@ -19,4 +20,5 @@ export const ENDING_BUILDUPS: Record<number, EndingBuildupStep[]> = {
   28: ending28,
   29: ending29,
   30: ending30,
+  32: ending32,
 };

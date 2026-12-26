@@ -172,6 +172,30 @@ export function computeStatBadges(
       isSecret: true,
     });
   }
+  if (delta.choirAffinity !== undefined && delta.choirAffinity !== 0) {
+    badges.push({
+      key: 'choirAffinity',
+      label: 'ความเข้ากันกับ The Choir',
+      delta: delta.choirAffinity,
+      isSecret: true,
+    });
+  }
+  if (delta.choirControl !== undefined && delta.choirControl !== 0) {
+    badges.push({
+      key: 'choirControl',
+      label: 'การควบคุมของ The Choir',
+      delta: delta.choirControl,
+      isSecret: true,
+    });
+  }
+  if (delta.choirInsightDependence !== undefined && delta.choirInsightDependence !== 0) {
+    badges.push({
+      key: 'choirInsightDependence',
+      label: 'การพึ่งพาโลหิตกันคลั่ง',
+      delta: delta.choirInsightDependence,
+      isSecret: true,
+    });
+  }
   return badges;
 }
 

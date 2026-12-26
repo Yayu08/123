@@ -290,6 +290,10 @@ export const INITIAL_GAME_STATS: GameStats = {
   lastHuntGiftDayHunter: -99,
   lastHuntGiftDayCrow: -99,
   lastVisitedCrowDay: -99,
+  choirAffinity: 0,
+  choirControl: 0,
+  choirInsightDependence: 0,
+  lastChoirVisitDay: -99,
   oathAccepted: null,
   salineCharges: 4,
   chapelTrust: 0,
@@ -458,6 +462,21 @@ export function normalizeLoadedStats(rawStats: Partial<GameStats>): GameStats {
       typeof rawStats.lastHuntGiftDayCrow === 'number' ? rawStats.lastHuntGiftDayCrow : -99,
     lastVisitedCrowDay:
       typeof rawStats.lastVisitedCrowDay === 'number' ? rawStats.lastVisitedCrowDay : -99,
+    choirAffinity:
+      typeof rawStats.choirAffinity === 'number' && Number.isFinite(rawStats.choirAffinity)
+        ? Math.max(0, Math.min(100, Math.round(rawStats.choirAffinity)))
+        : 0,
+    choirControl:
+      typeof rawStats.choirControl === 'number' && Number.isFinite(rawStats.choirControl)
+        ? Math.max(0, Math.min(100, Math.round(rawStats.choirControl)))
+        : 0,
+    choirInsightDependence:
+      typeof rawStats.choirInsightDependence === 'number' &&
+      Number.isFinite(rawStats.choirInsightDependence)
+        ? Math.max(0, Math.min(100, Math.round(rawStats.choirInsightDependence)))
+        : 0,
+    lastChoirVisitDay:
+      typeof rawStats.lastChoirVisitDay === 'number' ? rawStats.lastChoirVisitDay : -99,
     oathAccepted:
       rawStats.oathAccepted === 'hunter' || rawStats.oathAccepted === 'crow'
         ? rawStats.oathAccepted
@@ -719,7 +738,7 @@ function persistUnlockedEndings(endings: EndingInfo[]): number[] {
   const merged = Array.from(
     new Set([
       ...existing,
-      ...endings.filter((e) => e.unlocked && e.id >= 1 && e.id <= 31).map((e) => e.id),
+      ...endings.filter((e) => e.unlocked && e.id >= 1 && e.id <= 32).map((e) => e.id),
     ])
   );
   const hasHunter = Boolean(meta.romancedHunter) || merged.some((id) => HUNTER_ENDING_IDS.includes(id));

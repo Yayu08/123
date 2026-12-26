@@ -198,6 +198,60 @@ export const STORY_FLAG_META: Record<string, StoryFlagMeta> = {
     route: 'shadow',
     impactHint: 'ลอบสังเกตการณ์การทดลองสกัดเลือดและ Saint Adeline ในหอวิจัยศาสนจักร',
   },
+  choir_stage1_seen: {
+    key: 'choir_stage1_seen',
+    label: 'The Choir ระยะที่ 1: สังเกต',
+    route: 'shadow',
+    impactHint: 'ผู้ส่งสารแห่ง The Choir เริ่มเข้ามาเก็บเลือดและบันทึกค่าความต้านทานความคลั่ง',
+  },
+  choir_stage2_seen: {
+    key: 'choir_stage2_seen',
+    label: 'The Choir ระยะที่ 2: พึ่งพา',
+    route: 'shadow',
+    impactHint: 'The Choir เริ่มพึ่งพาเลือดของคุณเพื่อมองขึ้นไปโดยไม่แตกสลาย',
+  },
+  choir_stage3_submitted: {
+    key: 'choir_stage3_submitted',
+    label: 'The Choir ระยะที่ 3: ยอมเป็นเกราะกันคลั่ง',
+    route: 'shadow',
+    impactHint: 'ยอมรับบทบาทสะพานและภาชนะเบื้องหลังกระจกขุ่นแห่งหอสูง',
+  },
+  choir_resisted_stage3: {
+    key: 'choir_resisted_stage3',
+    label: 'The Choir: ปฏิเสธการถูกกักขัง',
+    route: 'shadow',
+    impactHint: 'ขัดขืนต่อผู้ส่งสารแห่ง The Choir แต่พวกเขายังไม่ยอมปล่อยคุณไป',
+  },
+  choir_fear_acknowledged: {
+    key: 'choir_fear_acknowledged',
+    label: 'The Choir: รอยร้าวหลังผ้าคาดตา',
+    route: 'shadow',
+    impactHint: 'รับรู้ได้ถึงความหวาดหวั่นของ The Choir ต่อสิ่งที่กำลังตื่นขึ้นในเลือดคุณ',
+  },
+  heard_byrgenwerth_whisper: {
+    key: 'heard_byrgenwerth_whisper',
+    label: 'เสียงนอกประตู: ชื่อของ Byrgenwerth',
+    route: 'shadow',
+    impactHint: 'ได้ยินคนในศาสนจักรกล่าวถึงตำราเก่าของ Byrgenwerth และ Master Willem',
+  },
+  heard_mensis_warning: {
+    key: 'heard_mensis_warning',
+    label: 'เสียงนอกประตู: "อย่าให้ Mensis รู้"',
+    route: 'shadow',
+    impactHint: 'รับรู้ความหวาดกลัวที่มีต่อ School of Mensis และ Lecture Building',
+  },
+  heard_yurie_rumor: {
+    key: 'heard_yurie_rumor',
+    label: 'เสียงนอกประตู: ข่าวของ Yurie',
+    route: 'shadow',
+    impactHint: 'Yurie the Last Scholar อาจเดินทางมาเพื่อสังเกตตัวอย่างทน Insight',
+  },
+  choir_mensis_anxiety_seen: {
+    key: 'choir_mensis_anxiety_seen',
+    label: 'The Choir: อาการกังวลต่อ Mensis',
+    route: 'shadow',
+    impactHint: 'เห็นความหวาดระแวงอย่างชัดเจนของผู้ส่งสารเมื่อได้ยินชื่อ School of Mensis',
+  },
 };
 
 export function getStoryFlagLabel(flagKey: string): string {

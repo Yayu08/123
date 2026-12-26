@@ -278,6 +278,10 @@ export interface GameStats {
   secretDuelWoundedDay?: number;
   lastResearchHallDay?: number;
   choirExtractionCount?: number;
+  choirAffinity?: number;
+  choirControl?: number;
+  choirInsightDependence?: number;
+  lastChoirVisitDay?: number;
   pendingErrandRequest?: {
     from: 'hunter' | 'crow';
     itemKey:

@@ -61,7 +61,7 @@ export function BloodRitualModal({
   );
   const craftingUnlocked = isCraftingUnlocked(stats.day);
   const [mode, setMode] = useState<RitualMode>(
-    !craftingUnlocked || hunterPresentHere ? 'ministration' : 'distill'
+    hunterPresentHere ? 'ministration' : 'bottle_hunter'
   );
 
   const cainhurstBloodUnlocked = isCainhurstBloodUnlocked(stats);
@@ -137,7 +137,8 @@ export function BloodRitualModal({
 
   const selectedBloodBaseObj = bloodBases.find((b) => b.id === bloodBase);
   const selectedReagentObj = reagents.find((r) => r.id === reagent);
-  const selectedModeLocked = !craftingUnlocked && mode !== 'ministration';
+  const selectedModeLocked =
+    !craftingUnlocked && mode !== 'ministration' && mode !== 'bottle_hunter';
   const canExecuteRitual = Boolean(
     !selectedModeLocked &&
       (mode !== 'ministration' || hunterPresentHere) &&
@@ -204,38 +205,33 @@ export function BloodRitualModal({
                 <Syringe className="w-4 h-4 text-rose-400 mt-0.5 shrink-0" />
                 <div>
                   <div className="text-xs sm:text-sm font-bold">
-                    ถ่ายเลือดให้แก่นักล่าโดยตรง {!hunterPresentHere && '(ไม่อยู่)'}
+                    ถ่ายเลือดให้แก่นักล่าโดยตรง {!hunterPresentHere && '(นักล่าไม่อยู่ในห้องขัง)'}
                   </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
-                    ยื่นข้อมือให้เขารับโลหิตสดท่ามกลางความเงียบเพื่อดึงสติกลับคืน
+                    {hunterPresentHere
+                      ? 'ยื่นข้อมือให้เขารับโลหิตสดท่ามกลางความเงียบเพื่อดึงสติกลับคืน'
+                      : 'ต้องมีนักล่าอยู่ในห้องก่อนจึงจะถ่ายเลือดโดยตรงได้'}
                   </div>
                 </div>
               </button>
 
               <button
-                onClick={() => craftingUnlocked && setMode('bottle_hunter')}
-                disabled={!craftingUnlocked}
-                className={`min-h-[44px] p-3 rounded border text-left transition flex items-start space-x-2.5 ${
-                  !craftingUnlocked
-                    ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-70'
-                    : mode === 'bottle_hunter'
-                    ? 'bg-rose-950/60 border-rose-500 text-rose-100 cursor-pointer'
-                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-600 text-zinc-300 cursor-pointer'
+                onClick={() => setMode('bottle_hunter')}
+                className={`min-h-[44px] p-3 rounded border text-left transition flex items-start space-x-2.5 cursor-pointer ${
+                  mode === 'bottle_hunter'
+                    ? 'bg-rose-950/60 border-rose-500 text-rose-100'
+                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-600 text-zinc-300'
                 }`}
               >
-                {craftingUnlocked ? (
-                  <Droplet className="w-4 h-4 text-rose-300 mt-0.5 shrink-0" />
-                ) : (
-                  <Lock className="w-4 h-4 text-zinc-500 mt-0.5 shrink-0" />
-                )}
+                <Droplet className="w-4 h-4 text-rose-300 mt-0.5 shrink-0" />
                 <div>
                   <div className="text-xs sm:text-sm font-bold">
-                    ถ่ายเลือดลงขวดให้นักล่า {!craftingUnlocked && '(ปลดล็อกวันที่ 3)'}
+                    ถ่ายเลือดลงขวดเก็บไว้ (ใช้ได้ตั้งแต่วันที่ 1)
                   </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
                     {craftingUnlocked
                       ? 'บรรจุ "ขวดเลือดหมอปรุงพิเศษ" ลงขวดบรรจุโลหิตปลอดเชื้อแยกต่างหาก (ไม่ใช้ขวดเปล่าปนเปื้อนทิงเจอร์)'
-                      : 'ตู้เก็บขวดปลอดเชื้อยังถูกผนึกในสองคืนแรก'}
+                      : 'กรีดข้อมือเก็บโลหิตพิเศษลงขวดสำรอง 1 ชิ้น · -2 AP · HP -6 · สติ -1'}
                   </div>
                 </div>
               </button>
@@ -258,12 +254,12 @@ export function BloodRitualModal({
                 )}
                 <div>
                   <div className="text-xs sm:text-sm font-bold">
-                    กลั่นยาให้ Bloody Crow {!craftingUnlocked && '(ปลดล็อกวันที่ 3)'}
+                    กลั่นยาให้ Bloody Crow {!craftingUnlocked && '(ยังไม่ปลดล็อคจนถึงวันที่ 3)'}
                   </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
                     {craftingUnlocked
                       ? 'สกัด "ยาโลหิตปรุงพิเศษ" เตรียมนำไปถวายอีกาโลหิต'
-                      : 'เตากลั่นโอสถยังไม่พร้อมใช้งานในสองคืนแรก'}
+                      : 'ยังไม่ปลดล็อคจนถึงวันที่ 3 (เตากลั่นถูกผนึก)'}
                   </div>
                 </div>
               </button>
@@ -286,12 +282,12 @@ export function BloodRitualModal({
                 )}
                 <div>
                   <div className="text-xs sm:text-sm font-bold">
-                    กลั่นยาโลหิตเก็บเข้าคลัง {!craftingUnlocked && '(ปลดล็อกวันที่ 3)'}
+                    กลั่นยาโลหิตเก็บเข้าคลัง {!craftingUnlocked && '(ยังไม่ปลดล็อคจนถึงวันที่ 3)'}
                   </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
                     {craftingUnlocked
                       ? 'ปรุงโอสถโลหิตและน้ำอมฤตเก็บสำรองไว้ใช้เอง'
-                      : 'เครื่องกลั่นยังถูกศาสนจักรผนึกไว้ (เปิดวันที่ 3)'}
+                      : 'ยังไม่ปลดล็อคจนถึงวันที่ 3 (เครื่องกลั่นถูกผนึก)'}
                   </div>
                 </div>
               </button>
@@ -424,7 +420,9 @@ export function BloodRitualModal({
                   <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
                 )}
                 <span>
-                  {craftingUnlocked ? 'โต๊ะคราฟต์โอสถ (0 AP)' : 'โต๊ะคราฟต์โอสถ (ปลดล็อกวันที่ 3)'}
+                  {craftingUnlocked
+                    ? 'โต๊ะคราฟต์โอสถ (0 AP)'
+                    : 'โต๊ะคราฟต์โอสถ (ยังไม่ปลดล็อคจนถึงวันที่ 3)'}
                 </span>
               </button>
             )}
@@ -450,12 +448,16 @@ export function BloodRitualModal({
               {canExecuteRitual
                 ? stats.hunterBetrayedChurch
                   ? 'ปรุงยาและกลั่นโลหิต (-1 AP)'
+                  : mode === 'bottle_hunter'
+                  ? 'กรีดเก็บเลือดลงขวด (-2 AP)'
                   : craftingUnlocked
                   ? 'เริ่มพิธีถ่ายเลือด / สกัดโอสถ (-2 AP)'
                   : 'เริ่มพิธีถ่ายเลือด (-2 AP)'
+                : selectedModeLocked
+                ? 'ยังไม่ปลดล็อคจนถึงวันที่ 3'
                 : mode === 'ministration' && !hunterPresentHere
-                ? 'นักล่าไม่อยู่ในห้องขัง'
-                : 'สารสกัดผสมหมดแล้ว'}
+                ? 'ต้องมีนักล่าอยู่ในห้องก่อน'
+                : 'ยังไม่พบวัตถุดิบที่จำเป็น'}
             </span>
           </button>
           </div>

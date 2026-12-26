@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bookmark, Feather, Lock, Mail, MailOpen, X } from 'lucide-react';
+import { Bookmark, Feather, Lock, Mail, MailOpen, MapPin, ScrollText, X } from 'lucide-react';
 import { GameStats } from '../types/game';
 import { SECRET_LETTERS, SecretLetter } from '../data/secretLetters';
 import { getActiveStoryFlags } from '../data/storyFlags';
+import { WORLD_LOCATION_LORE } from '../data/academicShadows';
 
 interface SecretLettersModalProps {
   stats: GameStats;
@@ -15,13 +16,13 @@ export function SecretLettersModal({
   onMarkRead,
   onClose,
 }: SecretLettersModalProps) {
-  const [activeTab, setActiveTab] = useState<'hunter' | 'crow' | 'flags'>('hunter');
+  const [activeTab, setActiveTab] = useState<'hunter' | 'crow' | 'church' | 'flags' | 'locations'>('hunter');
   const readSet = useMemo(() => new Set(stats.readLetterIds || []), [stats.readLetterIds]);
   const activeFlags = useMemo(() => getActiveStoryFlags(stats.storyFlags), [stats.storyFlags]);
 
   const tabLetters = useMemo(
     () =>
-      activeTab === 'flags'
+      activeTab === 'flags' || activeTab === 'locations'
         ? []
         : SECRET_LETTERS.filter((l) => l.sender === activeTab),
     [activeTab]
@@ -39,6 +40,14 @@ export function SecretLettersModal({
     () =>
       SECRET_LETTERS.filter(
         (l) => l.sender === 'crow' && l.isUnlocked(stats) && !readSet.has(l.id)
+      ).length,
+    [stats, readSet]
+  );
+
+  const churchUnread = useMemo(
+    () =>
+      SECRET_LETTERS.filter(
+        (l) => l.sender === 'church' && l.isUnlocked(stats) && !readSet.has(l.id)
       ).length,
     [stats, readSet]
   );
@@ -114,11 +123,11 @@ export function SecretLettersModal({
         </div>
 
         {/* Tabs */}
-        <div className="grid grid-cols-3 border-b border-stone-800 bg-[#120d0e] shrink-0">
+        <div className="grid grid-cols-5 border-b border-stone-800 bg-[#120d0e] shrink-0">
           <button
             type="button"
             onClick={() => setActiveTab('hunter')}
-            className={`min-h-[44px] px-2 sm:px-3 py-2.5 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
+            className={`min-h-[44px] px-1.5 sm:px-3 py-2.5 text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
               activeTab === 'hunter'
                 ? 'border-amber-500 text-amber-200 bg-amber-950/30'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
@@ -136,7 +145,7 @@ export function SecretLettersModal({
           <button
             type="button"
             onClick={() => setActiveTab('crow')}
-            className={`px-3 py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
+            className={`px-1.5 sm:px-3 py-3 text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
               activeTab === 'crow'
                 ? 'border-rose-500 text-rose-200 bg-rose-950/30'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
@@ -153,20 +162,93 @@ export function SecretLettersModal({
 
           <button
             type="button"
+            onClick={() => setActiveTab('church')}
+            className={`px-1.5 sm:px-3 py-3 text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
+              activeTab === 'church'
+                ? 'border-slate-400 text-slate-100 bg-slate-900/60'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <ScrollText className="w-4 h-4 shrink-0" />
+            <span className="truncate">เอกสารลับ</span>
+            {churchUnread > 0 && (
+              <span className="px-1.5 py-0.5 text-[10px] font-bold bg-slate-500 text-white rounded-full">
+                {churchUnread}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
             onClick={() => setActiveTab('flags')}
-            className={`px-3 py-3 text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
+            className={`px-1.5 sm:px-3 py-3 text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
               activeTab === 'flags'
                 ? 'border-sky-500 text-sky-200 bg-sky-950/30'
                 : 'border-transparent text-stone-400 hover:text-stone-200'
             }`}
           >
             <Bookmark className="w-4 h-4 shrink-0" />
-            <span className="truncate">บันทึกเส้นเรื่อง ({activeFlags.length})</span>
+            <span className="truncate">เส้นเรื่อง ({activeFlags.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('locations')}
+            className={`px-1.5 sm:px-3 py-3 text-[11px] sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border-b-2 ${
+              activeTab === 'locations'
+                ? 'border-emerald-500 text-emerald-200 bg-emerald-950/25'
+                : 'border-transparent text-stone-400 hover:text-stone-200'
+            }`}
+          >
+            <MapPin className="w-4 h-4 shrink-0" />
+            <span className="truncate">สถานที่</span>
           </button>
         </div>
 
         {/* Body */}
-        {activeTab === 'flags' ? (
+        {activeTab === 'locations' ? (
+          <div className="flex-1 min-h-0 overflow-y-auto p-5 sm:p-6 bg-[radial-gradient(circle_at_top,rgba(18,24,28,0.45),rgba(10,8,9,0.98))]">
+            <div className="max-w-2xl mx-auto space-y-3">
+              <div className="text-xs text-stone-400 pb-2 border-b border-stone-800/80">
+                บันทึกชื่อและบรรยากาศของสถานที่สำคัญในยาร์นัม — สถานที่เงาบางแห่งยังไม่เปิดให้เดินเข้าไปสำรวจโดยตรงในตอนนี้
+              </div>
+              {WORLD_LOCATION_LORE.map((loc) => (
+                <div
+                  key={loc.id}
+                  className={`p-4 border space-y-1.5 ${
+                    loc.status === 'active'
+                      ? 'bg-emerald-950/15 border-emerald-900/50'
+                      : loc.status === 'restricted'
+                      ? 'bg-amber-950/15 border-amber-900/50'
+                      : 'bg-slate-950/60 border-slate-800/80'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <div className="text-sm font-bold text-stone-100">{loc.name}</div>
+                      <div className="text-[11px] font-mono text-stone-400">{loc.subtitle}</div>
+                    </div>
+                    <span
+                      className={`shrink-0 px-2 py-0.5 text-[10px] font-mono border ${
+                        loc.status === 'active'
+                          ? 'border-emerald-700/70 text-emerald-300 bg-emerald-950/40'
+                          : loc.status === 'restricted'
+                          ? 'border-amber-700/70 text-amber-300 bg-amber-950/40'
+                          : 'border-slate-600/70 text-slate-300 bg-slate-900/60'
+                      }`}
+                    >
+                      {loc.roleLabel}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-relaxed text-stone-300 font-serif">
+                    {loc.atmosphere}
+                  </p>
+                  <p className="text-[11px] text-stone-500 pt-1">{loc.notesHint}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : activeTab === 'flags' ? (
           <div className="flex-1 min-h-0 overflow-y-auto p-6 bg-[radial-gradient(circle_at_top,rgba(20,28,40,0.45),rgba(10,8,9,0.98))]">
             {activeFlags.length === 0 ? (
               <div className="h-full flex items-center justify-center text-center text-sm text-stone-500">
@@ -230,6 +312,8 @@ export function SecretLettersModal({
                       : isSelected
                       ? activeTab === 'crow'
                         ? 'border-rose-500/80 bg-rose-950/35 text-rose-100 cursor-pointer'
+                        : activeTab === 'church'
+                        ? 'border-slate-400/80 bg-slate-900/70 text-slate-100 cursor-pointer'
                         : 'border-amber-500/80 bg-amber-950/35 text-amber-100 cursor-pointer'
                       : 'border-stone-800 bg-stone-950/80 text-stone-300 hover:border-stone-600 cursor-pointer'
                   }`}
@@ -241,7 +325,11 @@ export function SecretLettersModal({
                       ) : !isRead ? (
                         <span
                           className={`w-2 h-2 rounded-full shrink-0 ${
-                            activeTab === 'crow' ? 'bg-rose-400' : 'bg-amber-400'
+                            activeTab === 'crow'
+                              ? 'bg-rose-400'
+                              : activeTab === 'church'
+                              ? 'bg-slate-300'
+                              : 'bg-amber-400'
                           }`}
                         />
                       ) : (
@@ -267,6 +355,8 @@ export function SecretLettersModal({
                 className={`w-full max-w-xl border p-6 md:p-8 shadow-2xl relative ${
                   selectedLetter.sender === 'crow'
                     ? 'bg-[#191114] border-rose-800/60 text-stone-200'
+                    : selectedLetter.sender === 'church'
+                    ? 'bg-[#101216] border-slate-700/70 text-stone-200'
                     : 'bg-[#181410] border-amber-800/60 text-stone-200'
                 }`}
               >
@@ -277,6 +367,8 @@ export function SecretLettersModal({
                       className={`text-[11px] font-semibold tracking-wider uppercase ${
                         selectedLetter.sender === 'crow'
                           ? 'text-rose-400'
+                          : selectedLetter.sender === 'church'
+                          ? 'text-slate-300'
                           : 'text-amber-400'
                       }`}
                     >
@@ -294,11 +386,15 @@ export function SecretLettersModal({
                     className={`w-11 h-11 shrink-0 rounded-full border-2 flex items-center justify-center shadow-lg ${
                       selectedLetter.sender === 'crow'
                         ? 'bg-rose-900 border-rose-400/70 text-rose-100'
+                        : selectedLetter.sender === 'church'
+                        ? 'bg-slate-800 border-slate-400/70 text-slate-100'
                         : 'bg-amber-900/90 border-amber-400/70 text-amber-100'
                     }`}
                   >
                     {selectedLetter.sender === 'crow' ? (
                       <Feather className="w-5 h-5" />
+                    ) : selectedLetter.sender === 'church' ? (
+                      <ScrollText className="w-5 h-5" />
                     ) : (
                       <MailOpen className="w-5 h-5" />
                     )}
@@ -314,6 +410,8 @@ export function SecretLettersModal({
                     className={`mt-8 pt-4 border-t border-stone-800/70 text-right text-sm font-serif italic ${
                       selectedLetter.sender === 'crow'
                         ? 'text-rose-300'
+                        : selectedLetter.sender === 'church'
+                        ? 'text-slate-300'
                         : 'text-amber-300'
                     }`}
                   >

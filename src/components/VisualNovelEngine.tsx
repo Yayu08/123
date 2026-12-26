@@ -281,7 +281,31 @@ import {
   ShoppingBag,
   Coins,
   FlaskConical,
+  Search,
+  BookOpen,
 } from 'lucide-react';
+import {
+  CELL_WAIT_IN_SILENCE_EVENTS,
+  CELL_INSPECT_OPTIONS,
+  resolveCellInspection,
+  getAvailableCellNotes,
+} from '../data/cellDay1Actions';
+import {
+  CHOIR_LOCK_REASON,
+  canTriggerEnding32,
+  getChoirStage,
+  getChoirStageName,
+  getCrowChoirJealousyEvent,
+  getHunterChoirJealousyEvent,
+  isChoirRouteUnlocked,
+  pickChoirEvent,
+} from '../data/choirRoute';
+import {
+  getChoirMensisReactionEvent,
+  getCrowScholarReaction,
+  getHunterScholarReaction,
+  pickCorridorWhisper,
+} from '../data/academicShadows';
 
 
 
@@ -1800,6 +1824,18 @@ export function VisualNovelEngine({
         0,
         Math.min(100, (prev.alfredFrenzy ?? 0) + (delta.alfredFrenzy || 0))
       );
+      const nextChoirAffinity = Math.max(
+        0,
+        Math.min(100, (prev.choirAffinity ?? 0) + (delta.choirAffinity || 0))
+      );
+      const nextChoirControl = Math.max(
+        0,
+        Math.min(100, (prev.choirControl ?? 0) + (delta.choirControl || 0))
+      );
+      const nextChoirInsightDependence = Math.max(
+        0,
+        Math.min(100, (prev.choirInsightDependence ?? 0) + (delta.choirInsightDependence || 0))
+      );
 
       const nextBloodEchoes = Math.max(
         0,
@@ -1836,6 +1872,9 @@ export function VisualNovelEngine({
         verminCrushed: nextVerminCrushed,
         alfredGoldArdeoActive: nextAlfredArdeo,
         alfredFrenzy: nextAlfredFrenzy,
+        choirAffinity: nextChoirAffinity,
+        choirControl: nextChoirControl,
+        choirInsightDependence: nextChoirInsightDependence,
         isHunterPresent: forceHunterHere ? true : prev.isHunterPresent,
       };
     });
@@ -4414,8 +4453,13 @@ export function VisualNovelEngine({
       } else if (deliveredLetter) {
         const letter = deliveredLetter as SecretLetter;
         const isCrow = letter.sender === 'crow';
+        const isChurch = letter.sender === 'church';
         openResultReading(
-          isCrow ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ (สาส์นลับ)' : 'นักล่าปริศนา (เศษกระดาษลับ)',
+          isCrow
+            ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ (สาส์นลับ)'
+            : isChurch
+            ? 'เอกสารลับ (ห้องขังใต้ดิน)'
+            : 'นักล่าปริศนา (เศษกระดาษลับ)',
           `${
             wasOutsideOrWithCrow
               ? 'เมื่อคุณลอบกลับเข้ามาพักผ่อนบนเตียงฟางในห้องขังใต้ดินก่อนรุ่งสาง...\n\n'
@@ -4424,7 +4468,11 @@ export function VisualNovelEngine({
             letter.signature.trim() ? `\n\n${letter.signature}` : ''
           }\n\n(การนอนหลับช่วยฟื้นฟูพลังชีวิต +20 HP, คลายความเหนื่อยล้า +6 สติ และลดความระแวง -4)${dawnBonusNote}`,
           undefined,
-          isCrow ? '🦅 อีกาคาบสาส์นมาที่หน้าต่าง' : '📜 พบเศษกระดาษสอดใต้กรงขัง',
+          isCrow
+            ? '🦅 อีกาคาบสาส์นมาที่หน้าต่าง'
+            : isChurch
+            ? '📜 พบเอกสารลับสอดใต้ประตู'
+            : '📜 พบเศษกระดาษสอดใต้กรงขัง',
           restBadges
         );
       } else if (nightVisitEvent) {
@@ -4652,8 +4700,13 @@ export function VisualNovelEngine({
       triggerSecretMilestoneEvent(secretEventTriggered);
     } else if (deliveredLetter) {
       const isCrow = deliveredLetter.sender === 'crow';
+      const isChurch = deliveredLetter.sender === 'church';
       openResultReading(
-        isCrow ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ (สาส์นลับ)' : 'นักล่าปริศนา (เศษกระดาษลับ)',
+        isCrow
+          ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ (สาส์นลับ)'
+          : isChurch
+          ? 'เอกสารลับ (ห้องขังใต้ดิน)'
+          : 'นักล่าปริศนา (เศษกระดาษลับ)',
         `${
           wasOutsideOrWithCrow
             ? isManhunt
@@ -4666,6 +4719,8 @@ export function VisualNovelEngine({
         undefined,
         isCrow
           ? '🦅 อีกาคาบสาส์นมาที่หน้าต่าง'
+          : isChurch
+          ? '📜 พบเอกสารลับสอดใต้ประตู'
           : isManhunt
           ? '📜 พบเศษกระดาษใต้ประตูโรงฝึก'
           : '📜 พบเศษกระดาษสอดใต้กรงขัง'
@@ -5510,6 +5565,16 @@ export function VisualNovelEngine({
     }
 
     // Dynamic Jealousy Check: Male Hunter notices Cainhurst scent/traces only on days the player visited/spoke with Bloody Crow
+    if (statsRef.current.storyFlags?.choir_visited_pending_hunter_jealousy) {
+      triggerHunterChoirJealousyScene();
+      return;
+    }
+
+    if (statsRef.current.storyFlags?.scholar_pending_hunter_reaction) {
+      triggerHunterScholarReactionScene();
+      return;
+    }
+
     const hunterJealousy = checkHunterJealousy({
       ...statsRef.current,
       isHunterPresent: true,
@@ -5750,12 +5815,500 @@ export function VisualNovelEngine({
     );
   };
 
+  // Day 1+ Cell Activities (Available even when Male Hunter is absent, zero Fourth Wall triggers)
+  const handleWaitInSilence = () => {
+    if (statsRef.current.ap < 1) {
+      showToast('AP ไม่เพียงพอ (ต้องใช้ -1 AP)', '⚠️');
+      return;
+    }
+    audioManager.playClick();
+    const curSnap = statsRef.current;
+    consumeAp(1, { keepHunterPresent: curSnap.isHunterPresent });
+
+    const candidateWhisper = currentLocation === 'cell' ? pickCorridorWhisper(curSnap) : null;
+    const hasUnheardWhisper =
+      candidateWhisper && !curSnap.storyFlags?.[candidateWhisper.flagKey];
+    const shouldPlayWhisper =
+      candidateWhisper && Math.random() < (hasUnheardWhisper ? 0.55 : 0.25);
+
+    if (shouldPlayWhisper && candidateWhisper) {
+      if (candidateWhisper.sfx === 'whisper') {
+        audioManager.playInsightWhisper(0.65);
+      } else {
+        audioManager.playHeartbeat();
+      }
+      setStats((prev) => ({
+        ...prev,
+        storyFlags: {
+          ...(prev.storyFlags || {}),
+          [candidateWhisper.flagKey]: true,
+          scholar_pending_hunter_reaction: true,
+          scholar_pending_crow_reaction: true,
+          ...(candidateWhisper.id === 'whisper_mensis_secret'
+            ? { scholar_pending_choir_reaction: true }
+            : {}),
+        },
+      }));
+      if (Object.keys(candidateWhisper.statDelta).length > 0) {
+        ch(candidateWhisper.statDelta);
+      }
+      openResultReading(
+        'ผู้บรรยาย',
+        candidateWhisper.text,
+        undefined,
+        candidateWhisper.eventTag,
+        computeStatBadges(candidateWhisper.statDelta)
+      );
+      return;
+    }
+
+    const picked =
+      CELL_WAIT_IN_SILENCE_EVENTS[
+        Math.floor(Math.random() * CELL_WAIT_IN_SILENCE_EVENTS.length)
+      ];
+    if (picked.sfx === 'whisper') {
+      audioManager.playInsightWhisper(0.65);
+    } else if (picked.sfx === 'heartbeat') {
+      audioManager.playHeartbeat();
+    }
+    if (Object.keys(picked.statDelta).length > 0) {
+      ch(picked.statDelta);
+    }
+    openResultReading(
+      'ผู้บรรยาย',
+      picked.text,
+      undefined,
+      picked.eventTag,
+      computeStatBadges(picked.statDelta)
+    );
+  };
+
+  const handleInspectCell = () => {
+    if (statsRef.current.ap < 1) {
+      showToast('AP ไม่เพียงพอ (ต้องใช้ -1 AP)', '⚠️');
+      return;
+    }
+    audioManager.playClick();
+    openResultReading(
+      'ผู้บรรยาย',
+      'แสงตะเกียงสั่นไหวทอดเงาซี่กรงเหล็กบนผนังหินเย็นชื้น... คุณต้องการสำรวจส่วนใดของห้องขัง? (ใช้ -1 AP เมื่อเลือกสำรวจ)',
+      CELL_INSPECT_OPTIONS.map((opt) => ({
+        text: opt.label,
+        action: () => {
+          if (statsRef.current.ap < 1) {
+            showToast('AP ไม่เพียงพอ (ต้องใช้ -1 AP)', '⚠️');
+            return;
+          }
+          audioManager.playClick();
+          const curSnap = statsRef.current;
+          consumeAp(1, { keepHunterPresent: curSnap.isHunterPresent });
+          const res = resolveCellInspection(opt.id, curSnap);
+          if (res.setFlag || res.grantItem) {
+            setStats((prev) => ({
+              ...prev,
+              storyFlags: res.setFlag
+                ? { ...(prev.storyFlags || {}), [res.setFlag]: true }
+                : prev.storyFlags,
+              inventory: res.grantItem
+                ? {
+                    ...prev.inventory,
+                    [res.grantItem.key]:
+                      (prev.inventory[res.grantItem.key] || 0) + res.grantItem.amount,
+                  }
+                : prev.inventory,
+            }));
+          }
+          if (res.grantItem) {
+            showToast(`พบไอเทม: ${res.grantItem.label}`, '📦', res.grantItem.key);
+          }
+          if (Object.keys(res.statDelta).length > 0) {
+            ch(res.statDelta);
+          }
+          openResultReading(
+            'ผู้บรรยาย',
+            res.text,
+            undefined,
+            res.eventTag,
+            computeStatBadges(res.statDelta)
+          );
+        },
+      })),
+      '🔍 สำรวจห้องขัง (-1 AP)'
+    );
+  };
+
+  const handleReadCellNotes = () => {
+    if (statsRef.current.ap < 1) {
+      showToast('AP ไม่เพียงพอ (ต้องใช้ -1 AP)', '⚠️');
+      return;
+    }
+    audioManager.playClick();
+    const notes = getAvailableCellNotes(statsRef.current);
+    const readSet = new Set(statsRef.current.readLetterIds || []);
+    openResultReading(
+      'ผู้บรรยาย',
+      `ภายในห้องขังมีเศษบันทึกและเอกสารเก่าที่พอเปิดอ่านได้ ${notes.length} ชิ้น เลือกอ่านหนึ่งชิ้น (ใช้ -1 AP · อ่านครั้งแรกได้ Insight +1 ถึง +2):`,
+      notes.map((note) => {
+        const alreadyRead = readSet.has(note.id);
+        return {
+          text: `${note.title}${alreadyRead ? ' (เคยอ่านแล้ว)' : ` (+${note.firstReadInsight} Insight)`}`,
+          action: () => {
+            if (statsRef.current.ap < 1) {
+              showToast('AP ไม่เพียงพอ (ต้องใช้ -1 AP)', '⚠️');
+              return;
+            }
+            audioManager.playClick();
+            const curSnap = statsRef.current;
+            consumeAp(1, { keepHunterPresent: curSnap.isHunterPresent });
+            const isFirstRead = !(curSnap.readLetterIds || []).includes(note.id);
+            if (isFirstRead) {
+              setStats((prev) => ({
+                ...prev,
+                readLetterIds: [...(prev.readLetterIds || []), note.id],
+              }));
+              audioManager.playInsightWhisper(0.5);
+              ch({ insight: note.firstReadInsight });
+            }
+            openResultReading(
+              'บันทึกเก่าในห้องขัง',
+              isFirstRead ? note.firstReadText : note.repeatReadText,
+              undefined,
+              isFirstRead ? note.shortTag : `${note.shortTag} · อ่านซ้ำ`,
+              isFirstRead ? computeStatBadges({ insight: note.firstReadInsight }) : undefined
+            );
+          },
+        };
+      }),
+      '📜 อ่านบันทึกเก่า / เศษเอกสาร (-1 AP)'
+    );
+  };
+
+  const triggerHunterChoirJealousyScene = () => {
+    const curSnap = statsRef.current;
+    const ev = getHunterChoirJealousyEvent(curSnap);
+    setStats((prev) => ({
+      ...prev,
+      storyFlags: {
+        ...(prev.storyFlags || {}),
+        choir_visited_pending_hunter_jealousy: false,
+      },
+    }));
+    setActiveCompanion('hunter');
+    setCalmPoseLock(true);
+    if (ev.hunterPose) setCurrentPose(ev.hunterPose);
+    audioManager.playHeartbeat();
+    triggerFeedbackFX('obsession');
+    openResultReading(
+      ev.speaker,
+      ev.introText,
+      ev.choices.map((c) => ({
+        text: c.text,
+        action: () => {
+          audioManager.playClick();
+          ch(c.statDelta);
+          openResultReading(
+            c.outcomeSpeaker,
+            c.outcomeText,
+            undefined,
+            ev.eventTag,
+            computeStatBadges(c.statDelta),
+            true,
+            false,
+            c.hunterEmotion ? { hunter: c.hunterEmotion } : undefined
+          );
+        },
+      })),
+      ev.eventTag,
+      undefined,
+      true,
+      false,
+      ev.hunterEmotion ? { hunter: ev.hunterEmotion } : undefined
+    );
+  };
+
+  const triggerCrowChoirJealousyScene = () => {
+    const curSnap = statsRef.current;
+    const ev = getCrowChoirJealousyEvent(curSnap);
+    setStats((prev) => ({
+      ...prev,
+      storyFlags: {
+        ...(prev.storyFlags || {}),
+        choir_visited_pending_crow_jealousy: false,
+      },
+    }));
+    setActiveCompanion('crow');
+    if (ev.crowPose) setCrowPoseOverride(ev.crowPose);
+    audioManager.playHeartbeat();
+    triggerFeedbackFX('obsession');
+    openResultReading(
+      ev.speaker,
+      ev.introText,
+      ev.choices.map((c) => ({
+        text: c.text,
+        action: () => {
+          audioManager.playClick();
+          ch(c.statDelta);
+          openResultReading(
+            c.outcomeSpeaker,
+            c.outcomeText,
+            undefined,
+            ev.eventTag,
+            computeStatBadges(c.statDelta),
+            true,
+            false,
+            c.crowEmotion ? { crow: c.crowEmotion } : undefined
+          );
+        },
+      })),
+      ev.eventTag,
+      undefined,
+      true,
+      false,
+      ev.crowEmotion ? { crow: ev.crowEmotion } : undefined
+    );
+  };
+
+  const triggerHunterScholarReactionScene = () => {
+    const curSnap = statsRef.current;
+    const ev = getHunterScholarReaction(curSnap);
+    setStats((prev) => ({
+      ...prev,
+      storyFlags: {
+        ...(prev.storyFlags || {}),
+        scholar_pending_hunter_reaction: false,
+      },
+    }));
+    setActiveCompanion('hunter');
+    setCalmPoseLock(true);
+    if (ev.hunterPose) setCurrentPose(ev.hunterPose);
+    audioManager.playHeartbeat();
+    triggerFeedbackFX('obsession');
+    openResultReading(
+      ev.speaker,
+      ev.introText,
+      ev.choices.map((c) => ({
+        text: c.text,
+        action: () => {
+          audioManager.playClick();
+          ch(c.statDelta);
+          if (c.setFlag) setStoryFlag(c.setFlag);
+          openResultReading(
+            c.outcomeSpeaker,
+            c.outcomeText,
+            undefined,
+            ev.eventTag,
+            computeStatBadges(c.statDelta),
+            true,
+            false,
+            c.hunterEmotion ? { hunter: c.hunterEmotion } : undefined
+          );
+        },
+      })),
+      ev.eventTag,
+      undefined,
+      true,
+      false,
+      ev.hunterEmotion ? { hunter: ev.hunterEmotion } : undefined
+    );
+  };
+
+  const triggerCrowScholarReactionScene = () => {
+    const curSnap = statsRef.current;
+    const ev = getCrowScholarReaction(curSnap);
+    setStats((prev) => ({
+      ...prev,
+      storyFlags: {
+        ...(prev.storyFlags || {}),
+        scholar_pending_crow_reaction: false,
+      },
+    }));
+    setActiveCompanion('crow');
+    if (ev.crowPose) setCrowPoseOverride(ev.crowPose);
+    audioManager.playHeartbeat();
+    triggerFeedbackFX('obsession');
+    openResultReading(
+      ev.speaker,
+      ev.introText,
+      ev.choices.map((c) => ({
+        text: c.text,
+        action: () => {
+          audioManager.playClick();
+          ch(c.statDelta);
+          if (c.setFlag) setStoryFlag(c.setFlag);
+          openResultReading(
+            c.outcomeSpeaker,
+            c.outcomeText,
+            undefined,
+            ev.eventTag,
+            computeStatBadges(c.statDelta),
+            true,
+            false,
+            c.crowEmotion ? { crow: c.crowEmotion } : undefined
+          );
+        },
+      })),
+      ev.eventTag,
+      undefined,
+      true,
+      false,
+      ev.crowEmotion ? { crow: ev.crowEmotion } : undefined
+    );
+  };
+
+  const handleChoirCellVisit = () => {
+    const curSnap = statsRef.current;
+    if (curSnap.hunterBetrayedChurch) {
+      showToast('ศาสนจักรไม่สามารถเข้าถึงที่ซ่อนนี้ได้อีกแล้ว', '🔒');
+      return;
+    }
+    if (!isChoirRouteUnlocked(curSnap)) {
+      showToast(CHOIR_LOCK_REASON, '🔒');
+      return;
+    }
+    if (curSnap.lastChoirVisitDay === curSnap.day) {
+      showToast('ผู้ส่งสารแห่ง The Choir ลงมาตรวจแล้ววันนี้ (จำกัด 1 ครั้ง/วัน)', '⏳');
+      return;
+    }
+    if (curSnap.ap < 1) {
+      showToast('AP ไม่เพียงพอ (ต้องใช้ -1 AP)', '⚠️');
+      return;
+    }
+
+    audioManager.playHeartbeat();
+    consumeAp(1, { keepHunterPresent: curSnap.isHunterPresent });
+
+    const shouldPlayChoirMensis =
+      !curSnap.storyFlags?.choir_mensis_anxiety_seen &&
+      (Boolean(curSnap.storyFlags?.scholar_pending_choir_reaction) ||
+        Boolean(curSnap.storyFlags?.heard_mensis_warning) ||
+        (curSnap.readLetterIds || []).includes('LETTER_WARNING_MENSIS') ||
+        (curSnap.readLetterIds || []).includes('LETTER_BYRGENWERTH_YURIE'));
+
+    if (shouldPlayChoirMensis) {
+      const mensisEv = getChoirMensisReactionEvent();
+      setStats((prev) => ({
+        ...prev,
+        lastChoirVisitDay: prev.day,
+        storyFlags: {
+          ...(prev.storyFlags || {}),
+          scholar_pending_choir_reaction: false,
+          choir_mensis_anxiety_seen: true,
+          choir_visited_pending_hunter_jealousy: true,
+          choir_visited_pending_crow_jealousy: true,
+        },
+      }));
+      openResultReading(
+        mensisEv.speaker,
+        mensisEv.introText,
+        mensisEv.choices.map((c) => ({
+          text: c.text,
+          action: () => {
+            audioManager.playClick();
+            ch(c.statDelta);
+            if (c.setFlag) setStoryFlag(c.setFlag);
+            openResultReading(
+              c.outcomeSpeaker,
+              c.outcomeText,
+              undefined,
+              mensisEv.eventTag,
+              computeStatBadges(c.statDelta),
+              true
+            );
+          },
+        })),
+        mensisEv.eventTag,
+        undefined,
+        true
+      );
+      return;
+    }
+
+    const ev = pickChoirEvent(curSnap);
+    setStats((prev) => ({
+      ...prev,
+      lastChoirVisitDay: prev.day,
+      storyFlags: {
+        ...(prev.storyFlags || {}),
+        choir_visited_pending_hunter_jealousy: true,
+        choir_visited_pending_crow_jealousy: true,
+      },
+    }));
+
+    openResultReading(
+      ev.speaker,
+      ev.introText,
+      ev.choices.map((choice) => ({
+        text: choice.text,
+        action: () => {
+          audioManager.playClick();
+          const snapBefore = statsRef.current;
+          const projected: GameStats = {
+            ...snapBefore,
+            choirAffinity: Math.max(
+              0,
+              Math.min(100, (snapBefore.choirAffinity ?? 0) + (choice.statDelta.choirAffinity || 0))
+            ),
+            choirControl: Math.max(
+              0,
+              Math.min(100, (snapBefore.choirControl ?? 0) + (choice.statDelta.choirControl || 0))
+            ),
+            choirInsightDependence: Math.max(
+              0,
+              Math.min(
+                100,
+                (snapBefore.choirInsightDependence ?? 0) +
+                  (choice.statDelta.choirInsightDependence || 0)
+              )
+            ),
+          };
+          ch(choice.statDelta);
+          if (choice.setFlag) {
+            setStoryFlag(choice.setFlag);
+          }
+          const unlockEndingNow =
+            Boolean(choice.triggersEnding32) &&
+            (!choice.requiresControlOrDependenceForEnding || canTriggerEnding32(projected));
+
+          openResultReading(
+            choice.outcomeSpeaker,
+            choice.outcomeText,
+            unlockEndingNow
+              ? [
+                  {
+                    text: 'ก้าวขึ้นบันไดสู่หอสูงในฐานะ "เกราะกันคลั่ง" (ฉากจบที่ 32)',
+                    action: () => triggerEnding(32),
+                  },
+                  {
+                    text: 'ชะลอไว้ก่อน... ขอกลับไปห้องขังใต้ดินในคืนนี้',
+                    action: () => {
+                      viewModeRef.current = 'HUB';
+                      setViewMode('HUB');
+                    },
+                  },
+                ]
+              : undefined,
+            choice.outcomeTag,
+            computeStatBadges(choice.statDelta),
+            true
+          );
+        },
+      })),
+      ev.eventTag,
+      undefined,
+      true
+    );
+  };
+
   // Action 3: Healing Church Blood Ministration & Alchemy Ritual (-2 AP)
   const handleBloodRitualExecute = (
     bloodBase: BloodBaseType,
     reagent: ReagentType,
     mode: RitualMode
   ) => {
+    if (!isCraftingUnlocked(statsRef.current.day) && mode !== 'ministration' && mode !== 'bottle_hunter') {
+      showToast('ยังไม่ปลดล็อคจนถึงวันที่ 3', '🔒');
+      return;
+    }
     if (bloodBase === 'cainhurst_tainted' && !isCainhurstBloodUnlocked(statsRef.current)) {
       showToast(
         'ต้องเดินทางไปยังปราสาทเคนเฮิร์สต์เพื่อพบราชินีแอนนาลีส หรือได้รับโลหิตจาก Bloody Crow ก่อน',
@@ -5764,7 +6317,7 @@ export function VisualNovelEngine({
       return;
     }
     if (reagent === 'saline' && getSalineCharges(statsRef.current) <= 0) {
-      showToast('น้ำเกลือบริสุทธิ์และทิงเจอร์หมดแล้ว! ต้องซื้อหรือฝากหาขวดใหม่ก่อน', '⚠️', 'salineTincture');
+      showToast('ยังไม่พบวัตถุดิบที่จำเป็น (น้ำเกลือทิงเจอร์หมดแล้ว)', '⚠️', 'salineTincture');
       return;
     }
     const keepHunterPresentNow =
@@ -5992,8 +6545,20 @@ export function VisualNovelEngine({
       recordBetrayalTrace('hunter', 'นักล่าในห้องขัง', 'blood', 'โลหิตปาฏิหาริย์');
     }
 
-    // Never credit Hunter stats when brewing alone outside the dungeon cell
-    if (!isWithHunterHere && mode !== 'ministration') {
+    // Never credit Hunter stats when brewing alone or bottling in an empty cell
+    const isSoloCellBottling =
+      mode === 'bottle_hunter' && isHomeBaseLoc(currentLocation) && !isWithHunterHere;
+    if (isSoloCellBottling) {
+      const hpLoss = Math.min(6, Math.max(0, statsRef.current.hp - 1));
+      deltaStats.hp = hpLoss > 0 ? -hpLoss : 0;
+      deltaStats.sanity = -1;
+      deltaStats.familiarity = 0;
+      deltaStats.guardedness = 0;
+      deltaStats.intimacy = 0;
+      deltaStats.obsession = 0;
+      deltaStats.crowAffinity = 0;
+      deltaStats.insight = 0;
+    } else if (!isWithHunterHere && mode !== 'ministration') {
       deltaStats.familiarity = 0;
       deltaStats.guardedness = 0;
       deltaStats.intimacy = 0;
@@ -6047,6 +6612,9 @@ export function VisualNovelEngine({
         ? `${cycleBlood.narrative || reaction.narrative}\n\n${cycleBlood.quote}`
         : `ท่ามกลางสายลมยามค่ำของ${LOCATION_LABELS[currentLocation] || 'โลกภายนอก'} คุณกลั่นยาโลหิตปรุงพิเศษสูตรเคนเฮิร์สต์เสร็จสิ้น อีกาโลหิตยื่นมือสวมถุงมือหนังมารับไออุ่นของขวดแก้วพลางกระตุกยิ้มบาง\n\n"เลือดที่เจ้าสกัดให้ข้าตรงนี้... ย่อมบริสุทธิ์กว่าโอสถปลอมๆ ของศาสนจักรเป็นไหนๆ"`;
 
+    const soloCellBottleBody =
+      'ท่ามกลางความเงียบชื้นของห้องขังใต้ดิน คุณใช้ปลายมีดสะอาดกรีดลงบนข้อมือตัวเองเบาๆ ความเจ็บแหลมคมแล่นวาบขึ้นพร้อมหยดเลือดสีแดงคล้ำที่ไหลลงปากขวดแก้วอย่างเชื่องช้า\n\nเมื่อได้ปริมาณพอเหมาะ คุณกดจุกไม้ก๊อกปิดผนึกแล้วพันผ้าห้ามเลือดอย่างเงียบๆ — นี่คือเหตุผลเดียวที่ศาสนจักรกักขังคุณไว้ในห้องนี้ ขวดเลือดพิเศษสำรอง x1 ถูกเก็บไว้ในคลังแล้ว';
+
     const soloOutsideBody = `ท่ามกลางความเงียบงันของ${LOCATION_LABELS[currentLocation] || 'โลกภายนอก'} คุณจุดตะเกียงแก้วและสกัดโอสถโลหิตอย่างรอบคอบตามลำพัง ไม่มีใครยืนเฝ้าดูอยู่ข้างกาย มีเพียงกลิ่นสมุนไพรและไอน้ำสีชาดลอยฟุ้งเหนือขวดปรุงยา`;
 
     const resolvedBody = isWithCrowHere
@@ -6057,6 +6625,8 @@ export function VisualNovelEngine({
       ? cycleBlood
         ? `${cycleBlood.narrative || reaction.narrative}\n\n${cycleBlood.quote}`
         : `${reaction.narrative}\n\n${reaction.quote}`
+      : isSoloCellBottling
+      ? soloCellBottleBody
       : soloOutsideBody;
 
     openResultReading(
@@ -9429,6 +9999,14 @@ export function VisualNovelEngine({
       return;
     }
     if (tryTriggerHuntReturnGift('crow')) {
+      return;
+    }
+    if (statsRef.current.storyFlags?.choir_visited_pending_crow_jealousy) {
+      triggerCrowChoirJealousyScene();
+      return;
+    }
+    if (statsRef.current.storyFlags?.scholar_pending_crow_reaction) {
+      triggerCrowScholarReactionScene();
       return;
     }
     const reaction = getCrowMatchPrideReaction(stats);
@@ -13169,8 +13747,8 @@ export function VisualNovelEngine({
                     ? 'ดวงตาสีแดงฉานใต้หมวกปีกกว้างจ้องมองคุณไม่กะพริบ เขาไม่ยอมให้คุณอยู่ห่างสายตาแม้แต่วินาทีเดียว...'
                     : 'ซี่กรงเหล็กเย็นเยียบ เงาทะมึนของนักล่าในชุดคลุมสีเข้มยืนคุมเชิงอยู่ในมุมมืด คอยระแวงระวังภัยจากภายนอก'
                   : isGardenUnlocked(stats.day)
-                  ? 'ห้องขังเงียบสงัด... นักล่าในชุดโค้ทสีดำยังไม่กลับเข้ามา คุณสามารถรดน้ำดอกไม้ ทำพิธีถ่ายเลือดปรุงยาโลหิต หรือแอบลอบออกไปข้างนอกได้'
-                  : 'ห้องขังเงียบสงัด... เวรยามของศาสนจักรยังเดินตรวจตราถี่ คุณสามารถพักผ่อนหรือเตรียมทำพิธีถ่ายเลือดในห้องขังได้เท่านั้น'}
+                  ? 'ห้องขังเงียบสงัด... นักล่าในชุดโค้ทสีดำยังไม่กลับเข้ามา คุณสามารถรดน้ำดอกไม้ ทำพิธีถ่ายเลือด หรือแอบลอบออกไปข้างนอกได้'
+                  : 'ห้องขังเงียบสงัด... นักล่ายังไม่อยู่ในห้องขัง คุณสามารถนั่งรอในความเงียบ สำรวจห้องขัง อ่านบันทึกเก่า หรือกรีดเก็บเลือดลงขวดสำรองไว้ได้'}
               </p>
 
               {/* 4 Core Activity Buttons */}
@@ -13194,7 +13772,7 @@ export function VisualNovelEngine({
                         : fourthWallStage >= 2
                         ? 'สบตาเอ่ยถามท่ามกลางความมืด (-1 AP)'
                         : 'พูดคุยกับนักล่า (-1 AP)'}{' '}
-                      {!stats.isHunterPresent && '(ไม่อยู่)'}
+                      {!stats.isHunterPresent && '(นักล่าไม่อยู่ในห้องขัง)'}
                     </span>
                   </div>
                   <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
@@ -13211,11 +13789,11 @@ export function VisualNovelEngine({
                       disabled={hunterTreatDisabled}
                       title={
                         !stats.isHunterPresent
-                          ? 'นักล่าไม่อยู่ในเวลานี้'
+                          ? 'นักล่าไม่อยู่ในห้องขัง'
                           : treatedToday
                           ? 'ทำแผลให้นักล่าแล้ววันนี้ (1 ครั้ง/วัน)'
                           : !hasMed
-                          ? 'ไม่มีผ้าพันแผล/สมุนไพรในคลัง'
+                          ? 'ยังไม่พบวัตถุดิบที่จำเป็น'
                           : stats.ap < 1
                           ? 'ต้องใช้พละกำลัง -1 AP'
                           : 'ใช้ผ้าพันแผลหรือสมุนไพรในคลังทำแผลให้นักล่า (-1 AP · 1/วัน)'
@@ -13234,11 +13812,11 @@ export function VisualNovelEngine({
                         />
                         <span className="truncate">
                           {!stats.isHunterPresent
-                            ? 'ทำแผลดูแลอาการบาดเจ็บ (ไม่อยู่)'
+                            ? 'ทำแผลดูแลอาการบาดเจ็บ (นักล่าไม่อยู่ในห้องขัง)'
                             : treatedToday
                             ? 'ทำแผลให้นักล่าแล้ววันนี้ (1/1)'
                             : !hasMed
-                            ? 'ไม่มีผ้าพันแผล/สมุนไพรในคลัง'
+                            ? 'ทำแผล (ยังไม่พบวัตถุดิบที่จำเป็น)'
                             : 'ทำแผลดูแลอาการบาดเจ็บ (-1 AP · 1/วัน)'}
                         </span>
                       </div>
@@ -13270,7 +13848,9 @@ export function VisualNovelEngine({
                         ? 'ปรุงยาและกลั่นโลหิตบนโต๊ะทำงานในโรงฝึก (-1 AP)'
                         : isCraftingUnlocked(stats.day)
                         ? 'พิธีถ่ายเลือด / ปรุงยาโลหิต (-2 AP)'
-                        : 'พิธีถ่ายเลือด (-2 AP)'}
+                        : stats.isHunterPresent
+                        ? 'พิธีถ่ายเลือด / เก็บเลือดลงขวด (-2 AP)'
+                        : 'ถ่ายเลือดลงขวดเก็บไว้ (-2 AP)'}
                     </span>
                   </div>
                   <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
@@ -13306,7 +13886,7 @@ export function VisualNovelEngine({
                     )}
                     <span className="truncate">
                       {!isExplorationUnlocked(stats.day)
-                        ? 'ลอบออกไปภายนอก (ปลดล็อกวันที่ 3)'
+                        ? 'ลอบออกไปภายนอก (ยังไม่ปลดล็อคจนถึงวันที่ 3)'
                         : currentLocation === 'hunter_safehouse'
                         ? 'ลอบออกไปสำรวจเมืองยาร์นัม (เสี่ยงถูกศาสนจักรไล่ล่า) (-2 AP)'
                         : 'แอบลอบออกไปข้างนอก (4 สถานที่) (-3 AP)'}
@@ -13317,6 +13897,97 @@ export function VisualNovelEngine({
                   )}
                 </button>
               </div>
+
+              {currentLocation === 'cell' && (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleWaitInSilence}
+                      disabled={stats.ap < 1}
+                      className={`text-left min-h-[42px] px-3 py-2 rounded text-xs font-serif border transition flex items-center gap-2 ${
+                        stats.ap < 1
+                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                          : 'bg-zinc-900/85 hover:bg-zinc-800/90 border-zinc-700/80 hover:border-zinc-500 text-zinc-200 cursor-pointer'
+                      }`}
+                    >
+                      <Moon className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                      <span className="truncate">นั่งรอในความเงียบ (-1 AP)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleInspectCell}
+                      disabled={stats.ap < 1}
+                      className={`text-left min-h-[42px] px-3 py-2 rounded text-xs font-serif border transition flex items-center gap-2 ${
+                        stats.ap < 1
+                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                          : 'bg-zinc-900/85 hover:bg-zinc-800/90 border-zinc-700/80 hover:border-amber-700/60 text-zinc-200 cursor-pointer'
+                      }`}
+                    >
+                      <Search className="w-3.5 h-3.5 text-amber-400/90 shrink-0" />
+                      <span className="truncate">สำรวจห้องขัง (-1 AP)</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleReadCellNotes}
+                      disabled={stats.ap < 1}
+                      className={`text-left min-h-[42px] px-3 py-2 rounded text-xs font-serif border transition flex items-center gap-2 ${
+                        stats.ap < 1
+                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                          : 'bg-zinc-900/85 hover:bg-zinc-800/90 border-zinc-700/80 hover:border-indigo-700/60 text-zinc-200 cursor-pointer'
+                      }`}
+                    >
+                      <BookOpen className="w-3.5 h-3.5 text-indigo-300 shrink-0" />
+                      <span className="truncate">
+                        อ่านบันทึกเก่า ({getAvailableCellNotes(stats).length}) (-1 AP)
+                      </span>
+                    </button>
+                  </div>
+                  {!stats.hunterBetrayedChurch && (
+                    <button
+                      type="button"
+                      onClick={handleChoirCellVisit}
+                      disabled={
+                        isChoirRouteUnlocked(stats) &&
+                        (stats.ap < 1 || stats.lastChoirVisitDay === stats.day)
+                      }
+                      title={
+                        isChoirRouteUnlocked(stats)
+                          ? 'ผู้ส่งสารแห่ง The Choir ลงมาเก็บเลือดและบันทึกค่าความต้านทานความคลั่ง'
+                          : CHOIR_LOCK_REASON
+                      }
+                      className={`w-full text-left min-h-[40px] px-3.5 py-2 rounded text-xs font-serif border transition flex items-center justify-between gap-2 ${
+                        !isChoirRouteUnlocked(stats)
+                          ? 'bg-zinc-950/90 border-zinc-800/80 text-zinc-500 hover:border-zinc-700 cursor-pointer'
+                          : stats.ap < 1 || stats.lastChoirVisitDay === stats.day
+                          ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
+                          : 'bg-slate-950/90 hover:bg-slate-900 border-slate-700/80 hover:border-slate-400/70 text-slate-200 cursor-pointer'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        {isChoirRouteUnlocked(stats) ? (
+                          <Eye className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                        ) : (
+                          <Lock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                        )}
+                        <span className="truncate">
+                          {!isChoirRouteUnlocked(stats)
+                            ? 'ผู้ส่งสารแห่ง The Choir (ยังไม่ปลดล็อคจนถึงวันที่ 4)'
+                            : stats.lastChoirVisitDay === stats.day
+                            ? 'ผู้ส่งสารแห่ง The Choir (ตรวจแล้ววันนี้)'
+                            : `ผู้ส่งสารแห่ง The Choir · ระยะ ${getChoirStage(stats)} (${getChoirStageName(getChoirStage(stats))}) (-1 AP)`}
+                        </span>
+                      </div>
+                      {isChoirRouteUnlocked(stats) && stats.lastChoirVisitDay !== stats.day && (
+                        <span className="text-[11px] font-mono text-slate-400 shrink-0">
+                          1 ครั้ง/วัน
+                        </span>
+                      )}
+                    </button>
+                  )}
+                </div>
+              )}
+
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => {
@@ -13332,8 +14003,10 @@ export function VisualNovelEngine({
                 >
                   <Gift className="w-4 h-4 text-amber-300 shrink-0" />
                   <span>
-                    มอบของขวัญให้นักล่า (ดอกไม้ / โอสถ / ของกำนัล){' '}
-                    {!stats.isHunterPresent && '(ไม่อยู่)'}
+                    มอบของขวัญให้นักล่า{' '}
+                    {!stats.isHunterPresent
+                      ? '(ต้องมีนักล่าอยู่ในห้องก่อน)'
+                      : '(ดอกไม้ / โอสถ / ของกำนัล)'}
                   </span>
                 </button>
                 <button
@@ -13348,7 +14021,9 @@ export function VisualNovelEngine({
                 >
                   <Package className="w-4 h-4 text-sky-300 shrink-0" />
                   <span>
-                    {stats.lastErrandRequestDayHunter === stats.day
+                    {!stats.isHunterPresent
+                      ? 'ฝากหาของ (นักล่าไม่อยู่ในห้องขัง)'
+                      : stats.lastErrandRequestDayHunter === stats.day
                       ? 'ฝากหาของแล้ววันนี้'
                       : 'ฝากหาของจากข้างนอก'}
                   </span>
@@ -13382,6 +14057,10 @@ export function VisualNovelEngine({
                       setCrowPoseOverride('unmasked');
                       if (isSecretDuelWoundedReady(statsRef.current, 'crow')) {
                         triggerSecretDuelFollowUpScene('crow');
+                      } else if (statsRef.current.storyFlags?.choir_visited_pending_crow_jealousy) {
+                        triggerCrowChoirJealousyScene();
+                      } else if (statsRef.current.storyFlags?.scholar_pending_crow_reaction) {
+                        triggerCrowScholarReactionScene();
                       }
                     }}
                     className="min-h-[40px] px-3.5 py-2 rounded text-xs sm:text-sm font-serif border border-rose-700/80 bg-rose-950/60 hover:bg-rose-900/70 text-rose-100 transition flex items-center justify-center gap-1.5 cursor-pointer"
