@@ -306,6 +306,7 @@ import {
   getCrowChoirJealousyEvent,
   getFactionChoirReaction,
   getHunterChoirJealousyEvent,
+  hasReachedFactionChoirThreshold,
   isChoirRouteUnlocked,
   pickChoirEvent,
 } from '../data/choirRoute';
@@ -2799,13 +2800,139 @@ export function VisualNovelEngine({
       audioManager.playHeartbeat();
     }
 
+    const openMainSupportingEncounter = () => {
+      openResultReading(
+        enc.speaker,
+        `${enc.narrative}\n\n${enc.quote}`,
+        enc.choices.map((choice) => ({
+          text: choice.text,
+          action: () => {
+            if (choice.nextActiveCompanion) setActiveCompanion(choice.nextActiveCompanion);
+            if (choice.nextHunterPose) setCurrentPose(choice.nextHunterPose);
+            if (choice.nextCrowPose) setCrowPoseOverride(choice.nextCrowPose);
+            if (choice.nextEileenPose) setEileenPoseOverride(choice.nextEileenPose);
+            if (choice.nextAlfredPose) setAlfredPoseOverride(choice.nextAlfredPose);
+            if (choice.nextValtrPose) setValtrPoseOverride(choice.nextValtrPose);
+
+            if (choice.consumeItem) {
+              const c = choice.consumeItem;
+              setStats((prev) => ({
+                ...prev,
+                inventory: {
+                  ...prev.inventory,
+                  [c.key]: Math.max(0, (prev.inventory[c.key] || 0) - c.amount),
+                },
+              }));
+              showToast(`ใช้ไอเทมสานสัมพันธ์: ${c.label}`, '🌿', c.key);
+            }
+
+            if (choice.itemReward) {
+              const r = choice.itemReward;
+              setStats((prev) => ({
+                ...prev,
+                inventory: {
+                  ...prev.inventory,
+                  [r.key]: (prev.inventory[r.key] || 0) + r.amount,
+                },
+              }));
+              showToast(`ได้รับจากพันธมิตร: ${r.label}`, '🎁', r.key);
+            }
+
+            ch(choice.statChanges);
+            const badges = computeStatBadges(choice.statChanges);
+
+            if (choice.forceReturnToCell) {
+              resetOutsideTracking();
+              setActiveCompanion('hunter');
+              setAlfredPoseOverride(undefined);
+              setIsEscortedOutside(false);
+              hunterEscortActiveRef.current = false;
+              lowApDismissedForRunRef.current = false;
+              setLowApWarningOpen(false);
+              setCurrentLocation(getHomeBase(statsRef.current));
+              audioManager.playBell();
+              openResultReading(
+                choice.outcomeSpeaker,
+                choice.outcomeText,
+                undefined,
+                choice.eventTag,
+                badges
+              );
+              return;
+            }
+
+            if (choice.triggerClashOnPick) {
+              triggerImpactFX(
+                'clash',
+                true,
+                choice.clashWeaponLeft || 'sawCleaver',
+                choice.clashWeaponRight || 'kirkhammerSword'
+              );
+            }
+
+            if (choice.triggerAlfredDuelsQTE) {
+              const duelLoc: 'church_altar' | 'grand_cathedral' =
+                locationOverride === 'grand_cathedral' ? 'grand_cathedral' : 'church_altar';
+              triggerImpactFX('crimson', true);
+              setActiveQTE({
+                challenge: createSurvivalQTE(
+                  duelLoc,
+                  statsRef.current.isBloodMoon,
+                  statsRef.current,
+                  'alfred_ardeo'
+                ),
+                onSuccess: (prefix = '', extraBadges = []) => {
+                  setAlfredPoseOverride('ardeo_ready');
+                  triggerImpactFX('blood_flash', true);
+                  const rewardDelta = { alfredGoldArdeoActive: true, sanity: 4 };
+                  ch(rewardDelta);
+                  openResultReading(
+                    'อัลเฟรด (เพชฌฆาตคลั่งศาสนา Gold Ardeo)',
+                    `${prefix}คุณอาศัยไหวพริบแพทย์เอาตัวรอดจากการฟาดฟันของ Logarius’ Wheel ลงได้อย่างเฉียบขาด! อัลเฟรดชะงักถอยไปในหมอกควันพลางหัวเราะเยือกเย็นใต้หมวกกรวยทองคำ\n\n"ไวตัวไม่เบาเลยนี่ เจ้าหมอ... แต่ตราบใดที่โลหิตเคนเฮิร์สต์ยังคงหลงเหลือในยาร์แธม กงล้อของข้าจะไม่มีวันหยุดหมุน!"`,
+                    undefined,
+                    '🎡 เอาตัวรอดจากเพชฌฆาต Gold Ardeo!',
+                    [...badges, ...extraBadges, ...computeStatBadges(rewardDelta)],
+                    true
+                  );
+                },
+              });
+              return;
+            }
+
+            if (choice.nextValtrPose === 'whirligig' || choice.nextValtrPose === 'blunderbuss') {
+              triggerImpactFX(
+                'clash',
+                true,
+                choice.nextValtrPose === 'blunderbuss' ? 'blunderbuss' : 'whirligigSaw',
+                'sawCleaver',
+                choice.nextValtrPose === 'blunderbuss'
+              );
+            }
+
+            openResultReading(
+              choice.outcomeSpeaker,
+              choice.outcomeText,
+              undefined,
+              choice.eventTag,
+              badges,
+              Boolean(enc.isAlfredGoldArdeo || choice.triggerClashOnPick)
+            );
+          },
+        })),
+        enc.eventTag,
+        undefined,
+        Boolean(enc.isAlfredGoldArdeo)
+      );
+    };
+
     const factionChoirWho: 'eileen' | 'alfred' | 'valtr' | null =
-      enc.companion === 'eileen' || enc.companion === 'alfred' || enc.companion === 'valtr'
+      !enc.isAlfredGoldArdeo &&
+      (enc.companion === 'eileen' || enc.companion === 'alfred' || enc.companion === 'valtr')
         ? enc.companion
         : null;
     const factionChoirReact =
       factionChoirWho &&
-      (statsRef.current.choirAffinity ?? 0) >= 30 &&
+      hasReachedFactionChoirThreshold(statsRef.current) &&
       !statsRef.current.storyFlags?.[`choir_react_seen_${factionChoirWho}`]
         ? getFactionChoirReaction(factionChoirWho, statsRef.current)
         : null;
@@ -2818,150 +2945,37 @@ export function VisualNovelEngine({
           [`choir_react_seen_${factionChoirWho}`]: true,
         },
       }));
+      openResultReading(
+        factionChoirReact.speaker,
+        factionChoirReact.introText,
+        factionChoirReact.choices.map((fc) => ({
+          text: fc.text,
+          action: () => {
+            audioManager.playClick();
+            ch(fc.statDelta);
+            openResultReading(
+              fc.outcomeSpeaker,
+              fc.outcomeText,
+              [
+                {
+                  text: 'ดำเนินการสนทนาต่อ ▶',
+                  action: () => {
+                    audioManager.playClick();
+                    openMainSupportingEncounter();
+                  },
+                },
+              ],
+              factionChoirReact.eventTag,
+              computeStatBadges(fc.statDelta)
+            );
+          },
+        })),
+        factionChoirReact.eventTag
+      );
+      return;
     }
 
-    openResultReading(
-      enc.speaker,
-      `${enc.narrative}\n\n${enc.quote}${
-        factionChoirReact ? `\n\n${factionChoirReact.eventTag}\n${factionChoirReact.introText}` : ''
-      }`,
-      [
-        ...enc.choices.map((choice) => ({
-          text: choice.text,
-          action: () => {
-          if (choice.nextActiveCompanion) setActiveCompanion(choice.nextActiveCompanion);
-          if (choice.nextHunterPose) setCurrentPose(choice.nextHunterPose);
-          if (choice.nextCrowPose) setCrowPoseOverride(choice.nextCrowPose);
-          if (choice.nextEileenPose) setEileenPoseOverride(choice.nextEileenPose);
-          if (choice.nextAlfredPose) setAlfredPoseOverride(choice.nextAlfredPose);
-          if (choice.nextValtrPose) setValtrPoseOverride(choice.nextValtrPose);
-
-          if (choice.consumeItem) {
-            const c = choice.consumeItem;
-            setStats((prev) => ({
-              ...prev,
-              inventory: {
-                ...prev.inventory,
-                [c.key]: Math.max(0, (prev.inventory[c.key] || 0) - c.amount),
-              },
-            }));
-            showToast(`ใช้ไอเทมสานสัมพันธ์: ${c.label}`, '🌿', c.key);
-          }
-
-          if (choice.itemReward) {
-            const r = choice.itemReward;
-            setStats((prev) => ({
-              ...prev,
-              inventory: {
-                ...prev.inventory,
-                [r.key]: (prev.inventory[r.key] || 0) + r.amount,
-              },
-            }));
-            showToast(`ได้รับจากพันธมิตร: ${r.label}`, '🎁', r.key);
-          }
-
-          ch(choice.statChanges);
-          const badges = computeStatBadges(choice.statChanges);
-
-          if (choice.forceReturnToCell) {
-            resetOutsideTracking();
-            setActiveCompanion('hunter');
-            setAlfredPoseOverride(undefined);
-            setIsEscortedOutside(false);
-            hunterEscortActiveRef.current = false;
-            lowApDismissedForRunRef.current = false;
-            setLowApWarningOpen(false);
-            setCurrentLocation(getHomeBase(statsRef.current));
-            audioManager.playBell();
-            openResultReading(
-              choice.outcomeSpeaker,
-              choice.outcomeText,
-              undefined,
-              choice.eventTag,
-              badges
-            );
-            return;
-          }
-
-          if (choice.triggerClashOnPick) {
-            triggerImpactFX(
-              'clash',
-              true,
-              choice.clashWeaponLeft || 'sawCleaver',
-              choice.clashWeaponRight || 'kirkhammerSword'
-            );
-          }
-
-          if (choice.triggerAlfredDuelsQTE) {
-            const duelLoc: 'church_altar' | 'grand_cathedral' =
-              locationOverride === 'grand_cathedral' ? 'grand_cathedral' : 'church_altar';
-            triggerImpactFX('crimson', true);
-            setActiveQTE({
-              challenge: createSurvivalQTE(
-                duelLoc,
-                statsRef.current.isBloodMoon,
-                statsRef.current,
-                'alfred_ardeo'
-              ),
-              onSuccess: (prefix = '', extraBadges = []) => {
-                setAlfredPoseOverride('ardeo_ready');
-                triggerImpactFX('blood_flash', true);
-                const rewardDelta = { alfredGoldArdeoActive: true, sanity: 4 };
-                ch(rewardDelta);
-                openResultReading(
-                  'อัลเฟรด (เพชฌฆาตคลั่งศาสนา Gold Ardeo)',
-                  `${prefix}คุณอาศัยไหวพริบแพทย์เอาตัวรอดจากการฟาดฟันของ Logarius’ Wheel ลงได้อย่างเฉียบขาด! อัลเฟรดชะงักถอยไปในหมอกควันพลางหัวเราะเยือกเย็นใต้หมวกกรวยทองคำ\n\n"ไวตัวไม่เบาเลยนี่ เจ้าหมอ... แต่ตราบใดที่โลหิตเคนเฮิร์สต์ยังคงหลงเหลือในยาร์แธม กงล้อของข้าจะไม่มีวันหยุดหมุน!"`,
-                  undefined,
-                  '🎡 เอาตัวรอดจากเพชฌฆาต Gold Ardeo!',
-                  [...badges, ...extraBadges, ...computeStatBadges(rewardDelta)],
-                  true
-                );
-              },
-            });
-            return;
-          }
-
-          if (choice.nextValtrPose === 'whirligig' || choice.nextValtrPose === 'blunderbuss') {
-            triggerImpactFX(
-              'clash',
-              true,
-              choice.nextValtrPose === 'blunderbuss' ? 'blunderbuss' : 'whirligigSaw',
-              'sawCleaver',
-              choice.nextValtrPose === 'blunderbuss'
-            );
-          }
-
-          openResultReading(
-            choice.outcomeSpeaker,
-            choice.outcomeText,
-            undefined,
-            choice.eventTag,
-            badges,
-            Boolean(enc.isAlfredGoldArdeo || choice.triggerClashOnPick)
-          );
-        },
-      })),
-        ...(factionChoirReact
-          ? factionChoirReact.choices.map((fc) => ({
-              text: `[ตอบเรื่อง The Choir] ${fc.text}`,
-              action: () => {
-                audioManager.playClick();
-                ch(fc.statDelta);
-                openResultReading(
-                  fc.outcomeSpeaker,
-                  fc.outcomeText,
-                  undefined,
-                  factionChoirReact.eventTag,
-                  computeStatBadges(fc.statDelta)
-                );
-              },
-            }))
-          : []),
-      ],
-      enc.eventTag,
-      undefined,
-      Boolean(enc.isAlfredGoldArdeo)
-    );
+    openMainSupportingEncounter();
   };
 
   // Dramatic 4th-Wall Locked Menu Sequence for Ending #21

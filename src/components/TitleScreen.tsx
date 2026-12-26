@@ -25,6 +25,7 @@ import { audioManager } from './AudioController';
 import { LOCATION_BG_MAP } from './LocationBackground';
 import { preloadCoreGameAssets } from '../utils/spriteProcessor';
 import { TitleLoadSaveModal } from './TitleLoadSaveModal';
+import { ENDINGS_DATA } from '../data/gameData';
 
 interface TitleScreenProps {
   onStartGame: () => void;
@@ -311,7 +312,7 @@ export function TitleScreen({
             className="min-h-[40px] flex items-center space-x-2 px-3.5 py-2 bg-zinc-900/80 hover:bg-zinc-800 text-zinc-300 border border-zinc-800 text-xs uppercase tracking-wider rounded transition cursor-pointer"
           >
             <BookOpen className="w-4 h-4 text-amber-600" />
-            <span>บันทึกฉากจบทั้ง 31 (Endings Codex)</span>
+            <span>บันทึกฉากจบทั้ง {ENDINGS_DATA.length} (Endings Codex)</span>
           </button>
         </div>
       </div>
@@ -363,7 +364,7 @@ export function TitleScreen({
               </h3>
             </div>
             <p className="text-xs sm:text-sm text-zinc-300 font-sans leading-relaxed">
-              การดำเนินการนี้จะลบ <span className="text-rose-300 font-semibold">ความทรงจำข้ามรอบเล่นทั้งหมด, ฉากจบทั้ง 31 แบบ, หอศิลป์ CG และไฟล์เซฟทุกช่อง</span> อย่างถาวร เพื่อให้โลกกลับสู่ความขาวสะอาดเหมือนเริ่มเล่นครั้งแรก 100%
+              การดำเนินการนี้จะลบ <span className="text-rose-300 font-semibold">ความทรงจำข้ามรอบเล่นทั้งหมด, ฉากจบทั้ง {ENDINGS_DATA.length} แบบ, หอศิลป์ CG และไฟล์เซฟทุกช่อง</span> อย่างถาวร เพื่อให้โลกกลับสู่ความขาวสะอาดเหมือนเริ่มเล่นครั้งแรก 100%
             </p>
             <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
               <button

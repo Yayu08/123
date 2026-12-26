@@ -984,19 +984,23 @@ export function getCrowChoirJealousyEvent(stats: GameStats): RivalChoirJealousyE
   };
 }
 
+export function hasReachedFactionChoirThreshold(stats: GameStats): boolean {
+  return (stats.choirAffinity ?? 0) >= 45 || (stats.choirControl ?? 0) >= 50;
+}
+
 export function getEileenChoirReaction(_stats: GameStats): RivalChoirJealousyEvent {
   return {
     speaker: 'ไอลีน เดอะ โครว์ (Eileen the Crow)',
-    eventTag: '⚠ กลิ่นของ The Choir · ไอลีนสังเกตเห็น',
+    eventTag: '⚠ กลิ่นอายหอวิจัย · ไอลีนสังเกตเห็น',
     introText:
-      '"เจ้าไปยุ่งกับพวกชุดขาวบนหอสูงมาใช่ไหม... กลิ่นน้ำยาฆ่าเชื้อติดเสื้อเจ้าคลุ้งไปหมด\nพวกมันไม่เคยช่วยใครโดยไม่หวังจะผ่าดูข้างในหรอกนะ ถอนตัวออกมาก่อนที่เจ้าจะกลายเป็นของสะสมอีกชิ้นเถอะ"',
+      '"เจ้าไปยุ่งกับพวกชุดขาวบนหอสูงมาใช่ไหม... กลิ่นอายแปลกประหลาดกับน้ำยาฆ่าเชื้อจากหอวิจัยติดตัวเจ้าคลุ้งไปหมด\nพวกมันไม่เคยช่วยใครโดยไม่หวังจะผ่าดูข้างในหรอกนะ ถอนตัวออกมาก่อนที่เจ้าจะกลายเป็นของสะสมอีกชิ้นเถอะ"',
     choices: [
       {
         id: 'eileen_choir_nod',
         text: 'รับฟังคำเตือนของเธอเงียบๆ',
         statDelta: { eileenTrust: 4, choirControl: -3 },
         outcomeSpeaker: 'ไอลีน เดอะ โครว์ (Eileen the Crow)',
-        outcomeText: '"ดี... นักล่าที่ยังมีสติไม่ควรเดินขึ้นบันไดหอสูงคนเดียว"',
+        outcomeText: '"ดี... นักล่าที่ยังมีสติไม่ควรเดินขึ้นบันไดหอวิจัยคนเดียว"',
       },
     ],
   };
@@ -1005,16 +1009,16 @@ export function getEileenChoirReaction(_stats: GameStats): RivalChoirJealousyEve
 export function getAlfredChoirReaction(_stats: GameStats): RivalChoirJealousyEvent {
   return {
     speaker: 'อัลเฟรด (Alfred)',
-    eventTag: '⚠ กลิ่นของ The Choir · อัลเฟรดเอ่ยถึง',
+    eventTag: '⚠ ความระแวงต่อ The Choir · อัลเฟรดจับตา',
     introText:
-      '"ข้าได้ยินว่าผู้ส่งสารแห่ง The Choir ให้ความสนใจท่านเป็นพิเศษ... ศาสนจักรย่อมมีเหตุผลอันสูงส่งเสมอ\nทว่าโปรดระวังไว้ด้วยเถิด ต่อให้เป็นคณะประสานเสียง บางครั้งความอยากรู้อยากเห็นของมนุษย์ก็ล้ำเส้นความศรัทธาไปไกลแล้ว"',
+      'อัลเฟรดชะงักถ้อยคำลงครู่หนึ่ง สายตาหลังปกเสื้อคลุมจับจ้องคุณด้วยความระแวงอย่างเห็นได้ชัด\n\n"ข้าได้ยินว่าผู้ส่งสารแห่ง The Choir ให้ความสนใจท่านเป็นพิเศษ... ศาสนจักรย่อมมีเหตุผลอันสูงส่งเสมอ\nทว่าเหตุใดคนนอกเช่นท่านจึงเข้าไปใกล้ชิดกับกลุ่ม The Choir ถึงเพียงนั้น? โปรดระวังไว้ด้วยเถิด บางครั้งความอยากรู้อยากเห็นของมนุษย์ก็ล้ำเส้นความศรัทธาไปไกลแล้ว"',
     choices: [
       {
         id: 'alfred_choir_ack',
         text: 'รับคำอย่างสุขุมโดยไม่เปิดเผยรายละเอียด',
         statDelta: { alfredTrust: 4, churchSuspicion: -2 },
         outcomeSpeaker: 'อัลเฟรด (Alfred)',
-        outcomeText: '"ขอให้แสงแห่ง Healing Church คุ้มครองสติของท่านครับ"',
+        outcomeText: '"เช่นนั้นก็ขอให้แสงแห่ง Healing Church คอยเฝ้าดูความภักดีและสติของท่านด้วยเถิด"',
       },
     ],
   };
@@ -1023,16 +1027,16 @@ export function getAlfredChoirReaction(_stats: GameStats): RivalChoirJealousyEve
 export function getValtrChoirReaction(_stats: GameStats): RivalChoirJealousyEvent {
   return {
     speaker: 'วาลเทอร์ (Valtr, Master of the League)',
-    eventTag: '⚠ กลิ่นของ The Choir · วาลเทอร์จับตา',
+    eventTag: '⚠ ปรสิตแห่งความรู้ · วาลเทอร์เตือนภัย',
     introText:
-      '"เจ้าหมอ... กลิ่นเข็มจากหอวิจัยนั่นเหม็นยิ่งกว่าเลือดหนองในป่าเสียอีก\nถ้าพวกชุดขาวคิดจะลากเจ้าไปเป็นเครื่องมือกันคลั่งก็แค่บอกข้า สมาพันธ์ไม่เคยลังเลที่จะทุบหนอนบ่อนไส้ให้เละ"',
+      '"เจ้าหมอ... กลิ่นเข็มจากหอวิจัยนั่นเหม็นยิ่งกว่าเลือดหนองในป่าเสียอีก\nพวก The Choir นั่นก็แค่ฝูงปรสิตแห่งความรู้ที่คอยชอนไชกัดกินสติมนุษย์ไม่ต่างจากหนอนพยาธิ ถ้าพวกชุดขาวคิดจะลากเจ้าไปเป็นเครื่องมือกันคลั่งก็แค่บอกข้า สมาพันธ์ไม่เคยลังเลที่จะบดขยี้ปรสิตพวกนั้นให้เละ"',
     choices: [
       {
         id: 'valtr_choir_ack',
         text: 'ขอบคุณในคำเตือนแล้วเก็บแขนซ่อนใต้เสื้อ',
         statDelta: { valtrTrust: 4, choirControl: -3 },
         outcomeSpeaker: 'วาลเทอร์ (Valtr, Master of the League)',
-        outcomeText: '"ดี เก็บหัวของเจ้าไว้บนบ่าให้มั่นคงเข้าไว้"',
+        outcomeText: '"ดี เก็บหัวของเจ้าไว้บนบ่าให้มั่นคง และอย่าปล่อยให้ปรสิตแห่งความรู้คลานขึ้นสมองได้ล่ะ"',
       },
     ],
   };
