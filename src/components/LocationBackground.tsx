@@ -162,6 +162,20 @@ const LUMEN_SPORES = [
   { left: 88, bottom: 18, size: 3, dur: 7.2, delay: 1.6 },
 ];
 
+const GOTHIC_DUST_MOTES = [
+  { left: 6, top: 72, size: 2, dur: 11.5, delay: 0.4, dx: 24, dy: -54 },
+  { left: 15, top: 44, size: 2, dur: 14.0, delay: 2.2, dx: -18, dy: -42 },
+  { left: 24, top: 65, size: 3, dur: 12.8, delay: 1.1, dx: 30, dy: -60 },
+  { left: 33, top: 28, size: 2, dur: 15.2, delay: 3.6, dx: 16, dy: -36 },
+  { left: 42, top: 58, size: 2, dur: 13.4, delay: 0.9, dx: -26, dy: -48 },
+  { left: 51, top: 78, size: 3, dur: 11.8, delay: 4.1, dx: 22, dy: -64 },
+  { left: 60, top: 38, size: 2, dur: 14.6, delay: 1.8, dx: -20, dy: -44 },
+  { left: 69, top: 68, size: 2, dur: 12.4, delay: 2.9, dx: 28, dy: -52 },
+  { left: 78, top: 32, size: 3, dur: 16.0, delay: 0.2, dx: -22, dy: -38 },
+  { left: 86, top: 56, size: 2, dur: 13.2, delay: 3.3, dx: 18, dy: -50 },
+  { left: 93, top: 74, size: 2, dur: 12.0, delay: 1.5, dx: -16, dy: -46 },
+];
+
 export function LocationBackground({ location, isBloodMoon, timePhase = 'รุ่งสาง' }: LocationBackgroundProps) {
   const entry = LOCATION_BG_MAP[location] || LOCATION_BG_MAP.cell;
   const [imgSrc, setImgSrc] = useState(entry.src);
@@ -206,14 +220,14 @@ export function LocationBackground({ location, isBloodMoon, timePhase = 'รุ�
         style={{ imageRendering: 'pixelated' }}
         className={`w-full h-full object-cover object-center transition-all duration-700 ${
           location === 'hypogean_gaol'
-            ? 'brightness-[0.82] contrast-[1.08]'
+            ? 'brightness-[0.80] contrast-[1.10] saturate-[0.82]'
             : isBloodMoon
             ? location === 'garden'
-              ? 'brightness-[0.82] saturate-[1.35] hue-rotate-[-38deg]'
-              : 'brightness-[0.8] sepia-[0.28] hue-rotate-[-35deg] saturate-[1.3]'
+              ? 'brightness-[0.80] contrast-[1.08] saturate-[1.08] hue-rotate-[-38deg]'
+              : 'brightness-[0.78] contrast-[1.08] sepia-[0.26] hue-rotate-[-35deg] saturate-[1.06]'
             : isCainhurstCastle
-            ? 'brightness-[0.9] contrast-[1.06]'
-            : 'brightness-[0.88]'
+            ? 'brightness-[0.84] contrast-[1.08] saturate-[0.85]'
+            : 'brightness-[0.84] contrast-[1.08] saturate-[0.85]'
         }`}
       />
 
@@ -323,9 +337,43 @@ export function LocationBackground({ location, isBloodMoon, timePhase = 'รุ�
         </>
       )}
 
-      {/* Measured Bottom & Edge Scrims for WCAG AA Text & Sprite Legibility */}
-      <div className="absolute inset-0 bg-gradient-to-t from-[#09090b]/88 via-black/15 to-[#09090b]/55 pointer-events-none" />
-      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_38%,rgba(9,9,11,0.72)_100%)] pointer-events-none" />
+      {/* Unified Victorian Gothic Atmosphere Overlay (Color Grading, Mist, Dust & Vignette) */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none bg-[linear-gradient(180deg,rgba(14,16,24,0.28)_0%,rgba(24,20,22,0.10)_42%,rgba(9,9,11,0.34)_100%)] mix-blend-multiply"
+      />
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 pointer-events-none bg-slate-900/12 mix-blend-color"
+      />
+      <div
+        aria-hidden="true"
+        className="gothic-bg-mist absolute -inset-6 pointer-events-none bg-[radial-gradient(ellipse_at_20%_82%,rgba(148,163,184,0.13)_0%,transparent_52%),radial-gradient(ellipse_at_82%_76%,rgba(120,113,108,0.12)_0%,transparent_55%),radial-gradient(ellipse_at_50%_18%,rgba(100,116,139,0.08)_0%,transparent_60%)]"
+      />
+      <div aria-hidden="true" className="absolute inset-0 overflow-hidden pointer-events-none">
+        {GOTHIC_DUST_MOTES.map((d, i) => (
+          <span
+            key={`dust-${i}`}
+            style={
+              {
+                left: `${d.left}%`,
+                top: `${d.top}%`,
+                width: `${d.size}px`,
+                height: `${d.size}px`,
+                '--dust-dur': `${d.dur}s`,
+                '--dust-delay': `${d.delay}s`,
+                '--dust-x': `${d.dx}px`,
+                '--dust-y': `${d.dy}px`,
+              } as React.CSSProperties
+            }
+            className="gothic-dust-mote absolute rounded-full bg-stone-200/60 shadow-[0_0_5px_rgba(231,229,228,0.45)]"
+          />
+        ))}
+      </div>
+
+      {/* Measured Bottom & Edge Scrims / Victorian Vignette for WCAG AA Text & Sprite Legibility */}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#09090b]/90 via-black/18 to-[#09090b]/60 pointer-events-none" />
+      <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,transparent_34%,rgba(9,9,11,0.52)_72%,rgba(5,5,7,0.84)_100%)] pointer-events-none" />
     </div>
   );
 }

@@ -81,15 +81,32 @@ import {
   getFourthWallTalkEvent,
   getRandomMetaFourthWallChoices,
   getRealWorldTimeContext,
-  getIdleFourthWallEvent,
-  getRealtimeSensorFourthWallEvent,
-  getScreenCaptureFourthWallEvent,
   canTriggerDailyFourthWall,
   recordDailyFourthWallTrigger,
-  RealtimeSensorType,
-  ScreenCaptureTriggerReason,
   MetaFourthWallChoice,
 } from '../utils/fourthWallEngine';
+import { useFourthWall } from '../hooks/useFourthWall';
+import {
+  INSIGHT_WHISPER_THRESHOLDS,
+  InsightWhisperTier,
+  INSIGHT_WHISPER_TEXTS,
+  LOCATION_LABELS,
+  getHomeBase,
+  isHomeBaseLoc,
+  hasWoundCareSupply,
+  computeStatBadges,
+  FUGITIVE_CHAPEL_RAID_COPY,
+  ADELLA_AMBUSH_QTE_CONFIG,
+  ADELLA_AMBUSH_OUTCOMES,
+} from '../data/chapelEvents';
+import { HUNTER_ABSENT_COPY, buildSaveScumConfrontation } from '../data/hunterEvents';
+import {
+  CROW_FRESH_BLOOD_EVENTS,
+  CROW_CAINHURST_FOLLOWUP_CHOICES,
+  ALFRED_THRONE_CLIMAX_DATA,
+} from '../data/crowEvents';
+import { HYPOGEAN_GAOL_COPY, MONSTER_ENCOUNTER_COPY } from '../data/monsterEvents';
+export { computeStatBadges };
 import { PixelSpriteStage, SlashFxState } from './PixelSpriteStage';
 import { DialoguePortraitBox, getDialoguePortraitLayoutMode } from './DialoguePortraitBox';
 import { LocationBackground, LocationType } from './LocationBackground';
@@ -187,17 +204,7 @@ import {
   recordPlayerChoiceAndDetectSaveScum,
 } from '../utils/saveSystem';
 
-const INSIGHT_WHISPER_THRESHOLDS = [30, 40, 50, 60, 80, 100] as const;
-type InsightWhisperTier = (typeof INSIGHT_WHISPER_THRESHOLDS)[number];
 
-const INSIGHT_WHISPER_TEXTS: Record<InsightWhisperTier, string> = {
-  30: 'การสดับรับรู้ในสิ่งที่เหนือเกินกว่าสมองจะประมวลได้... เป็นสิ่งที่ควรทำจริงหรือ?',
-  40: 'สามารถหันกลับไปได้ไหม.... เสียงกระซิบจากความมืดมิด.... เงาใต้เท้าของเจ้ากำลังพูดกับอะไร?... ว่าแต่สิ่งนั้นคือเงาเจ้าจริงๆ หรือ?...',
-  50: 'ดูนั่นสิ.... ขนาดแม้แต่นักโทษแห่งความฝัน และสุนัขรับใช้แห่งก้อนเนื้อโลหิตของราชินีแอนนาลีส ยังต้องการเจ้าแค่เพียงเลือดของเจ้าเองนะ... เจ้ามีค่าแค่นี้หรือ?',
-  60: 'ม่านหมอกแห่งความเขลาของมนุษย์ได้ฉีกขาดออกแล้ว... บุตรแห่งโลหิตเอ๋ย จงเงยหน้าขึ้นมองดวงตาอันนับไม่ถ้วนที่กำลังจ้องมองลงมาจากฟากฟ้าเถิด',
-  80: 'เนื้อหนังเป็นเพียงภาชนะอันเปราะบาง... มีเพียงสายเลือดอันบริสุทธิ์ของเจ้าเท่านั้นที่คู่ควรจะหลอมรวมเป็นหนึ่งเดียวกับนิรันดร์กาลแห่งจักรวาล',
-  100: 'เจ้าได้ล่วงรู้ความจริงทั้งหมดของฝันร้ายนี้แล้ว... บัดนี้ไม่มีสิ่งใดในยาร์นัม หรือแม้แต่ผู้ที่อยู่หลังม่านกระจก จะซ่อนเร้นจากสายตาของพวกเราได้อีกต่อไป...',
-};
 import {
   isNameAskingConditionMet,
   detectCanonNameEasterEgg,
@@ -253,43 +260,7 @@ import {
   FlaskConical,
 } from 'lucide-react';
 
-const LOCATION_LABELS: Record<LocationType, string> = {
-  cell: 'ห้องขังใต้ดินของศาสนจักรบำบัด',
-  hunter_safehouse: "โรงฝึกนักล่าร้าง (Abandoned Hunter's Safehouse)",
-  garden: 'สวนร้างหลังโบสถ์ (Secret Back Courtyard Garden)',
-  alleys: 'ตรอกมืดแห่งยาร์นัม',
-  forbidden_woods: 'ทางเข้ากังหันลมริมป่าต้องห้าม (Forbidden Woods Windmill)',
-  woods_windmill_interior: 'ด้านในห้องเฟืองไม้ กังหันลมป่าต้องห้าม (Windmill Gear Room)',
-  tomb_of_oedon: 'ลานหน้าสุสานโอเดียน (Tomb of Oedon)',
-  grand_cathedral: 'ระเบียงหินเขตวิหาร (Cathedral Ward Balcony)',
-  cathedral_lady_altar: 'แท่นบูชาลับสตรีแห่งวิหาร (Cathedral Ward Lady Altar)',
-  cathedral_logarius_altar: 'แท่นบูชาอาจารย์ Logarius เขตวิหาร (Master Logarius Altar)',
-  cainhurst: 'ระเบียงหน้าต่างชั้นบน (Upper Window Balcony)',
-  cainhurst_castle: 'ปราสาทหิมะเคนเฮิร์สต์ (Cainhurst Castle)',
-  cainhurst_entrance: 'โถงบันไดคู่ปราสาทเคนเฮิร์สต์ (Cainhurst Entrance Hall)',
-  cainhurst_hallway: 'โถงทางเดินยาวปราสาทเคนเฮิร์สต์ (Cainhurst Royal Hallway)',
-  cainhurst_throne: 'ห้องบัลลังก์คู่ราชินี Annalise (Cainhurst Throne Chamber)',
-  church_altar: 'หอวิจัยศาสนจักร (Research Hall)',
-  cathedral_hall: 'มหาวิหารใหญ่แห่งยาร์นัม (Grand Cathedral)',
-  oedon_chapel: 'โบสถ์โอเดียน (Oedon Chapel)',
-  iosefkas_clinic: "คลินิกของไอโอเซฟกา (Iosefka's Clinic)",
-  astral_clocktower: 'หอวิจัยและหอนาฬิกาดารา (Astral Clocktower)',
-  altar_of_despair: 'แท่นบูชาแห่งความสิ้นหวัง (Altar of Despair)',
-  hypogean_gaol: "คุกใต้ดินย่าฮาร์กูล (Yahar'gul, Hypogean Gaol)",
-};
 
-const getHomeBase = (s: Pick<GameStats, 'hunterBetrayedChurch'>): LocationType =>
-  s.hunterBetrayedChurch ? 'hunter_safehouse' : 'cell';
-
-const isHomeBaseLoc = (loc: LocationType): boolean =>
-  loc === 'cell' || loc === 'hunter_safehouse';
-
-const hasWoundCareSupply = (inv: GameStats['inventory']): boolean =>
-  (inv.basicBandage || 0) > 0 ||
-  (inv.lumenBandage || 0) > 0 ||
-  (inv.herb || 0) > 0 ||
-  (inv.bloodRose || 0) > 0 ||
-  (inv.bloodVial || 0) > 0;
 
 interface LiveFourthWallMessage {
   id: number;
@@ -308,187 +279,7 @@ interface VisualNovelEngineProps {
   onUnlockCG: (id: string) => void;
 }
 
-export function computeStatBadges(delta: Partial<GameStats> & { [key: string]: any }): StatDeltaBadge[] {
-  const badges: StatDeltaBadge[] = [];
-  if (delta.guardedness !== undefined && delta.guardedness !== 0) {
-    badges.push({
-      key: 'guardedness',
-      label: 'ระแวง',
-      delta: delta.guardedness,
-    });
-  }
-  if (delta.familiarity !== undefined && delta.familiarity !== 0) {
-    badges.push({
-      key: 'familiarity',
-      label: 'คุ้นชิน',
-      delta: delta.familiarity,
-    });
-  }
-  if (delta.intimacy !== undefined && delta.intimacy !== 0) {
-    badges.push({
-      key: 'intimacy',
-      label: 'ผูกพัน',
-      delta: delta.intimacy,
-    });
-  }
-  if (delta.chapelTrust !== undefined && delta.chapelTrust !== 0) {
-    badges.push({
-      key: 'chapelTrust',
-      label: 'เชื่อใจโบสถ์โอเดียน',
-      delta: delta.chapelTrust,
-    });
-  }
-  if (delta.crowGuardedness !== undefined && delta.crowGuardedness !== 0) {
-    badges.push({
-      key: 'crowTrust',
-      label: 'ความไว้ใจอีกา',
-      delta: -delta.crowGuardedness,
-    });
-  }
-  if (delta.crowAffinity !== undefined && delta.crowAffinity !== 0) {
-    badges.push({
-      key: 'crowAffinity',
-      label: 'ความลุ่มหลงโลหิต',
-      delta: delta.crowAffinity,
-    });
-  }
-  if (delta.crowIntimacy !== undefined && delta.crowIntimacy !== 0) {
-    badges.push({
-      key: 'crowIntimacy',
-      label: 'ความผูกพันอีกา',
-      delta: delta.crowIntimacy,
-    });
-  }
-  if (delta.crowObsession !== undefined && delta.crowObsession !== 0) {
-    badges.push({
-      key: 'crowObsession',
-      label: 'ความหมกมุ่นอีกา',
-      delta: delta.crowObsession,
-      isSecret: true,
-    });
-  }
-  if (delta.crowCurse !== undefined && delta.crowCurse !== 0) {
-    badges.push({
-      key: 'crowCurse',
-      label: 'คำสาปโลหิตต้องสาป',
-      delta: delta.crowCurse,
-      isSecret: true,
-    });
-  }
-  if (delta.sanity !== undefined && delta.sanity !== 0) {
-    badges.push({
-      key: 'sanity',
-      label: 'สติ',
-      delta: delta.sanity,
-    });
-  }
-  if (delta.insight !== undefined && delta.insight !== 0) {
-    badges.push({
-      key: 'insight',
-      label: 'Insight (การหยั่งรู้)',
-      delta: delta.insight,
-      isSecret: true,
-    });
-  }
-  if (delta.churchSuspicion !== undefined && delta.churchSuspicion !== 0) {
-    badges.push({
-      key: 'churchSuspicion',
-      label: 'ระแวงศาสนจักร',
-      delta: delta.churchSuspicion,
-      isSecret: true,
-    });
-  }
-  if (delta.obsession !== undefined && delta.obsession !== 0) {
-    badges.push({
-      key: 'obsession',
-      label: 'ความหมกมุ่น',
-      delta: delta.obsession,
-      isSecret: true,
-    });
-  }
-  if (delta.toxic !== undefined && delta.toxic !== 0) {
-    badges.push({
-      key: 'toxic',
-      label: 'คำสาปโลหิตอสูร',
-      delta: delta.toxic,
-      isSecret: true,
-    });
-  }
-  if (delta.hp !== undefined && delta.hp !== 0) {
-    badges.push({
-      key: 'hp',
-      label: 'พลังชีวิต HP',
-      delta: delta.hp,
-    });
-  }
-  if (delta.ap !== undefined && delta.ap !== 0) {
-    badges.push({
-      key: 'ap',
-      label: 'แต้ม AP',
-      delta: delta.ap,
-    });
-  }
-  if (delta.bloodEchoes !== undefined && delta.bloodEchoes !== 0) {
-    badges.push({
-      key: 'bloodEchoes',
-      label: 'Blood Echoes',
-      delta: delta.bloodEchoes,
-    });
-  }
-  if (delta.hunterAwareness !== undefined && delta.hunterAwareness !== 0) {
-    badges.push({
-      key: 'hunterAwareness',
-      label: '??? (การรับรู้นอกจอ)',
-      delta: delta.hunterAwareness,
-      isSecret: true,
-    });
-  }
-  if (delta.crowAwareness !== undefined && delta.crowAwareness !== 0) {
-    badges.push({
-      key: 'crowAwareness',
-      label: '??? (การรับรู้นอกจอ)',
-      delta: delta.crowAwareness,
-      isSecret: true,
-    });
-  }
-  if (delta.eileenTrust !== undefined && delta.eileenTrust !== 0) {
-    badges.push({
-      key: 'eileenTrust',
-      label: 'ความเชื่อใจไอลีน',
-      delta: delta.eileenTrust,
-    });
-  }
-  if (delta.alfredTrust !== undefined && delta.alfredTrust !== 0) {
-    badges.push({
-      key: 'alfredTrust',
-      label: 'ความเชื่อใจอัลเฟรด',
-      delta: delta.alfredTrust,
-    });
-  }
-  if (delta.valtrTrust !== undefined && delta.valtrTrust !== 0) {
-    badges.push({
-      key: 'valtrTrust',
-      label: 'ความเชื่อใจสมาพันธ์',
-      delta: delta.valtrTrust,
-    });
-  }
-  if (delta.verminCrushed !== undefined && delta.verminCrushed !== 0) {
-    badges.push({
-      key: 'verminCrushed',
-      label: 'Vermin ที่บดขยี้',
-      delta: delta.verminCrushed,
-    });
-  }
-  if (delta.alfredFrenzy !== undefined && delta.alfredFrenzy !== 0) {
-    badges.push({
-      key: 'alfredFrenzy',
-      label: 'ความคลั่งอัลเฟรด',
-      delta: delta.alfredFrenzy,
-      isSecret: true,
-    });
-  }
-  return badges;
-}
+
 
 export function VisualNovelEngine({
   onReturnToTitle,
@@ -628,7 +419,6 @@ export function VisualNovelEngine({
   const [hunter4thWallLocked, setHunter4thWallLocked] = useState<boolean>(false);
   const [speakPulseKey, setSpeakPulseKey] = useState<number>(0);
   const [slashFx, setSlashFx] = useState<SlashFxState | null>(null);
-  const [captureFlashFx, setCaptureFlashFx] = useState<number>(0);
   const [realClock, setRealClock] = useState<string>(() => getRealWorldTimeContext().timeString);
 
   useEffect(() => {
@@ -1494,579 +1284,64 @@ export function VisualNovelEngine({
     }
   };
 
-  // Idle 4th Wall Trigger: after 5 minutes (300,000 ms) of no mouse/click/key activity + 5-min cooldown
-  const IDLE_THRESHOLD_MS = 300_000;
-  const IDLE_COOLDOWN_MS = 300_000;
-  const lastActivityRef = React.useRef<number>(Date.now());
-  const lastIdleTriggeredAtRef = React.useRef<number>(0);
-  const idleThresholdMsRef = React.useRef<number>(IDLE_THRESHOLD_MS);
-  const idleCheckCallbackRef = React.useRef<() => void>(() => {});
+  // --- Unified 4th Wall Detection Hook (Idle, Real-Time Sensors, Screen Capture / Google Lens / PrintScreen / Focus Return, Battery API, Face Poke) ---
+  const anyFourthWallBlockingModalOpen =
+    showInventory ||
+    showBloodRitual ||
+    showMedicalCrafting ||
+    showExploration ||
+    showGarden ||
+    showGallery ||
+    showSaveModal ||
+    showGiftModal ||
+    showFlowchart ||
+    showDialogueLog ||
+    showRelationships ||
+    Boolean(showApothecaryLocation) ||
+    Boolean(activeEpilogue) ||
+    Boolean(activeQTE) ||
+    isSleeping ||
+    hunter4thWallLocked ||
+    isFakeDisconnectBlackout ||
+    hideUiMode ||
+    Boolean(liveChatCompanion);
 
-  idleCheckCallbackRef.current = () => {
-    if (Date.now() - lastIdleTriggeredAtRef.current < IDLE_COOLDOWN_MS) return;
-    const anyModalOpen =
-      showInventory ||
-      showBloodRitual ||
-      showMedicalCrafting ||
-      showExploration ||
-      showGarden ||
-      showGallery ||
-      showSaveModal ||
-      showGiftModal ||
-      showFlowchart ||
-      showDialogueLog ||
-      showRelationships ||
-      Boolean(showApothecaryLocation) ||
-      Boolean(activeEpilogue) ||
-      Boolean(activeQTE) ||
-      isSleeping ||
-      hunter4thWallLocked ||
-      isFakeDisconnectBlackout ||
-      hideUiMode ||
-      Boolean(liveChatCompanion);
+  const anyCaptureBlockingOverlayOpen =
+    Boolean(activeEpilogue) ||
+    Boolean(activeQTE) ||
+    isSleeping ||
+    hunter4thWallLocked ||
+    isFakeDisconnectBlackout ||
+    Boolean(liveChatCompanion);
 
-    if (anyModalOpen) return;
-    if (activeCompanion !== 'hunter' && activeCompanion !== 'crow') return;
-    if (
-      activeCompanion === 'hunter' &&
-      (!stats.isHunterPresent || (!isHomeBaseLoc(currentLocation) && !isEscortedOutside))
-    ) {
-      return;
-    }
-    if (isDialogueLocked()) {
-      return;
-    }
-
-    const target: 'hunter' | 'crow' = activeCompanion === 'crow' ? 'crow' : 'hunter';
-    const cur = statsRef.current;
-    // Strictly require Insight >= 50 or Sanity <= 40 and respect daily 4th Wall cap
-    if (!isFourthWallConditionMet(cur) || !canTriggerDailyFourthWall(cur.day)) return;
-    lastIdleTriggeredAtRef.current = Date.now();
-    recordDailyFourthWallTrigger(cur.day);
-    const idleEv = getIdleFourthWallEvent(target, cur);
-    const delta: Partial<GameStats> =
-      target === 'crow'
-        ? { crowAwareness: idleEv.awarenessGain }
-        : { hunterAwareness: idleEv.awarenessGain };
-
-    const nextHunterAwareness = Math.min(
-      100,
-      (cur.hunterAwareness ?? 0) + (delta.hunterAwareness || 0)
-    );
-    const nextCrowAwareness = Math.min(
-      100,
-      (cur.crowAwareness ?? 0) + (delta.crowAwareness || 0)
-    );
-
-    if (idleEv.forceDirectGaze) {
-      setFourthWallDirectGaze(true);
-    }
-    triggerImpactFX('crimson', true);
-    ch(delta);
-    const badges = computeStatBadges(delta);
-    const nextSnap: GameStats = {
-      ...cur,
-      hunterAwareness: nextHunterAwareness,
-      crowAwareness: nextCrowAwareness,
-    };
-
-    if (
-      (target === 'hunter' && nextHunterAwareness >= 100) ||
-      (target === 'crow' && nextCrowAwareness >= 100)
-    ) {
-      const climax = checkClimaxThresholds(nextSnap);
-      if (climax) {
-        openResultReading(
-          idleEv.speaker,
-          idleEv.quote,
-          [
-            {
-              text: 'กระจกมิติกำลังแตกสลาย... หันไปสบตากับเขา',
-              action: () => triggerClimaxPrompt(climax, nextSnap),
-            },
-          ],
-          idleEv.eventTag,
-          badges
-        );
-        return;
-      }
-    }
-
-    openResultReading(idleEv.speaker, idleEv.quote, undefined, idleEv.eventTag, badges);
-  };
-
-  useEffect(() => {
-    const resetIdleTimer = () => {
-      lastActivityRef.current = Date.now();
-    };
-    const events: Array<keyof WindowEventMap> = [
-      'mousemove',
-      'mousedown',
-      'pointerdown',
-      'keydown',
-      'touchstart',
-      'wheel',
-    ];
-    events.forEach((ev) => window.addEventListener(ev, resetIdleTimer, { passive: true }));
-
-    const interval = setInterval(() => {
-      if (Date.now() - lastActivityRef.current >= idleThresholdMsRef.current) {
-        lastActivityRef.current = Date.now();
-        idleThresholdMsRef.current = IDLE_THRESHOLD_MS;
-        idleCheckCallbackRef.current();
-      }
-    }, 1000);
-
-    return () => {
-      events.forEach((ev) => window.removeEventListener(ev, resetIdleTimer));
-      clearInterval(interval);
-    };
-  }, []);
-
-  // --- Real-Time 4th Wall Sensors (Tab Switch, Close Corner, Face Poke/Touch, Mute, Battery <20%) ---
-  const sensorCooldownRef = React.useRef<Record<string, number>>({});
-  const lastAnySensorRef = React.useRef<number>(0);
-  const leftWindowAtRef = React.useRef<number>(0);
-  const faceHoldTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const triggerRealtimeSensorRef = React.useRef<
-    (sensor: RealtimeSensorType, extra?: { batteryPct?: number; isTouch?: boolean }) => void
-  >(() => {});
-
-  triggerRealtimeSensorRef.current = (sensor, extra) => {
-    const anyModalOpen =
-      showInventory ||
-      showBloodRitual ||
-      showMedicalCrafting ||
-      showExploration ||
-      showGarden ||
-      showGallery ||
-      showSaveModal ||
-      showGiftModal ||
-      showFlowchart ||
-      showDialogueLog ||
-      showRelationships ||
-      Boolean(showApothecaryLocation) ||
-      Boolean(activeEpilogue) ||
-      Boolean(activeQTE) ||
-      isSleeping ||
-      hunter4thWallLocked ||
-      isFakeDisconnectBlackout ||
-      hideUiMode ||
-      Boolean(liveChatCompanion);
-
-    if (anyModalOpen) return;
-    if (activeCompanion !== 'hunter' && activeCompanion !== 'crow') return;
-    if (
-      activeCompanion === 'hunter' &&
-      (!stats.isHunterPresent || (!isHomeBaseLoc(currentLocation) && !isEscortedOutside))
-    ) {
-      return;
-    }
-    if (isDialogueLocked()) {
-      return;
-    }
-
-    const now = Date.now();
-    if (now - lastAnySensorRef.current < 6000) return;
-
-    const cooldownMap: Record<RealtimeSensorType, number> = {
-      tab_return: 300000, // 5-minute cooldown between tab switch warnings
-      close_corner: 40000,
-      face_poke: 25000,
-      mute_audio: 30000,
-      low_battery: 120000,
-    };
-    const lastFired = sensorCooldownRef.current[sensor] || 0;
-    if (now - lastFired < cooldownMap[sensor]) return;
-
-    const target: 'hunter' | 'crow' = activeCompanion === 'crow' ? 'crow' : 'hunter';
-    const cur = statsRef.current;
-    // Strictly require Insight >= 50 or Sanity <= 40 and respect daily 4th Wall cap
-    if (!isFourthWallConditionMet(cur) || !canTriggerDailyFourthWall(cur.day)) return;
-    const awarenessNow =
-      target === 'crow' ? cur.crowAwareness ?? 0 : cur.hunterAwareness ?? 0;
-
-    // Trigger reliably when ??? is high (>= 35), or randomly on lower ??? for tab/close/face
-    if (
-      sensor !== 'mute_audio' &&
-      sensor !== 'low_battery' &&
-      awarenessNow < 35 &&
-      fourthWallStage < 2 &&
-      Math.random() > 0.65
-    ) {
-      sensorCooldownRef.current[sensor] = now - cooldownMap[sensor] + 10000;
-      return;
-    }
-
-    sensorCooldownRef.current[sensor] = now;
-    lastAnySensorRef.current = now;
-    recordDailyFourthWallTrigger(cur.day);
-
-    const ev = getRealtimeSensorFourthWallEvent(sensor, target, cur, extra);
-    if (ev.isFurious) {
-      setFourthWallDirectGaze(false);
-      if (target === 'hunter') {
-        setCurrentPose('combat');
-      } else {
-        setCrowPoseOverride('chikage');
-      }
-    } else if (ev.forceDirectGaze) {
-      setFourthWallDirectGaze(true);
-    }
-
-    triggerImpactFX('crimson', true);
-
-    const delta: Partial<GameStats> =
-      target === 'crow'
-        ? { crowAwareness: ev.awarenessGain }
-        : { hunterAwareness: ev.awarenessGain };
-    ch(delta);
-    const badges = computeStatBadges(delta);
-
-    const nextHunterAwareness = Math.min(
-      100,
-      (cur.hunterAwareness ?? 0) + (delta.hunterAwareness || 0)
-    );
-    const nextCrowAwareness = Math.min(
-      100,
-      (cur.crowAwareness ?? 0) + (delta.crowAwareness || 0)
-    );
-    const nextSnap: GameStats = {
-      ...cur,
-      hunterAwareness: nextHunterAwareness,
-      crowAwareness: nextCrowAwareness,
-    };
-
-    if (
-      (target === 'hunter' && nextHunterAwareness >= 100) ||
-      (target === 'crow' && nextCrowAwareness >= 100)
-    ) {
-      const climax = checkClimaxThresholds(nextSnap);
-      if (climax) {
-        openResultReading(
-          ev.speaker,
-          ev.quote,
-          [
-            {
-              text: 'กระจกมิติกำลังแตกสลาย... หันไปสบตากับเขา',
-              action: () => triggerClimaxPrompt(climax, nextSnap),
-            },
-          ],
-          ev.eventTag,
-          badges
-        );
-        return;
-      }
-    }
-
-    openResultReading(ev.speaker, ev.quote, undefined, ev.eventTag, badges);
-  };
-
-  // Visibility (strictly document.hidden so screenshot/Snipping Tool focus changes do not trigger) + Top-Right Close Corner Sensors
-  useEffect(() => {
-    const onVisibilityChange = () => {
-      if (document.hidden) {
-        leftWindowAtRef.current = Date.now();
-      } else if (leftWindowAtRef.current > 0) {
-        const awayMs = Date.now() - leftWindowAtRef.current;
-        leftWindowAtRef.current = 0;
-        if (awayMs >= 1500) {
-          triggerRealtimeSensorRef.current('tab_return');
-        }
-      }
-    };
-
-    let closeCornerTimer: ReturnType<typeof setTimeout> | null = null;
-    const clearCloseCornerTimer = () => {
-      if (closeCornerTimer !== null) {
-        clearTimeout(closeCornerTimer);
-        closeCornerTimer = null;
-      }
-    };
-
-    const onMouseMove = (e: MouseEvent) => {
-      if (typeof window === 'undefined') return;
-      const inTopRightCorner = e.clientX >= window.innerWidth - 135 && e.clientY <= 68;
-      if (inTopRightCorner) {
-        // Trigger ONLY if player intentionally hovers inside the top-right corner for >= 1.2s
-        if (closeCornerTimer === null) {
-          closeCornerTimer = setTimeout(() => {
-            closeCornerTimer = null;
-            triggerRealtimeSensorRef.current('close_corner');
-          }, 1200);
-        }
-      } else {
-        clearCloseCornerTimer();
-      }
-    };
-
-    const onMouseLeaveWindow = () => {
-      clearCloseCornerTimer();
-    };
-
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    window.addEventListener('mousemove', onMouseMove, { passive: true });
-    document.addEventListener('mouseleave', onMouseLeaveWindow);
-
-    return () => {
-      clearCloseCornerTimer();
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      window.removeEventListener('mousemove', onMouseMove);
-      document.removeEventListener('mouseleave', onMouseLeaveWindow);
-    };
-  }, []);
-
-  // --- Universal Screen Capture, Google Lens & Screen Recording Detection (15s cooldown) ---
-  const captureCooldownRef = React.useRef<number>(0);
-  const captureFlashTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const triggerScreenCaptureRef = React.useRef<(reason: ScreenCaptureTriggerReason) => void>(
-    () => {}
-  );
-
-  triggerScreenCaptureRef.current = (reason) => {
-    if (
-      Boolean(activeEpilogue) ||
-      Boolean(activeQTE) ||
-      isSleeping ||
-      hunter4thWallLocked ||
-      isFakeDisconnectBlackout ||
-      Boolean(liveChatCompanion)
-    ) {
-      return;
-    }
-    if (
-      viewMode === 'RESULT_READING' &&
-      readingContent.eventTag?.startsWith('📸 ')
-    ) {
-      return;
-    }
-
-    const isHunterAvailable =
-      activeCompanion === 'hunter' && statsRef.current.isHunterPresent;
-    const isCrowAvailable = activeCompanion === 'crow';
-    if (!isHunterAvailable && !isCrowAvailable) {
-      return;
-    }
-
-    const now = Date.now();
-    if (now - captureCooldownRef.current < 15000) return;
-    captureCooldownRef.current = now;
-
-    if (hideUiMode) {
-      setHideUiMode(false);
-    }
-
-    const target: 'hunter' | 'crow' = isCrowAvailable ? 'crow' : 'hunter';
-    const ev = getScreenCaptureFourthWallEvent(target, reason);
-
-    // 0.5s Glitch & Camera Flash FX
-    setCaptureFlashFx((prev) => prev + 1);
-    if (captureFlashTimerRef.current) clearTimeout(captureFlashTimerRef.current);
-    captureFlashTimerRef.current = setTimeout(() => {
-      setCaptureFlashFx(0);
-      captureFlashTimerRef.current = null;
-    }, 520);
-
-    audioManager.playHeartbeat();
-    audioManager.playInsightWhisper(0.85);
-    triggerImpactFX('crimson', true);
-    setFourthWallDirectGaze(true);
-
-    if (target === 'hunter' && ev.hunterPose) {
-      setCurrentPose(ev.hunterPose);
-    } else if (target === 'crow' && ev.crowPose) {
-      setCrowPoseOverride(ev.crowPose);
-    }
-
-    ch(ev.statDelta);
-    const badges = computeStatBadges(ev.statDelta);
-    const emotionOverride =
-      target === 'hunter' && ev.hunterEmotion
-        ? { hunter: ev.hunterEmotion }
-        : target === 'crow' && ev.crowEmotion
-        ? { crow: ev.crowEmotion }
-        : undefined;
-
-    // Step 1: Narrator speaks first, then character reacts with non-repeating 4th wall quote
-    openResultReading(
-      'ผู้บรรยาย',
-      ev.narratorText,
-      [
-        {
-          text: '...เงยหน้าขึ้นมองสบตาผู้ที่กำลังจ้องกลับมา',
-          action: () => {
-            setFourthWallDirectGaze(true);
-            triggerFeedbackFX('obsession');
-            audioManager.playHeartbeat();
-            openResultReading(
-              ev.speaker,
-              ev.quote,
-              undefined,
-              ev.eventTag,
-              badges,
-              true,
-              false,
-              emotionOverride
-            );
-          },
-        },
-      ],
-      ev.eventTag,
-      undefined,
-      true,
-      false,
-      emotionOverride
-    );
-  };
-
-  useEffect(() => {
-    let wasBlurredAt = 0;
-
-    const onWindowBlur = () => {
-      wasBlurredAt = Date.now();
-      triggerScreenCaptureRef.current('blur');
-    };
-    const onWindowFocus = () => {
-      // Catch Windows Snipping Tool Overlay returning focus back to the game window
-      if (wasBlurredAt > 0) {
-        wasBlurredAt = 0;
-        triggerScreenCaptureRef.current('focus');
-      }
-    };
-    const onCaptureVisibility = () => {
-      if (document.hidden) {
-        wasBlurredAt = Date.now();
-        triggerScreenCaptureRef.current('visibility');
-      }
-    };
-    const onContextMenu = (e: MouseEvent) => {
-      const target = e.target as HTMLElement | null;
-      if (target && (target.tagName === 'IMG' || !target.closest('input, textarea'))) {
-        e.preventDefault();
-      }
-      triggerScreenCaptureRef.current('contextmenu');
-    };
-    const onCopy = () => {
-      triggerScreenCaptureRef.current('copy');
-    };
-    const checkCaptureKey = (e: KeyboardEvent) => {
-      const key = e.key || '';
-      const code = e.code || '';
-      const keyLower = key.toLowerCase();
-      const codeLower = code.toLowerCase();
-      if (
-        key === 'PrintScreen' ||
-        code === 'PrintScreen' ||
-        keyLower === 'printscreen' ||
-        codeLower === 'printscreen'
-      ) {
-        triggerScreenCaptureRef.current('printscreen');
-        return;
-      }
-      const isSnipWin = (e.metaKey || e.ctrlKey) && e.shiftKey && keyLower === 's';
-      const isMacShot =
-        e.metaKey && e.shiftKey && (key === '3' || key === '4' || key === '5');
-      if (isSnipWin || isMacShot) {
-        triggerScreenCaptureRef.current('shortcut');
-      }
-    };
-    const onCaptureKeyDown = (e: KeyboardEvent) => checkCaptureKey(e);
-    const onCaptureKeyUp = (e: KeyboardEvent) => {
-      const key = e.key || '';
-      const code = e.code || '';
-      if (
-        key === 'PrintScreen' ||
-        code === 'PrintScreen' ||
-        key.toLowerCase() === 'printscreen' ||
-        code.toLowerCase() === 'printscreen'
-      ) {
-        triggerScreenCaptureRef.current('printscreen');
-      }
-    };
-
-    window.addEventListener('blur', onWindowBlur);
-    window.addEventListener('focus', onWindowFocus);
-    document.addEventListener('visibilitychange', onCaptureVisibility);
-    document.addEventListener('contextmenu', onContextMenu);
-    document.addEventListener('copy', onCopy);
-    window.addEventListener('keydown', onCaptureKeyDown, true);
-    window.addEventListener('keyup', onCaptureKeyUp, true);
-
-    return () => {
-      if (captureFlashTimerRef.current) {
-        clearTimeout(captureFlashTimerRef.current);
-        captureFlashTimerRef.current = null;
-      }
-      window.removeEventListener('blur', onWindowBlur);
-      window.removeEventListener('focus', onWindowFocus);
-      document.removeEventListener('visibilitychange', onCaptureVisibility);
-      document.removeEventListener('contextmenu', onContextMenu);
-      document.removeEventListener('copy', onCopy);
-      window.removeEventListener('keydown', onCaptureKeyDown, true);
-      window.removeEventListener('keyup', onCaptureKeyUp, true);
-    };
-  }, []);
-
-  // Safe Battery API (< 20% warning) — gracefully skipped on Safari / unsupported browsers
-  useEffect(() => {
-    let cancelled = false;
-    let batteryRef: {
-      level: number;
-      charging: boolean;
-      addEventListener?: (t: string, cb: () => void) => void;
-      removeEventListener?: (t: string, cb: () => void) => void;
-    } | null = null;
-
-    const checkBattery = () => {
-      if (cancelled || !batteryRef) return;
-      if (typeof batteryRef.level === 'number' && batteryRef.level < 0.2 && !batteryRef.charging) {
-        const pct = Math.max(1, Math.round(batteryRef.level * 100));
-        triggerRealtimeSensorRef.current('low_battery', { batteryPct: pct });
-      }
-    };
-
-    try {
-      const nav = navigator as Navigator & { getBattery?: () => Promise<any> };
-      if (typeof nav !== 'undefined' && typeof nav.getBattery === 'function') {
-        nav
-          .getBattery()
-          .then((bat) => {
-            if (cancelled || !bat) return;
-            batteryRef = bat;
-            checkBattery();
-            bat.addEventListener?.('levelchange', checkBattery);
-          })
-          .catch(() => {});
-      }
-    } catch {
-      // Safely ignore on Safari or restricted browsers
-    }
-
-    return () => {
-      cancelled = true;
-      if (batteryRef && batteryRef.removeEventListener) {
-        try {
-          batteryRef.removeEventListener('levelchange', checkBattery);
-        } catch {
-          // Ignore cleanup errors
-        }
-      }
-    };
-  }, []);
-
-  const handleFaceZoneStart = (isTouch: boolean) => {
-    if (faceHoldTimerRef.current) clearTimeout(faceHoldTimerRef.current);
-    faceHoldTimerRef.current = setTimeout(() => {
-      triggerRealtimeSensorRef.current('face_poke', { isTouch });
-    }, 3000);
-  };
-
-  const handleFaceZoneEnd = () => {
-    if (faceHoldTimerRef.current) {
-      clearTimeout(faceHoldTimerRef.current);
-      faceHoldTimerRef.current = null;
-    }
-  };
+  const {
+    captureFlashFx,
+    handleFaceZoneStart,
+    handleFaceZoneEnd,
+    triggerRealtimeSensorRef,
+  } = useFourthWall({
+    stats,
+    statsRef,
+    activeCompanion,
+    currentLocation,
+    isEscortedOutside,
+    fourthWallStage,
+    viewMode,
+    readingEventTag: readingContent.eventTag,
+    hideUiMode,
+    setHideUiMode,
+    anyBlockingModalOpen: anyFourthWallBlockingModalOpen,
+    anyCaptureBlockingOverlayOpen,
+    isDialogueLocked: () => isDialogueLocked(),
+    setFourthWallDirectGaze,
+    setCurrentPose,
+    setCrowPoseOverride,
+    triggerImpactFX: (variant, shake) => triggerImpactFX(variant, shake),
+    triggerFeedbackFX: (type) => triggerFeedbackFX(type),
+    applyStatDelta: (delta) => ch(delta),
+    openResultReading: (...args) => openResultReading(...args),
+    triggerClimaxPrompt: (climax, snap) => triggerClimaxPrompt(climax, snap),
+  });
 
   // Trigger instant visual feedback FX (petals/motes vs blood burst + heartbeat)
   const triggerFeedbackFX = (type: 'affection' | 'obsession') => {
@@ -4362,12 +3637,12 @@ export function VisualNovelEngine({
 
     const canCallHunterBond = cur.intimacy >= 35 || cur.obsession >= 40;
     const canCallCrow = (cur.crowAffinity ?? 0) >= 50 || Boolean(cur.storyFlags?.met_queen_annalise);
-
     const raidChoices: Array<{ text: string; action: () => void }> = [];
 
     if (canCallHunterBond) {
+      const c = FUGITIVE_CHAPEL_RAID_COPY.callHunter;
       raidChoices.push({
-        text: '🗣️ ตะโกนเรียก Male Hunter ยอมให้เขาพาตัวกลับคนเดียว (ปกป้องลุงผู้ดูแลโบสถ์)',
+        text: c.choiceText,
         action: () => {
           setStats((prev) => ({
             ...prev,
@@ -4381,50 +3656,42 @@ export function VisualNovelEngine({
           setCurrentPose('yandere');
           setIsEscortedOutside(false);
           hunterEscortActiveRef.current = false;
-          showToast('Male Hunter กันอัลเฟรดและ The Choir ออกไป ลุงปลอดภัย!', '🛡️');
-          openResultReading(
-            'นักล่าปริศนา',
-            'ทันทีที่เสียงของคุณดังขึ้น Male Hunter ก้าวเข้ามาขวางหน้าแท่นบูชา ยก Saw Cleaver ขวางทางดาบของอัลเฟรดและสายตาของนักวิจัย The Choir ไว้ด้วยน้ำเสียงเย็นเยียบ\n\n"ข้าจะพามันกลับห้องขังเอง... อย่ายุ่งกับคนเฝ้าโบสถ์นี้"\n\nลุงผู้ดูแลโบสถ์รอดชีวิตอย่างปลอดภัย ขณะที่นักล่าจับข้อมือคุณแน่นและพาคุณกลับลงห้องขังใต้ดิน พร้อมสายตาที่หวงแหนและโกรธจัดที่เจ้าเสี่ยงอันตรายเช่นนี้',
-            undefined,
-            '🔥 การบุกค้นโบสถ์โอเดียน — Hunter ปกป้องคุณและลุง',
-            computeStatBadges({ intimacy: 6, obsession: 12, churchSuspicion: -55 })
-          );
+          showToast(c.toast, '🛡️');
+          openResultReading(c.speaker, c.text, undefined, c.eventTag, computeStatBadges(c.badgeDelta));
         },
       });
     }
 
-    raidChoices.push({
-      text: '🙏 ยอมมอบตัวและก้าวออกมาเอง เพื่อปกป้องลุงผู้ดูแลโบสถ์',
-      action: () => {
-        setStats((prev) => ({
-          ...prev,
-          isFugitiveMode: false,
-          churchSuspicion: 55,
-          chapelTrust: Math.min(100, (prev.chapelTrust ?? 0) + 10),
-          obsession: Math.min(100, prev.obsession + 10),
-          intimacy: Math.min(100, prev.intimacy + 4),
-          hp: Math.max(1, prev.hp - 12),
-          sanity: Math.max(0, prev.sanity - 8),
-          isHunterPresent: true,
-        }));
-        setCurrentLocation('cell');
-        setCurrentPose('conflict');
-        setIsEscortedOutside(false);
-        hunterEscortActiveRef.current = false;
-        showToast('ยอมเสียสละมอบตัวเพื่อปกป้องลุงผู้ดูแลโบสถ์', '🕯️');
-        openResultReading(
-          'ผู้บรรยาย',
-          'คุณก้าวออกจากเงาแท่นบูชาด้วยตนเองก่อนที่คมอาวุธจะแตะต้องตัวลุง Oedon Chapel Dweller เสียงร้องไห้ด้วยความห่วงใยของลุงดังไล่หลังขณะที่กลุ่ม The Choir และอัลเฟรดสั่งให้ Male Hunter คุมตัวคุณกลับสู่ห้องขังใต้ดิน (HP -12, สติ -8, Chapel Trust +10)',
-          undefined,
-          '🔥 การบุกค้นโบสถ์โอเดียน — ยอมมอบตัวเพื่อปกป้องลุง',
-          computeStatBadges({ hp: -12, sanity: -8, obsession: 10, intimacy: 4, chapelTrust: 10 })
-        );
-      },
-    });
+    {
+      const c = FUGITIVE_CHAPEL_RAID_COPY.surrender;
+      raidChoices.push({
+        text: c.choiceText,
+        action: () => {
+          setStats((prev) => ({
+            ...prev,
+            isFugitiveMode: false,
+            churchSuspicion: 55,
+            chapelTrust: Math.min(100, (prev.chapelTrust ?? 0) + 10),
+            obsession: Math.min(100, prev.obsession + 10),
+            intimacy: Math.min(100, prev.intimacy + 4),
+            hp: Math.max(1, prev.hp - 12),
+            sanity: Math.max(0, prev.sanity - 8),
+            isHunterPresent: true,
+          }));
+          setCurrentLocation('cell');
+          setCurrentPose('conflict');
+          setIsEscortedOutside(false);
+          hunterEscortActiveRef.current = false;
+          showToast(c.toast, '🕯️');
+          openResultReading(c.speaker, c.text, undefined, c.eventTag, computeStatBadges(c.badgeDelta));
+        },
+      });
+    }
 
     if (dwellerAlive && (cur.chapelTrust ?? 0) >= 75) {
+      const c = FUGITIVE_CHAPEL_RAID_COPY.dwellerSacrifice;
       raidChoices.push({
-        text: '🏃 ให้ลุงช่วยบังหลังแท่นบูชาแล้วหนีฝ่าวงล้อม (⚠️ เสี่ยงสูงต่อชีวิตลุง!)',
+        text: c.choiceText,
         action: () => {
           setStats((prev) => ({
             ...prev,
@@ -4440,21 +3707,16 @@ export function VisualNovelEngine({
           setIsEscortedOutside(false);
           hunterEscortActiveRef.current = false;
           triggerImpactFX('blood_flash', false);
-          showToast('ลุง Oedon Chapel Dweller สละชีวิตปกป้องคุณ...', '💔');
-          openResultReading(
-            'ผู้บรรยาย',
-            '"หนี... หนีไปเถอะ... เจ้า... เจ้าเป็นเพื่อนคนเดียวของเรานะ..."\n\nลุงผู้ดูแลโบสถ์กระโจนเข้าขวางหน้าผู้ไล่ล่าแห่งศาสนจักรจนได้รับบาดเจ็บสาหัสท่ามกลางแสงไฟที่ดับวูบ... แม้คุณจะดิ้นรนหนีออกมาได้เพียงชั่วครู่ แต่สุดท้ายก็ถูกจับกุมกลับสู่ความมืดด้วยความรู้สึกผิดที่ไม่มีวันลบเลือน (ลุง Oedon Chapel Dweller เสียชีวิต · HP -25, สติ -15)',
-            undefined,
-            '💔 โศกนาฏกรรม ณ โบสถ์โอเดียน',
-            computeStatBadges({ hp: -25, sanity: -15, churchSuspicion: -25 })
-          );
+          showToast(c.toast, '💔');
+          openResultReading(c.speaker, c.text, undefined, c.eventTag, computeStatBadges(c.badgeDelta));
         },
       });
     }
 
     if (canCallCrow) {
+      const c = FUGITIVE_CHAPEL_RAID_COPY.callCrow;
       raidChoices.push({
-        text: '🦅 ส่งสัญญาณเรียก Bloody Crow ดักช่วยท่ามกลางความโกลาหล!',
+        text: c.choiceText,
         action: () => {
           setStats((prev) => ({
             ...prev,
@@ -4471,27 +3733,17 @@ export function VisualNovelEngine({
           setIsEscortedOutside(false);
           hunterEscortActiveRef.current = false;
           triggerImpactFX('clash', true, 'chikage', 'sawCleaver');
-          showToast('อีกาโลหิตเข้าปะทะเปิดทางหนี — โบสถ์ตกอยู่ในความโกลาหล!', '🦅');
-          openResultReading(
-            'อีกาโลหิตแห่งเคนเฮิร์สต์',
-            'ควันหมอกและประกายดาบ Chikage สีชาดฟาดตัดกลางแสงตะเกียง! อีกาโลหิตทะยานลงมาจากหลังคาโบสถ์ ปะทะกับคม Saw Cleaver ของนักล่าและอัลเฟรดจนเปิดช่องให้ลุงผู้ดูแลโบสถ์คลานหลบไปได้ ก่อนจะคว้าตัวคุณฝ่าเงามืดออกมา\n\n"หนีมาหลบอยู่ในรังใกล้ศาสนจักรเช่นนี้ เจ้าบ้าไปแล้วหรือไง หมอน้อย!"',
-            undefined,
-            '🦅 อีกาโลหิตบุกชิงตัวกลางวงล้อมโบสถ์โอเดียน',
-            computeStatBadges({ crowObsession: 10, obsession: 8, sanity: -10 })
-          );
+          showToast(c.toast, '🦅');
+          openResultReading(c.speaker, c.text, undefined, c.eventTag, computeStatBadges(c.badgeDelta));
         },
       });
     }
 
     openResultReading(
       'ผู้บรรยาย',
-      '💥 ปัง!! บานประตูไม้ของโบสถ์โอเดียนถูกกระแทกเปิดออกอย่างรุนแรง! เสียงฝีเท้าหนักแน่นของ Male Hunter, แสงตะเกียงและค้อน Kirkhammer ของอัลเฟรด พร้อมเงาร่างนักวิจัยชุดขาวแห่ง The Choir กรูกันเข้ามาล้อมโถกำยานเอาไว้จนหมดสิ้น!\n\n' +
-        (dwellerAlive
-          ? '"อ๊ะ... อย่านะ! ข้า... ข้าไม่รู้อะไรเลย!" ลุง Oedon Chapel Dweller ร้องเสียงหลงขณะพยายามเอาตัวบังมุมหลังแท่นบูชาให้คุณด้วยความหวาดกลัว...'
-          : 'สายตาเย็นเฉียบของเหล่าผู้ไล่ล่ากวาดมองไปทั่วโบสถ์ที่ไร้เงาผู้ดูแล...') +
-        '\n\nความระแวงของศาสนจักรพุ่งถึงขีดสุด (100/100) — คุณต้องตัดสินใจเดี๋ยวนี้!',
+      FUGITIVE_CHAPEL_RAID_COPY.intro(dwellerAlive),
       raidChoices,
-      '🚨 การบุกค้นโบสถ์โอเดียน (Suspicion 100/100!)',
+      FUGITIVE_CHAPEL_RAID_COPY.eventTag,
       undefined,
       true,
       true
@@ -4509,12 +3761,13 @@ export function VisualNovelEngine({
     setAdellaPoseOverride('knife');
     setAdellaEmotionOverride('yandere_knife');
     setActiveInlineChapelQTE({
-      title: '⚠️ Sister Adella คลุ้มคลั่งบุกแทงเล็งจุดสำคัญ!',
-      warningSpeaker: statsRef.current.dwellerDeceased ? 'Arianna' : 'Oedon Chapel Dweller & Arianna',
-      warningLine:
-        '"ระวังข้างหลัง!! แม่ชี Adella ถือมีดพุ่งเข้ามาแล้ว!!" — ดวงตาริษยาของ Adella เบิกกว้าง ขณะเงื้อคมมีดเปื้อนเลือดแทงตรงเข้าใส่คุณ!',
-      actionLabel: 'เบี่ยงตัวหลบจุดสำคัญและผลัก Adella ออกไป!',
-      durationMs: 4500,
+      title: ADELLA_AMBUSH_QTE_CONFIG.title,
+      warningSpeaker: statsRef.current.dwellerDeceased
+        ? 'Arianna'
+        : 'Oedon Chapel Dweller & Arianna',
+      warningLine: ADELLA_AMBUSH_QTE_CONFIG.warningLine,
+      actionLabel: ADELLA_AMBUSH_QTE_CONFIG.actionLabel,
+      durationMs: ADELLA_AMBUSH_QTE_CONFIG.durationMs,
       onResolve: (success: boolean) => {
         setActiveInlineChapelQTE(null);
         const preStats = statsRef.current;
@@ -4536,15 +3789,15 @@ export function VisualNovelEngine({
           setDwellerEmotionOverride(undefined);
           setAdellaPoseOverride(undefined);
           setAdellaEmotionOverride(undefined);
-          setActiveSceneCgSrc('/assets/aistudio/badend_8ba22469.jpeg');
-          showToast('พลาดท่าต่อคมมีดของ Sister Adella! เข้าสู่ Bad Ending ลับ...', '💀');
+          setActiveSceneCgSrc(ADELLA_AMBUSH_QTE_CONFIG.badEndCgSrc);
+          showToast(ADELLA_AMBUSH_OUTCOMES.failToast, '💀');
 
           openResultReading(
-            'ซิสเตอร์อเดลลา (Sister Adella)',
-            'ฉึก!! ...ช้าเกินไป คมมีดเปื้อนเลือดของ Sister Adella พุ่งแทงเข้าสู่จุดตายอย่างจัง! ความเจ็บปวดแล่นพล่านเพียงชั่วพริบตาก่อนลมหายใจของคุณจะดับวูบลงกลางแอ่งเลือดเย็นเฉียบในโบสถ์โอเดียน... (HP 0/100)\n\nท่ามกลางเสียงกรีดร้องสุดสยองของ Arianna และผู้ดูแลโบสถ์ บานประตูไม้ก็ถูกกระแทกเปิดออกอย่างแรง ทว่า Male Hunter กลับมาถึงช้าไปเพียงก้าวเดียว — Sister Adella ยืนยิ้มอย่างนิ่งสงบและพึงพอใจ นางบรรจงประคองขวดแก้วที่บรรจุเลือดอุ่นๆ ของคุณยื่นส่งตรงหน้าเขาด้วยมือที่ยังเปรอะคราบโลหิต\n\n"นี่ไงคะ เลือดของหมอคนนั้นที่ท่านอยากได้ ข้าหามาให้ท่านแล้ว... ต่อไปนี้มองแค่ข้าก็พอค่ะ"',
+            ADELLA_AMBUSH_OUTCOMES.failSpeaker,
+            ADELLA_AMBUSH_OUTCOMES.failText,
             [
               {
-                text: '▶ ดูปฏิกิริยาของ Male Hunter...',
+                text: ADELLA_AMBUSH_OUTCOMES.failNextChoiceText,
                 action: () => {
                   setActiveSceneCgSrc(null);
                   setActiveCompanion('hunter');
@@ -4558,15 +3811,15 @@ export function VisualNovelEngine({
                   triggerFeedbackFX('obsession');
 
                   openResultReading(
-                    'นักล่าปริศนา (Male Hunter)',
-                    'ดวงตาสีแดงฉานใต้ปีกหมวกของ Male Hunter เบิกโพลงค้างเมื่อมองสลับระหว่างขวดแก้วสีชาดในมือแม่ชี... กับร่างไร้วิญญาณของคุณที่นอนจมกองเลือดอยู่แทบเท้า!\n\nวินาทีที่ตระหนักว่าโลหิตในขวดแก้วนั้นแลกมาด้วยชีวิตของคุณ สติสัมปชัญญะทั้งหมดของเขาก็ขาดผึงลงในความเงียบงัน ความช็อกแปรเปลี่ยนเป็นโทสะอันวิปลาสจนสั่นสะเทือนไปทั้งร่าง...\n\n"...แก... แกทำอะไรลงไป...!! อเดลลาาาา!!"\n\nเสียงเหล็กครูดพื้นหินดังแสบแก้วหูขณะที่ Male Hunter เงื้อซอว์คลีฟเวอร์อาบเลือดขึ้นสุดแขนเพื่อล้างแค้นให้คุณทันที!',
+                    ADELLA_AMBUSH_OUTCOMES.hunterRageSpeaker,
+                    ADELLA_AMBUSH_OUTCOMES.hunterRageText,
                     [
                       {
-                        text: '💀 เข้าสู่ฉากจบลับ: โลหิตในขวดแก้วของแม่ชีผู้คลั่งรัก (Bad Ending)',
+                        text: ADELLA_AMBUSH_OUTCOMES.hunterRageChoiceText,
                         action: () => triggerEnding(31, true),
                       },
                     ],
-                    '💀 Bad Ending ลับ · โทสะแห่งการล้างแค้น',
+                    ADELLA_AMBUSH_OUTCOMES.hunterRageEventTag,
                     undefined,
                     true,
                     true
@@ -4574,7 +3827,7 @@ export function VisualNovelEngine({
                 },
               },
             ],
-            '🩸 Bad Ending ลับ · โลหิตในขวดแก้วของแม่ชีผู้คลั่งรัก',
+            ADELLA_AMBUSH_OUTCOMES.failEventTag,
             computeStatBadges({ hp: -preStats.hp, sanity: -preStats.sanity }),
             true,
             true
@@ -4582,8 +3835,8 @@ export function VisualNovelEngine({
           return;
         }
 
-        const dmg = 18;
-        const sanityLoss = 8;
+        const dmg = ADELLA_AMBUSH_OUTCOMES.successDmg;
+        const sanityLoss = ADELLA_AMBUSH_OUTCOMES.successSanityLoss;
         const nextIntimacy = Math.min(100, preStats.intimacy + 8);
         const nextObsession = Math.min(100, preStats.obsession + 10);
         const isHighBondBreakWithChurch = nextIntimacy >= 75 || nextObsession >= 75;
@@ -4595,7 +3848,6 @@ export function VisualNovelEngine({
           intimacy: Math.min(100, prev.intimacy + 8),
           obsession: Math.min(100, prev.obsession + 10),
           guardedness: Math.max(0, prev.guardedness - 6),
-          // Only mark Adella ambush resolved permanently when Male Hunter eliminates her (Intimacy >= 75 or Obsession >= 75)
           ...(isHighBondBreakWithChurch
             ? {
                 storyFlags: {
@@ -4618,18 +3870,7 @@ export function VisualNovelEngine({
         setCurrentPose('combat');
         audioManager.playHeartbeat();
 
-        const hunterEntryLine = isHighBondBreakWithChurch
-          ? '"...บังอาจแตะต้องคนของข้า...!! ถอยไปซะก่อนข้าจะบดขยี้แกด้วยซอว์คลีฟเวอร์เดี๋ยวนี้!"'
-          : '"หยุดมือเดี๋ยวนี้ Adella!! กล้าดียังไงมาลงมือกับ \'ภาชนะโลหิตสำคัญของศาสนจักร\' โดยพลการ!"';
-
-        const outcomeText =
-          'ฉึก...! ในเสี้ยววินาทีสุดท้าย คุณเบี่ยงลำตัวหลบพ้นจุดสำคัญแล้วใช้แรงทั้งหมดผลัก Sister Adella กระเด็นไปกระแทกม้านั่งหินจนอาวุธร่วงกระดอน!\n\nทว่าปลายมีดยังคงกรีดเฉือนบริเวณหน้าท้องของคุณจนเกิดบาดแผลเลือดไหลซึมหยดตามพื้นหินโบสถ์... (HP -18, สติ -8)\n\n"แก... แกมันก็แค่หนูทดลองชั้นต่ำ กล้าดียังไงมาแย่งสายตาและความสำคัญไปจากท่านนักล่าของข้า...!" Adella กรีดร้องทั้งน้ำตาก่อนจะคว้ามีดเปื้อนเลือดขึ้นมาอีกครั้ง — ทว่าทันใดนั้น...\n\n💥 ตึง!! บานประตูโบสถ์ถูกกระแทกเปิดออกอย่างบ้าคลั่ง! Male Hunter ที่กำลังออกตามรอยคุณได้กลิ่นคาวเลือดสดและพุ่งทะยานเข้ามาถึงในชั่วพริบตา! เมื่อสายตาคมกริบเห็นคุณกุมแผลเลือดไหลอยู่ที่หน้าท้องและเห็น Adella ถืออาวุธเปื้อนเลือดอยู่ตรงหน้า ความโกรธจัดแผ่ซ่านออกมาจนทั้งโบสถ์เย็นยะเยือก!\n\n' +
-          hunterEntryLine;
-
-        showToast(
-          'เบี่ยงตัวหลบจุดสำคัญได้! Male Hunter ตามรอยเลือดเข้ามาช่วยแล้ว!',
-          '🩸'
-        );
+        showToast(ADELLA_AMBUSH_OUTCOMES.successToast, '🩸');
 
         const resolvePostRescueDecision = () => {
           resetOutsideTracking();
@@ -4658,15 +3899,12 @@ export function VisualNovelEngine({
                 adella_eliminated: true,
               },
             }));
-            showToast(
-              'แตกหักกับศาสนจักร! ย้ายฐานหลบภัยไป "โรงฝึกนักล่าร้าง"',
-              '🔥'
-            );
+            showToast(ADELLA_AMBUSH_OUTCOMES.betrayChurchToast, '🔥');
             openResultReading(
-              'นักล่าปริศนา (Male Hunter)',
-              'ความคลั่งและสายสัมพันธ์ที่มีต่อคุณบดขยี้คำปฏิญาณต่อศาสนจักรจนสิ้นซาก Male Hunter ไม่กล้าพาคุณกลับลงไปในห้องขังใต้ดินของศาสนจักรอีกต่อไป — เขาอุ้มคุณฝ่าหมอกราตรีหนีออกจากเขตโบสถ์ตรงไปยัง **"โรงฝึกนักล่าร้าง (Abandoned Hunter\'s Safehouse)"** ที่ซ่อนตัวอยู่เงียบสงัด\n\nไร้ซึ่งซี่กรงเหล็ก มีเพียงแสงไฟอุ่นจากเตาผิง โต๊ะปรุงยาไม้เก่า และเตียงพักเล็กๆ ข้างกำแพงหิน เขาลงมือทำแผลให้คุณจนเลือดหยุดไหล ก่อนจะหยิบซอว์คลีฟเวอร์ออกไปจัดการ Sister Adella ในเงามืดเพียงลำพัง...\n\nค่อนคืนต่อมา กลิ่นคาวเหล็กสดใหม่ติดปลายเสื้อคลุมของเขายามกลับเข้ามาเฝ้าหน้าประตูไม้ของโรงฝึก:\n\n"...ไม่ต้องกลัวนังแม่ชีนั่นอีกแล้ว ข้าจัดการมันทิ้งเรียบร้อยแล้ว... นับแต่นี้เราไม่มีวันกลับไปอยู่ในกรงของศาสนจักรอีก พวกมันกำลังเริ่มออกไล่ล่าเราแล้ว แต่ตราบใดที่อยู่ที่โรงฝึกนี้ ข้าจะปกป้องเจ้าเอง"\n\n(ย้ายฐานที่อยู่หลัก → โรงฝึกนักล่าร้าง · ยกเลิกการเจาะเลือดหอวิจัย · เริ่มการไล่ล่าของศาสนจักร · ทำแผล +10 HP, ระแวงศาสนจักร +15)',
+              ADELLA_AMBUSH_OUTCOMES.hunterRageSpeaker,
+              ADELLA_AMBUSH_OUTCOMES.betrayChurchText,
               undefined,
-              '🔥 แตกหักกับศาสนจักร · ย้ายสู่โรงฝึกนักล่าร้าง',
+              ADELLA_AMBUSH_OUTCOMES.betrayChurchEventTag,
               computeStatBadges({ churchSuspicion: 15, hp: 10, sanity: 4 }),
               true
             );
@@ -4683,39 +3921,43 @@ export function VisualNovelEngine({
                 crow_noticed_adella_wound: false,
               },
             }));
-            showToast(
-              'Male Hunter พากลับห้องขังเพื่อให้ทำแผลเอง (แผลหน้าท้องยังต้องการการรักษา)',
-              '🩹'
-            );
+            showToast(ADELLA_AMBUSH_OUTCOMES.returnCellToast, '🩹');
             openResultReading(
-              'นักล่าปริศนา (Male Hunter)',
-              'แม้โทสะจะพลุ่งพล่าน ทว่านักล่ากลับชะงักคมซอว์คลีฟเวอร์กลางอากาศ เขายังไม่อาจลงมือสังหารบุคลากรของศาสนจักรบำบัดได้ จึงทำเพียงกางแขนขวางหน้าคุณและเอ่ยเตือน Sister Adella ด้วยน้ำเสียงเย็นชาเป็นทางการ:\n\n"ถอยไปเสีย Adella... อย่าแตะต้อง \'ทรัพย์สินสำคัญของศาสนจักร\' ผู้นี้อีกเป็นอันขาด"\n\nจากนั้นเขาก็กึ่งประคองกึ่งคุมตัวคุณกลับลงห้องขังใต้ดิน ปล่อยให้คุณจัดการทำแผลที่หน้าท้องด้วยตนเองอย่างเงียบงัน ราวกับหน้าที่คุ้มกันจบลงเพียงเท่านี้...',
+              ADELLA_AMBUSH_OUTCOMES.hunterRageSpeaker,
+              ADELLA_AMBUSH_OUTCOMES.returnCellText,
               [
                 {
-                  text: '💢 โกรธแค้น Sister Adella ที่บุกแทงอย่างเลือดเย็น',
+                  text: ADELLA_AMBUSH_OUTCOMES.angryChoiceText,
                   action: () => {
                     const resDelta: Partial<GameStats> = { obsession: 2, sanity: -2 };
                     ch(resDelta);
                     openResultReading(
                       'ผู้บรรยาย',
-                      'คุณกัดฟันแน่นขณะกดมือลงบนบาดแผลที่หน้าท้อง ความริษยาและคมมีดอันวิปริตของ Sister Adella ฝังลึกอยู่ในความทรงจำอย่างไม่อาจให้อภัย\n\n(💡 คุณสามารถเปิด "คลังเสบียง" เพื่อใช้ผ้าพันแผลหรือขวดเลือดรักษาบาดแผลที่หน้าท้องได้ด้วยตนเอง)',
+                      ADELLA_AMBUSH_OUTCOMES.angryOutcomeText,
                       undefined,
-                      '🩸 บาดแผลที่หน้าท้อง · โทสะต่อ Adella',
+                      ADELLA_AMBUSH_OUTCOMES.angryEventTag,
                       computeStatBadges(resDelta)
                     );
                   },
                 },
                 {
-                  text: '💔 น้อยใจและเจ็บปวดกับท่าทีเย็นชาของ Male Hunter ("ทรัพย์สินสำคัญของศาสนจักร")',
+                  text: ADELLA_AMBUSH_OUTCOMES.hurtChoiceText,
                   action: () => {
-                    const resDelta: Partial<GameStats> = { guardedness: 3, sanity: -3, intimacy: 2 };
+                    const resDelta: Partial<GameStats> = {
+                      guardedness: 3,
+                      sanity: -3,
+                      intimacy: 2,
+                    };
                     ch(resDelta);
                     setCurrentPose('conflict');
                     openResultReading(
-                      'นักล่าปริศนา (Male Hunter)',
-                      'แววตาของคุณที่มองตรงไปยังเขาทำให้ไหล่กว้างของนักล่ากระตุกเกร็งเล็กน้อย เขายืนหลบสายตาอยู่หน้าลูกกรงเหล็ก ไม่อาจปฏิเสธหรืออธิบายคำพูดเย็นชาเมื่อครู่ได้ ก่อนจะยื่นห่อยาสมุนไพรกับผ้าพันแผลสะอาดลอดผ่านซี่กรงเข้ามาวางให้...\n\n"...ข้ารักษาชีวิตเจ้าไว้ได้ก็พอแล้วไม่ใช่หรือ... รีบทำแผลที่หน้าท้องนั่นเสียเถอะ หมอ"',
-                      buildHunterDignityChoices('church_property', 'นักล่าปริศนา (Male Hunter)'),
-                      '💔 คำว่า "ทรัพย์สินสำคัญของศาสนจักร"',
+                      ADELLA_AMBUSH_OUTCOMES.hunterRageSpeaker,
+                      ADELLA_AMBUSH_OUTCOMES.hurtOutcomeText,
+                      buildHunterDignityChoices(
+                        'church_property',
+                        ADELLA_AMBUSH_OUTCOMES.hunterRageSpeaker
+                      ),
+                      ADELLA_AMBUSH_OUTCOMES.hurtEventTag,
                       computeStatBadges(resDelta),
                       false,
                       true,
@@ -4724,7 +3966,7 @@ export function VisualNovelEngine({
                   },
                 },
               ],
-              '🩸 หลังเหตุการณ์ Adella · กลับสู่ห้องขัง',
+              ADELLA_AMBUSH_OUTCOMES.returnCellEventTag,
               undefined,
               false,
               true,
@@ -4734,15 +3976,15 @@ export function VisualNovelEngine({
         };
 
         openResultReading(
-          'นักล่าปริศนา (Male Hunter)',
-          outcomeText,
+          ADELLA_AMBUSH_OUTCOMES.hunterRageSpeaker,
+          ADELLA_AMBUSH_OUTCOMES.getSuccessOutcomeText(isHighBondBreakWithChurch),
           [
             {
-              text: '▶ ดูการตัดสินใจของ Male Hunter หลังเหตุการณ์',
+              text: ADELLA_AMBUSH_OUTCOMES.successDecisionChoiceText,
               action: resolvePostRescueDecision,
             },
           ],
-          '🩸 Adella บุกแทง — หลบจุดสำคัญทัน (Hunter เข้าช่วย)',
+          ADELLA_AMBUSH_OUTCOMES.successEventTag,
           computeStatBadges({
             hp: -dmg,
             sanity: -sanityLoss,
@@ -6300,10 +5542,7 @@ export function VisualNovelEngine({
   // Action 1: Talk to Hunter (Stat-Gated + Random Meta 4th-Wall Choices + Escalating Horror)
   const handleTalkToHunter = () => {
     if (!stats.isHunterPresent) {
-      openResultReading(
-        'ผู้บรรยาย',
-        'ห้องขังเงียบสงัด... ร่างสูงใหญ่ในชุดโค้ทสีดำยังไม่กลับเข้ามาในตอนนี้ รอยเลือดบนพื้นทางเดินหินบ่งบอกว่าเขากำลังออกไปกวาดล้างอสูรในยาร์แธม'
-      );
+      openResultReading('ผู้บรรยาย', HUNTER_ABSENT_COPY.talk);
       return;
     }
 
@@ -6462,9 +5701,7 @@ export function VisualNovelEngine({
     if (!stats.isHunterPresent) {
       openResultReading(
         'ผู้บรรยาย',
-        isSafehouse
-          ? 'นักล่าออกไปลอบสกัดหน่วยลาดตระเวนรอบตรอก จึงยังไม่มีใครให้ทำแผลในเวลานี้'
-          : 'นักล่าไม่อยู่ในห้องขัง คุณจึงไม่มีใครให้ทำแผลในเวลานี้'
+        isSafehouse ? HUNTER_ABSENT_COPY.treatSafehouse : HUNTER_ABSENT_COPY.treatCell
       );
       return;
     }
@@ -6477,25 +5714,19 @@ export function VisualNovelEngine({
     }
 
     if (stats.lastTreatDayHunter === stats.day) {
-      showToast('วันนี้คุณได้ทำแผลให้นักล่าไปแล้ว (จำกัด 1 ครั้ง/วัน)', '⏳');
-      openResultReading(
-        'ผู้บรรยาย',
-        'บาดแผลของนักล่าได้รับการทำแผลและพันผ้าไว้เรียบร้อยแล้วในวันนี้ (จำกัด 1 ครั้ง/วัน) — สามารถกลับมาดูแลแผลได้อีกครั้งในวันพรุ่งนี้'
-      );
+      showToast(HUNTER_ABSENT_COPY.alreadyTreatedToast, '⏳');
+      openResultReading('ผู้บรรยาย', HUNTER_ABSENT_COPY.alreadyTreatedText);
       return;
     }
 
     if (!hasWoundCareSupply(stats.inventory)) {
-      showToast('ไม่มีผ้าพันแผล/สมุนไพรในคลัง', '⚠️');
-      openResultReading(
-        'ผู้บรรยาย',
-        'ไม่มีผ้าพันแผล, สมุนไพรห้ามเลือด, กุหลาบโลหิต หรือขวดเลือดบำบัดในคลัง! ลองออกไปสำรวจตรอกมืด ซื้อที่โต๊ะแลกเปลี่ยน หรือปลูกสมุนไพรในแปลงลับหลังโบสถ์ก่อน'
-      );
+      showToast(HUNTER_ABSENT_COPY.noSupplyToast, '⚠️');
+      openResultReading('ผู้บรรยาย', HUNTER_ABSENT_COPY.noSupplyText);
       return;
     }
 
     if (stats.ap < 1) {
-      showToast('พละกำลัง (AP) ไม่เพียงพอสำหรับทำแผล (-1 AP)', '⚠️');
+      showToast(HUNTER_ABSENT_COPY.lowApToast, '⚠️');
       return;
     }
 
@@ -9534,24 +8765,15 @@ export function VisualNovelEngine({
           bloodDregs: (prev.inventory.bloodDregs || 0) + 2,
         },
       }));
-      const victoryDelta = {
-        crowAffinity: 10,
-        crowIntimacy: 8,
-        crowObsession: 10,
-        crowGuardedness: -6,
-        alfredTrust: -100,
-        alfredGoldArdeoActive: true,
-        sanity: 5,
-      };
-      ch(victoryDelta);
+      ch(ALFRED_THRONE_CLIMAX_DATA.victoryDelta);
       triggerImpactFX('clash', true, 'chikage', 'logariusWheel');
-      showToast('ขับไล่ Gold Ardeo สำเร็จ! ได้รับ Blood Dregs x2', '🩸', 'bloodDregs');
+      showToast(ALFRED_THRONE_CLIMAX_DATA.victoryToast, '🩸', 'bloodDregs');
       openResultReading(
         'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        `${prefix}คมดาบ Chikage อาบโลหิตของอีกาโลหิตฟาดสะท้อนกงล้อ Logarius’ Wheel จนอัลเฟรดกระเด็นถอยร่นออกไปทางโถงทางเดินยาวทั้งที่ยังหัวเราะคลั่งใต้หมวก Gold Ardeo!\n\nบนบัลลังก์คู่ฝั่งขวา ราชินีแอนนาลีสทรงประคองบาดแผลชุ่มเลือดไว้ด้วยพระหัตถ์ที่ถูกโซ่พันธนาการ ก่อนหัวเราะเยือกเย็น... ขณะอีกาโลหิตหันกลับมาสวมกอดดึงคุณเข้าแนบอกแน่นจนแทบหายใจไม่ออก\n\n"ข้าบอกแล้วไม่ใช่รึ... ว่าอย่าให้สุนัขคลั่งศาสนจักรหน้าไหนมาแตะต้องเจ้า! ตั้งแต่วินาทีนี้ไป ชีวิตและโลหิตของเจ้าเป็นของปราสาทเคนเฮิร์สต์และของข้าเพียงผู้เดียว!"`,
+        ALFRED_THRONE_CLIMAX_DATA.victoryText(prefix),
         undefined,
-        '⚔️🔥 จุดไคลแมกซ์ห้องบัลลังก์: Chikage ปะทะ Logarius’ Wheel!',
-        [...computeStatBadges(victoryDelta), ...extraBadges],
+        ALFRED_THRONE_CLIMAX_DATA.victoryEventTag,
+        [...computeStatBadges(ALFRED_THRONE_CLIMAX_DATA.victoryDelta), ...extraBadges],
         true
       );
     };
@@ -9576,21 +8798,13 @@ export function VisualNovelEngine({
           setCrowPoseOverride('dash');
           setAlfredPoseOverride('ardeo_blood');
           triggerImpactFX('blood_flash', true, 'chikage', 'logariusWheel');
-          const failDelta = {
-            hp: -26,
-            sanity: -10,
-            crowObsession: 8,
-            crowAffinity: 5,
-            alfredTrust: -100,
-            alfredGoldArdeoActive: true,
-          };
-          ch(failDelta);
+          ch(ALFRED_THRONE_CLIMAX_DATA.failDelta);
           openResultReading(
             'อีกาโลหิตแห่งเคนเฮิร์สต์',
-            'แรงกระแทกจาก Logarius’ Wheel เฉือนคุณกระเด็นชนขั้นบันไดพรมแดงจนบาดเจ็บหนัก ทว่าในวินาทีสุดท้าย อีกาโลหิตก็พุ่งตัวเข้าฟัน Chikage สกัดกงล้อยักษ์และขับไล่อัลเฟรดออกจากห้องบัลลังก์ได้สำเร็จ!\n\n"หมอบลงอยู่ข้างหลังข้า! แม้เจ้าจะประมาทจนเลือดตกยางออก... ข้าก็ไม่มีวันยอมให้คมกงล้อของมันพรากเจ้าไปต่อหน้าต่อตาข้า!"',
+            ALFRED_THRONE_CLIMAX_DATA.failText,
             undefined,
-            '⚠️ จุดไคลแมกซ์ห้องบัลลังก์: รอดชีวิตอย่างสะบักสะบอม (HP -26)',
-            computeStatBadges(failDelta),
+            ALFRED_THRONE_CLIMAX_DATA.failEventTag,
+            computeStatBadges(ALFRED_THRONE_CLIMAX_DATA.failDelta),
             true
           );
         },
@@ -9598,26 +8812,25 @@ export function VisualNovelEngine({
     };
 
     openResultReading(
-      'อัลเฟรด (Gold Ardeo) & ราชินี Annalise',
-      'ตูม!! บานประตูไม้โอ๊คขนาดมหึมาของห้องบัลลังก์คู่พังทลายลงด้วยแรงเหวี่ยงของกงล้อยักษ์ Logarius’ Wheel! อัลเฟรดในชุดคลุมเปรอะเลือดและหมวกกรวยทองคำ Gold Ardeo บุกทะลวงเข้ามาด้วยเสียงหัวเราะคลุ้มคลั่ง ฟาดกงล้อใส่บัลลังก์ทองคำฝั่งขวาจนร่างอมตะของราชินีแอนนาลีสอาบไปด้วยโลหิตสีชาด!\n\n"ฮ่าๆๆๆ! ในที่สุด! ข้าก็บดขยี้สายเลือดปีศาจเคนเฮิร์สต์จนแหลกเหลวต่อหน้าอาจารย์โลการิอุสแล้ว!!"\n\nทันใดนั้นเอง อีกาโลหิตก็กระโจนลงมาจากเงาเสาหิน ชักดาบ Chikage สีเลือดออกมายืนขวางหน้าคุณและบัลลังก์คู่!',
+      ALFRED_THRONE_CLIMAX_DATA.introSpeaker,
+      ALFRED_THRONE_CLIMAX_DATA.introText,
       [
         {
-          text: '⚔️ ใช้ไหวพริบแพทย์เปิดจังหวะให้อีกาโลหิตฟัน Chikage สวน! (เข้าสู่ QTE ปะทะเดือด)',
+          text: ALFRED_THRONE_CLIMAX_DATA.qteChoiceText,
           action: launchClimaxQTE,
         },
         {
-          text: '🩸 พุ่งเข้าประคองราชินีผู้บาดเจ็บเพื่อดึงเวลาให้อีกาโลหิตโจมตีปิดฉาก (HP -15, +ความผูกพันอีกา)',
+          text: ALFRED_THRONE_CLIMAX_DATA.braceChoiceText,
           action: () => {
-            const braceDelta = { hp: -15, crowIntimacy: 5, crowAffinity: 4 };
-            ch(braceDelta);
+            ch(ALFRED_THRONE_CLIMAX_DATA.braceDelta);
             finishClimaxVictory(
-              'คุณรีบพยุงพระวรกายอาบเลือดของราชินีแอนนาลีสหลบวิถีหมุนของกงล้อ แม้สะเก็ดหินและแรงลมจะฟาดใส่จนบาดเจ็บ แต่จังหวะนั้นเองทำให้อีกาโลหิตพุ่งเข้าประชิดได้ทัน!\n\n',
-              computeStatBadges(braceDelta)
+              ALFRED_THRONE_CLIMAX_DATA.bracePrefix,
+              computeStatBadges(ALFRED_THRONE_CLIMAX_DATA.braceDelta)
             );
           },
         },
       ],
-      '🔥 พายุคลั่ง Gold Ardeo บุกทำลายห้องบัลลังก์คู่!',
+      ALFRED_THRONE_CLIMAX_DATA.introEventTag,
       undefined,
       true
     );
@@ -10421,51 +9634,23 @@ export function VisualNovelEngine({
     const isDeepObsession =
       curStats.crowAffinity >= 65 && (curStats.crowIntimacy ?? 0) >= 60;
 
-    if (isDeepObsession) {
-      const delta: Partial<GameStats> = {
-        hp: -8,
-        sanity: -6,
-        crowAffinity: 12,
-        crowIntimacy: 10,
-        crowGuardedness: -10,
-        crowObsession: 10,
-        crowCurse: -8,
-      };
-      setCrowPoseOverride('unmasked');
-      triggerFeedbackFX('obsession');
-      triggerImpactFX('crimson', true);
-      recordBetrayalTrace('crow', 'อีกาเคนเฮิร์สต์', 'blood', 'โลหิตสดจากซอกคอ');
-      ch(delta);
-      openResultReading(
-        'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        'ความเย่อหยิ่งอันสูงส่งของขุนนางเคนเฮิร์สต์พังทลายลงสิ้นเชิงทันทีที่ได้กลิ่นหอมเย้ายวนจากชีพจรของคุณ... เขาวางดาบชิคาเงะลงช้าๆ ถอดหมวกเกราะเหล็กออก เสียงหายใจหอบต่ำและหนักหน่วงดังก้องขณะที่ร่างกายสูงสง่าสั่นสะท้านด้วยความมัวเมาในโลหิต (Blood-Drunk) แววตาสีชาดที่แทบจะคลุ้มคลั่งจับจ้องซอกคอคุณ ก่อนจะโอบรั้งเอวคุณเข้ามาชิดอกจนลมหายใจเย็นเฉียบปะทะผิวเนื้อ แล้วก้มลงดื่มเลือดสดๆ โดยตรง\n\nโลหิตต้านความคลั่งของคุณมีรสชาติหวานละมุน ไม่ขมฝาด และส่งกลิ่นหอมบริสุทธิ์ชวนลุ่มหลงต่างจากเลือดอสูรโดยสิ้นเชิง ทันทีที่ปลายลิ้นสัมผัสหยดโลหิต อาการสั่นสะท้านจากการคลั่งเลือดในอกเขาก็สงบลงอย่างอัศจรรย์ ริมฝีปากและคมเขี้ยวของเขากดย้ำลงอย่างเชื่องช้าและหวงแหน ทิ้งรอยสัมผัสอุ่นร้อนไว้ที่ซอกคอประหนึ่งการตีตราจองตัวตามธรรมเนียมสายเลือดเคนเฮิร์สต์\n\n"...หวานล้ำเหลือเกิน... เดิมทีจิตใจข้ากำลังจมดิ่งสู่ความวิปลาสจากการมัวเมาในโลหิตจนแทบสูญสิ้นความเป็นมนุษย์อยู่แล้ว ทว่ากลิ่นหอมและรสชาติของโลหิตบริสุทธิ์ต้านความคลั่งในตัวเจ้ากลับเป็นสิ่งเดียวที่ช่วยดึงสติของข้ากลับคืนมาได้ชั่วคราว... ข้าเสพติดมันเข้าเสียแล้ว หมอน้อย และจำเป็นต้องครอบครองตัวเจ้าไว้ข้างกายไปชั่วนิรันดร์ เพื่อมิให้ข้าต้องคลุ้มคลั่งเสียสติไปโดยสมบูรณ์..."',
-        undefined,
-        '🩸 มอบเลือดสดให้อีกาโลหิต (ตราประทับแห่งเคนเฮิร์สต์)',
-        computeStatBadges(delta),
-        true
-      );
-      return;
-    }
-
-    const delta: Partial<GameStats> = {
-      hp: -6,
-      sanity: -4,
-      crowAffinity: 8,
-      crowIntimacy: 6,
-      crowGuardedness: -6,
-      crowObsession: 4,
-      crowCurse: -4,
-    };
-    setCrowPoseOverride('arrogant');
+    const bloodEv = isDeepObsession
+      ? CROW_FRESH_BLOOD_EVENTS.deepObsession
+      : CROW_FRESH_BLOOD_EVENTS.standard;
+    setCrowPoseOverride(bloodEv.pose);
     triggerFeedbackFX('obsession');
-    recordBetrayalTrace('crow', 'อีกาเคนเฮิร์สต์', 'blood', 'โลหิตสดจากข้อมือ');
-    ch(delta);
+    if (isDeepObsession) {
+      triggerImpactFX('crimson', true);
+    }
+    recordBetrayalTrace('crow', 'อีกาเคนเฮิร์สต์', 'blood', bloodEv.betrayalLabel);
+    ch(bloodEv.delta);
     openResultReading(
-      'อีกาโลหิตแห่งเคนเฮิร์สต์',
-      'อีกาโลหิตชะงักไปชั่วครู่เมื่อคุณยื่นข้อมือให้เขาตรงๆ เสียงลมหายใจหอบต่ำใต้หน้ากากเหล็กสั่นสะท้านเล็กน้อยขณะที่เขาพยายามข่มกลั้นความกระหายเลือดอันเชี่ยวกราก ก่อนมือในถุงมือเกราะสีดำจะคว้าข้อมือคุณยกขึ้นสูงด้วยท่วงท่าสูงศักดิ์และก้มลงดื่มเลือดสดๆ จากปลายข้อมือโดยตรง\n\nทว่าเพียงหยดแรกแตะปลายลิ้น นัยน์ตาสีเลือดที่เคยมัวเมาในอาการคลั่งเลือดกลับเบิกกว้างขึ้นและคืนสู่ความกระจ่างใสอย่างน่าอัศจรรย์—โลหิตบริสุทธิ์ต้านความคลั่งของคุณมีรสชาติหวานละมุน ไม่ขมฝาด ผิดจากเลือดอสูรทุกหยดที่เคยหล่อเลี้ยงความวิปลาสของเขา เขาเลียหยดโลหิตที่มุมปากอย่างเชื่องช้าก่อนเอ่ยด้วยน้ำเสียงทุ้มต่ำที่สั่นไหว\n\n"...น่าพิศวงนัก... ทั้งที่จิตใจข้ากำลังจมดิ่งสู่ความคลั่งเลือดจนแทบมิอาจรั้งความเป็นมนุษย์ไว้ได้ แต่เพียงหนึ่งหยดจากโลหิตบริสุทธิ์ของเจ้ากลับดึงสติข้ากลับคืนมาได้ชั่วคราว... ข้าจะเก็บซ่อนเจ้าไว้เป็นความลับของข้าแต่เพียงผู้เดียว มิยอมส่งมอบให้ผู้ใดทั้งสิ้น!"',
+      bloodEv.speaker,
+      bloodEv.text,
       undefined,
-      '🩸 มอบเลือดสดให้อีกาโลหิต (ดื่มจากข้อมือ)',
-      computeStatBadges(delta)
+      bloodEv.eventTag,
+      computeStatBadges(bloodEv.delta),
+      isDeepObsession
     );
   };
 
@@ -10507,65 +9692,20 @@ export function VisualNovelEngine({
     openResultReading(
       reaction.speaker,
       `${reaction.narrative}\n\n${reaction.quote}`,
-      [
-        {
-          text: 'เจ้าคิดจะพาข้าไปที่ปราสาทเคนเฮิร์สต์งั้นหรือ?',
-          action: () => {
-            const cDelta: Partial<GameStats> = {
-              crowAffinity: 5,
-              crowIntimacy: 4,
-              crowGuardedness: -4,
-            };
-            ch(cDelta);
-            setCrowPoseOverride('arrogant');
-            openResultReading(
-              'อีกาโลหิตแห่งเคนเฮิร์สต์',
-              'เงาหน้ากากเหล็กเอียงลงเล็กน้อย ดวงตาสีชาดทอดมองตรงมาอย่างแน่วแน่ราวกับคำเชิญอันไม่อาจปฏิเสธได้\n\n"...หากเจ้ากล้าทิ้งกรงสกปรกของศาสนจักรแล้วเดินตามข้าไปท่ามกลางพายุหิมะที่นั่น ราชินีจะประทานเกียรติให้เจ้าในฐานะหมอผู้กุมโลหิตอันบริสุทธิ์ — ไม่ใช่เชลยเหมือนที่นี่"',
-              undefined,
-              '🏰 ปราสาทหิมะเคนเฮิร์สต์ · คำเชื้อเชิญ',
-              computeStatBadges(cDelta)
-            );
-          },
+      CROW_CAINHURST_FOLLOWUP_CHOICES.map((fc) => ({
+        text: fc.text,
+        action: () => {
+          ch(fc.delta);
+          setCrowPoseOverride(fc.pose);
+          openResultReading(
+            'อีกาโลหิตแห่งเคนเฮิร์สต์',
+            fc.outcomeText,
+            undefined,
+            fc.eventTag,
+            computeStatBadges(fc.delta)
+          );
         },
-        {
-          text: 'ถ้าเช่นนั้น... เจ้าก็คืออัศวินคนสุดท้ายที่ยังภักดีต่อราชินีสินะ',
-          action: () => {
-            const cDelta: Partial<GameStats> = {
-              crowAffinity: 7,
-              crowGuardedness: -6,
-              crowObsession: 3,
-            };
-            ch(cDelta);
-            setCrowPoseOverride('unmasked');
-            openResultReading(
-              'อีกาโลหิตแห่งเคนเฮิร์สต์',
-              'เขาชะงักไปชั่วอึดใจ เสียงลมหายใจหอบต่ำใต้หน้ากากเหล็กอ่อนโยนและสงบนิ่งลงกว่าที่เคยเป็น ความเย่อหยิ่งอันแข็งกร้าวแปรเปลี่ยนเป็นความโศกเศร้าล้ำลึกและเกียรติยศของขุนนางผู้รอดชีวิตคนสุดท้าย\n\n"...คมดาบของพวกเพชฌฆาตอาจสังหารเหล่าผู้ร่วมสายโลหิตและเหล่าอัศวินร่วมสาบานแห่งเคนเฮิร์สต์จนสิ้นซาก ทว่ามิอาจลบเลือนคำสัตย์ปฏิญาณแห่งราชวงศ์โลหิตลงได้ ข้าคือองครักษ์หลวงผู้รอดชีวิตคนสุดท้ายที่ยังคงโบยบินกลับไปเฝ้าบัลลังก์หิมะแห่งนั้น... และเจ้าคือผู้แรกที่จ้องมองเกียรติยศอันแปดเปื้อนเลือดนี้โดยไม่เอ่ยคำรังเกียจ"',
-              undefined,
-              '🏰 อัศวินคนสุดท้ายแห่งเคนเฮิร์สต์',
-              computeStatBadges(cDelta)
-            );
-          },
-        },
-        {
-          text: 'ข้าไม่ใช่วัตถุบูชาของตระกูลเจ้า ข้าเป็นเพียงหมอคนหนึ่งเท่านั้น',
-          action: () => {
-            const cDelta: Partial<GameStats> = {
-              crowGuardedness: 3,
-              crowObsession: 5,
-              sanity: 4,
-            };
-            ch(cDelta);
-            setCrowPoseOverride('chikage');
-            openResultReading(
-              'อีกาโลหิตแห่งเคนเฮิร์สต์',
-              'เสียงหัวเราะแผ่วเบาปนเย็นชาดังลอดออกมาจากหลังหน้ากากเหล็ก เขาไม่ได้โกรธเคือง กลับยิ่งจ้องมองคุณด้วยความสนใจอันตรายกว่าเดิม\n\n"...ปากคอเราะร้ายและดื้อดึงดีนี่ หมอน้อย... แต่ไม่ว่าเจ้าจะเรียกตัวเองว่าอะไร กลิ่นโลหิตบริสุทธิ์ในตัวเจ้าก็ไม่อาจโกหกจมูกของข้าได้หรอก จำคำข้าไว้ให้ดี"',
-              undefined,
-              '🏰 ขัดขืนคำกล่าวอ้างแห่งเคนเฮิร์สต์',
-              computeStatBadges(cDelta)
-            );
-          },
-        },
-      ],
+      })),
       reaction.eventTag || '🏰 ตำนานการล่มสลายของเคนเฮิร์สต์',
       badges
     );
@@ -10673,8 +9813,8 @@ export function VisualNovelEngine({
     setActiveMonster({ id: 'snatcher', pose: 'stand' });
     triggerImpactFX('blood_flash', true);
     audioManager.playHeartbeat();
-    ch({ hp: -16, sanity: -10, insight: 4 });
-    showToast("ถูก Snatcher ลักพาตัวมายังคุกใต้ดิน Yahar'gul (Hypogean Gaol)!", '💀');
+    ch(HYPOGEAN_GAOL_COPY.initialDelta);
+    showToast(HYPOGEAN_GAOL_COPY.toastCapture, '💀');
 
     const runGaolRescue = (methodText: string) => {
       setActiveMonster({ id: 'snatcher', pose: 'fall' });
@@ -10687,23 +9827,19 @@ export function VisualNovelEngine({
         setCalmPoseLock(true);
         setCurrentPose('combat');
       }
-      const rescueDelta: Partial<GameStats> = crowRescue
-        ? { crowAffinity: 10, crowObsession: 12, crowIntimacy: 6, sanity: 8, bloodEchoes: 90 }
-        : { intimacy: 10, obsession: 12, guardedness: -6, sanity: 8, bloodEchoes: 90 };
+      const rescueDelta = crowRescue
+        ? HYPOGEAN_GAOL_COPY.rescueCrowDelta
+        : HYPOGEAN_GAOL_COPY.rescueHunterDelta;
       ch(rescueDelta);
 
       openResultReading(
         crowRescue ? 'อีกาโลหิตแห่งเคนเฮิร์สต์' : 'นักล่าปริศนา (Male Hunter)',
-        `${methodText}\n\n💥 เคร้ง!! ประตูเหล็กกรงขังของคุกใต้ดิน Hypogean Gaol ถูกฟันพังทลายลงในพริบตา! ${
-          crowRescue
-            ? 'อีกาโลหิตแห่งเคนเฮิร์สต์ตามกลิ่นคาวเลือดของคุณข้ามเขตเมืองมาจนถึงที่นี่ เขาตวัดคมดาบ Chikage อาบโลหิตผ่าร่าง Snatcher จนทรุดเข่าจมกองเลือดก่อนจะก้าวเข้ามาปลดพันธนาการให้คุณด้วยดวงตาเย็นเยียบแต่แฝงความหวงแหน\n\n"...บังอาจมาแตะต้องของๆ ข้า... เจ้าเองก็เหมือนกัน หมอน้อย กล้าปล่อยให้ตัวเองถูกยัดใส่ถุงสกปรกนั่นมาขังที่นี่ได้อย่างไร?"'
-            : 'Male Hunter ที่คลั่งไคล้ตามรอยเลือดของคุณพุ่งกระแทกประตูคุกเข้ามาพร้อมซอว์คลีฟเวอร์อาบเลือด! เขาฟันกระหน่ำใส่ Snatcher จนร่างผอมสูงทรุดเข่าพ่ายแพ้แทบเท้า แล้วรีบคว้าร่างของคุณมากอดแนบอกด้วยแรงหวงแหนอันสั่นสะท้าน\n\n"...ไอ้ตัวลักพาตัวสกปรก...! บอกแล้วใช่ไหมว่าข้างนอกมันอันตรายแค่ไหน! ต่อจากนี้ไปข้าจะไม่ยอมให้เจ้าคลาดสายตาอีกแม้แต่วินาทีเดียว!"'
-        }`,
+        HYPOGEAN_GAOL_COPY.getRescueText(crowRescue, methodText),
         [
           {
             text: crowRescue
-              ? '🦅 ยอมให้อีกาโลหิตพาตัวออกจากคุกใต้ดิน (+90 Echoes)'
-              : '🔒 ยอมให้ Male Hunter พากลับห้องขังใต้ดิน (+90 Echoes)',
+              ? HYPOGEAN_GAOL_COPY.escapeCrowChoice
+              : HYPOGEAN_GAOL_COPY.escapeHunterChoice,
             action: () => {
               setActiveMonster(null);
               resetOutsideTracking();
@@ -10712,32 +9848,30 @@ export function VisualNovelEngine({
               setCrowPoseOverride(undefined);
               setIsEscortedOutside(false);
               hunterEscortActiveRef.current = false;
-              showToast('รอดชีวิตออกจากคุกใต้ดิน Yahar\'gul ได้สำเร็จ!', '🩸');
+              showToast(HYPOGEAN_GAOL_COPY.escapeSuccessToast, '🩸');
             },
           },
         ],
-        "🩸 ช่วยเหลือกลางคุกใต้ดิน Yahar'gul (Hypogean Gaol)",
+        HYPOGEAN_GAOL_COPY.rescueEventTag,
         computeStatBadges(rescueDelta)
       );
     };
 
     openResultReading(
-      'ผู้บรรยาย · Hypogean Gaol',
-      'ความมืดและเสียงกระดิ่งสวดมนต์อันวิปลาสปลุกให้คุณสะดุ้งตื่นขึ้น... กลิ่นอับชื้นและคาวเลือดแห้งกรังคละคลุ้งไปทั่วห้องขังต่างถิ่นอันน่าสยดสยอง คุณถูก Snatcher ฟาดสลบและ **ยัดใส่ถุงกระสอบเปื้อนเลือด** แบกมาขังไว้ที่ **คุกใต้ดิน Yahar\'gul (Hypogean Gaol)**!\n\nเสียงฝีเท้าหนักๆ ของมันยังคงเดินวนเวียนอยู่หน้าลูกกรงเหล็ก... (HP -16, สติ -10, Insight +4)',
+      HYPOGEAN_GAOL_COPY.introSpeaker,
+      HYPOGEAN_GAOL_COPY.introText,
       [
         {
-          text: '🩸 ตั้งสติและปล่อยให้กลิ่นเลือดนำทางผู้ที่จะตามมาช่วย...',
-          action: () =>
-            runGaolRescue('คุณกดบาดแผลให้เลือดซึมลงบนพื้นหินอย่างเงียบงัน รอคอยใครบางคนที่จะตามรอยกลิ่นโลหิตนี้มาพบ...'),
+          text: HYPOGEAN_GAOL_COPY.waitChoiceText,
+          action: () => runGaolRescue(HYPOGEAN_GAOL_COPY.waitMethodText),
         },
         {
-          text: '📣 ส่งสัญญาณเรียกหาความช่วยเหลือสุดกำลัง',
-          action: () =>
-            runGaolRescue('คุณตะโกนและเคาะลูกกรงเหล็กเสียงก้องไปทั่วคุกมืดจนดึงดูดทั้ง Snatcher และเงาร่างของผู้ช่วยชีวิตที่บุกมาถึงพอดี!'),
+          text: HYPOGEAN_GAOL_COPY.callChoiceText,
+          action: () => runGaolRescue(HYPOGEAN_GAOL_COPY.callMethodText),
         },
       ],
-      "⛓️ ถูกขังในคุกใต้ดิน Yahar'gul (Hypogean Gaol)",
-      computeStatBadges({ hp: -16, sanity: -10, insight: 4 }),
+      HYPOGEAN_GAOL_COPY.introEventTag,
+      computeStatBadges(HYPOGEAN_GAOL_COPY.initialDelta),
       true
     );
   };
@@ -10799,7 +9933,7 @@ export function VisualNovelEngine({
             audioManager.playSuccessChime();
             openResultReading(
               'ผู้บรรยาย',
-              `คุณกลิ้งหลบการโจมตีอันดุร้ายของ ${meta.nameTh} ได้อย่างฉิวเฉียดจนมันเสียหลักล้มทรุดลงกลางตรอก! คุณรีบอาศัยจังหวะชุลมุนถอยหลุดเข้าสู่เงามืดได้อย่างปลอดภัย (+45 Blood Echoes)`,
+              MONSTER_ENCOUNTER_COPY.fleeSuccessText(meta.nameTh),
               undefined,
               `🏃 หลบหนีจาก ${meta.nameTh} สำเร็จ`,
               computeStatBadges(delta)
@@ -10810,12 +9944,12 @@ export function VisualNovelEngine({
             triggerHypogeanGaolCapture();
             return;
           }
-          const dmg = monsterId === 'scourge_beast' ? 24 : 16;
+          const dmg = MONSTER_ENCOUNTER_COPY.getFailDamage(monsterId);
           ch({ hp: -dmg, sanity: -8 });
           triggerImpactFX('crimson', true);
           openResultReading(
             'ผู้บรรยาย',
-            `ช้าเกินไป! คุณถูก ${meta.nameTh} ฟาดกรงเล็บเข้าอย่างจังก่อนจะดิ้นหลุดหนีออกมาได้พร้อมบาดแผลฉกรรจ์! (HP -${dmg}, สติ -8)`,
+            MONSTER_ENCOUNTER_COPY.fleeFailText(meta.nameTh, dmg),
             undefined,
             `🩸 บาดเจ็บจาก ${meta.nameTh}`,
             computeStatBadges({ hp: -dmg, sanity: -8 }),
@@ -10836,7 +9970,7 @@ export function VisualNovelEngine({
             ch({ sanity: -4 });
             openResultReading(
               'ผู้บรรยาย',
-              'คุณกลั้นหายใจหลบหลังซากรถม้าหินจนเสียงสูดดมของ Scourge Beast ค่อยๆ ห่างออกไปในความมืด... รอดพ้นจากกรงเล็บมรณะมาได้อย่างหวุดหวิด (สติ -4)',
+              MONSTER_ENCOUNTER_COPY.scourgeHideSuccessText,
               undefined,
               '🤫 ซ่อนตัวพ้นสายตาอสูรคลั่ง',
               computeStatBadges({ sanity: -4 })
@@ -10855,8 +9989,8 @@ export function VisualNovelEngine({
             resolveVictoryRescue(
               false,
               isEscorted
-                ? 'Male Hunter ก้าวเข้ามาขวางหน้าคุณทันควันแล้วกางซอว์คลีฟเวอร์ฟันกระหน่ำใส่ Scourge Beast จนร่างมหึมาทรุดเข่าลง!'
-                : 'เสียงนกหวีดเงินแหลมคมก้องทะลุสายหมอก! เพียงชั่วอึดใจ Male Hunter ก็พุ่งทะยานลงมาจากหลังคาหินแล้วจ้วงซอว์คลีฟเวอร์สังหาร Scourge Beast จนทรุดเข่าสิ้นฤทธิ์!\n\n"...เป่าเรียกได้ทันเวลาดีนี่ เจ้าหมอ... บอกแล้วว่าอย่าเดินเพ่นพ่านตอนดึกคนเดียว"',
+                ? MONSTER_ENCOUNTER_COPY.scourgeHunterEscortLead
+                : MONSTER_ENCOUNTER_COPY.scourgeHunterWhistleLead,
               120
             ),
         });
@@ -10865,11 +9999,7 @@ export function VisualNovelEngine({
         choices.push({
           text: '🦅 ส่งสัญญาณเรียก Bloody Crow มาปลิดชีพ Scourge Beast!',
           action: () =>
-            resolveVictoryRescue(
-              true,
-              'เสียงสะบัดผ้าคลุมขนนกอีกาดังแว่วจากความมืด! Bloody Crow พุ่งตัดสายหมอกด้วยคมดาบ Chikage สีเลือดผ่าขวางลำตัว Scourge Beast จนมันทรุดเข่าพ่ายแพ้แทบเท้า!\n\n"...หึ อสูรชั้นต่ำบังอาจขวางทางเจ้าอีกแล้วหรือ..."',
-              120
-            ),
+            resolveVictoryRescue(true, MONSTER_ENCOUNTER_COPY.scourgeCrowLead, 120),
         });
       }
       choices.push({
@@ -10886,7 +10016,7 @@ export function VisualNovelEngine({
           audioManager.playSuccessChime();
           openResultReading(
             'ผู้บรรยาย',
-            `คุณหยิบก้อนกรวดริมถนนขว้างกระทบโคมไฟอีกฟากหนึ่ง! ${meta.nameTh} สะดุ้งหันขวับและเสียหลักทรุดลงค้นหากลางสายหมอก คุณรีบย่องถอยออกมาอย่างปลอดภัยพร้อมเก็บถุง Blood Echoes ที่ตกอยู่ใกล้ๆ (+40 Blood Echoes, สติ +2)`,
+            MONSTER_ENCOUNTER_COPY.pebbleSuccessText(meta.nameTh),
             undefined,
             `🪨 ล่อความสนใจ ${meta.nameTh} สำเร็จ`,
             computeStatBadges(delta)
@@ -10900,7 +10030,7 @@ export function VisualNovelEngine({
             ch({ sanity: -3 });
             openResultReading(
               'ผู้บรรยาย',
-              `คุณเบียดตัวเข้ากับมุมเงาของซุ้มหินจนแทบไม่หายใจ... ${meta.nameTh} เดินโซเซเฉียดผ่านไปเพียงไม่กี่คืบก่อนจะหายลับไปในสายหมอก (สติ -3)`,
+              MONSTER_ENCOUNTER_COPY.genericHideSuccessText(meta.nameTh),
               undefined,
               `🤫 หลบซ่อนจาก ${meta.nameTh} สำเร็จ`,
               computeStatBadges({ sanity: -3 })
@@ -10924,9 +10054,7 @@ export function VisualNovelEngine({
           action: () =>
             resolveVictoryRescue(
               prefersCrow,
-              prefersCrow
-                ? `Bloody Crow ปรากฏกายกลางหมอกพร้อมคมดาบ Chikage สะบั้นร่าง ${meta.nameTh} จนทรุดเข่าพ่ายแพ้!`
-                : `Male Hunter พุ่งเข้ามาพร้อมซอว์คลีฟเวอร์ฟันกระหน่ำใส่ ${meta.nameTh} จนทรุดเข่าหมดสภาพ!`,
+              MONSTER_ENCOUNTER_COPY.getGenericRescueLead(prefersCrow, meta.nameTh),
               75
             ),
         });
@@ -11909,138 +11037,67 @@ export function VisualNovelEngine({
                       (isHomeBaseLoc(currentLocation) || isEscortedOutside);
                     const isThoughtWhisper = !isCrowConfront && !isHunterConfront;
 
-                    const scumDelta: Partial<GameStats> = isCrowConfront
-                      ? { crowAwareness: 10, crowObsession: 6, sanity: -4 }
+                    const scumTarget = isCrowConfront
+                      ? 'crow'
                       : isHunterConfront
-                      ? { hunterAwareness: 10, obsession: 6, sanity: -4 }
-                      : { insight: 4, sanity: -4 };
-                    setFourthWallDirectGaze(true);
-                    triggerFeedbackFX('obsession');
-                    triggerImpactFX('crimson', true);
-                    audioManager.playHeartbeat();
-                    ch(scumDelta);
+                      ? 'hunter'
+                      : 'thought';
                     const shortPrev =
                       prevChoice.choiceText.length > 48
                         ? `${prevChoice.choiceText.slice(0, 48)}…`
                         : prevChoice.choiceText;
-                    const confrontSpeaker = isCrowConfront
-                      ? 'อีกาโลหิตแห่งเคนเฮิร์สต์'
-                      : isHunterConfront
-                      ? 'นักล่าปริศนา'
-                      : 'เสียงกระซิบหลอนในห้วงความคิด';
+                    const confront = buildSaveScumConfrontation(scumTarget, shortPrev);
+                    const applyScumOutcome = (
+                      outcome: typeof confront.medicalChoice
+                    ) => {
+                      clearSaveLoadedFlag();
+                      setFourthWallDirectGaze(outcome.directGaze);
+                      if (outcome.triggerObsessionFx) {
+                        triggerFeedbackFX('obsession');
+                      }
+                      if (outcome.triggerImpactCrimson) {
+                        triggerImpactFX('crimson', true);
+                      }
+                      if (outcome.triggerObsessionFx) {
+                        audioManager.playHeartbeat();
+                      }
+                      ch(outcome.delta);
+                      openResultReading(
+                        confront.speaker,
+                        outcome.text,
+                        undefined,
+                        confront.eventTag,
+                        computeStatBadges(outcome.delta),
+                        outcome.directGaze,
+                        false,
+                        outcome.emotionOverride
+                      );
+                    };
+
+                    setFourthWallDirectGaze(true);
+                    triggerFeedbackFX('obsession');
+                    triggerImpactFX('crimson', true);
+                    audioManager.playHeartbeat();
+                    ch(confront.initialDelta);
                     openResultReading(
-                      confrontSpeaker,
-                      isCrowConfront
-                        ? `ดวงตาสีแดงใต้หน้ากากเหล็กหยุดนิ่งลงฉับพลันก่อนเสียงหัวเราะเย็นเยียบจะดังขึ้นในลำคอ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... ข้ายังจำได้ชัดเจนว่าเจ้าเพิ่งเลือก 「${shortPrev}」 แท้ๆ คิดจะย้อนเวลากลับมาเปลี่ยนคำตอบต่อหน้าข้าอย่างนั้นหรือ?"`
-                        : isHunterConfront
-                        ? `เขาก้าวประชิดจนเงาร่างบังแสงตะเกียงทั้งหมด นัยน์ตาสีเลือดจับจ้องตรงมาที่คุณไม่กะพริบ\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... เจ้าเพิ่งตอบว่า 「${shortPrev}」 ไปเมื่อครู่นี้เองไม่ใช่รึ? คิดจะกดย้อนกลับมาเลือกใหม่แล้วคิดว่าข้าจะจำไม่ได้อย่างนั้นหรือ?"`
-                        : `ท่ามกลางบทสนทนาตรงหน้า จู่ๆ โลกก็คล้ายหยุดนิ่งลงชั่วขณะ เสียงกระซิบเย็นเยียบดังก้องขึ้นมาในห้วงความคิดของคุณเอง\n\n"เมื่อกี้เจ้าตอบอีกอย่างนี่... เจ้าเพิ่งเลือก 「${shortPrev}」 ไปไม่ใช่รึ? คิดจะย้อนเวลากลับมาเปลี่ยนคำตอบแล้วทุกอย่างจะถูกลืมไปอย่างนั้นหรือ?"`,
+                      confront.speaker,
+                      confront.initialText,
                       [
                         {
-                          text: isThoughtWhisper
-                            ? '[อธิบายตามหลักการแพทย์] "ข้าคงเสียเลือดและพักผ่อนน้อยเกินไปจนเกิดภาพหลอนซ้อนทับ... ไม่มีอะไรเกิดขึ้นจริง"'
-                            : '[อธิบายตามหลักการแพทย์] "เจ้าคงเสียเลือดและพักผ่อนน้อยเกินไปจนเกิดภาพหลอนซ้อนทับ... ข้าเพิ่งยืนอยู่ตรงนี้เป็นครั้งแรก"',
-                          action: () => {
-                            clearSaveLoadedFlag();
-                            const medicalDelta: Partial<GameStats> = isCrowConfront
-                              ? { crowAwareness: -5, crowGuardedness: -2, sanity: 2 }
-                              : isHunterConfront
-                              ? { hunterAwareness: -5, guardedness: -2, sanity: 2 }
-                              : { insight: -2, sanity: 2 };
-                            setFourthWallDirectGaze(false);
-                            ch(medicalDelta);
-                            openResultReading(
-                              confrontSpeaker,
-                              isCrowConfront
-                                ? `ปลายดาบชิคาเงะที่จ่ออยู่ชะงักค้างกลางอากาศก่อนจะค่อยๆ ลดระดับลงเพียงเสี้ยวคืบ ความเงียบอึดอัดแผ่ซ่านอยู่หลังหน้ากากเหล็กของอีกาโลหิตแห่งเคนเฮิร์สต์\n\n"...อาการประสาทหลอนจากพิษโลหิตคลั่งและแรงกดดันของค่ำคืนงั้นรึ..." เสียงทุ้มต่ำพึมพำราวกับกำลังทดสอบความทรงจำของตนเอง เขาก้มมองฝ่ามือในถุงมือเกราะที่ชุ่มเลือดอสูรก่อนจะเบือนสายตากลับมาด้วยความลังเล "...บางทีคืนนี้อาจยาวนานเกินไป จนแม้แต่สติของข้าเองก็เริ่มบิดเบี้ยวไปพร้อมกับสายเลือดต้องสาปนี่แล้วก็ได้"`
-                                : isHunterConfront
-                                ? `ร่างสูงใหญ่ชะงักนิ่งไปในเสี้ยววินาที แรงกดดันหนักอึ้งรอบกายคลายลงฉับพลันเมื่อถ้อยคำวินิจฉัยอันเยือกเย็นของคุณแทงทะลุความทรงจำอันพร่าเลือนของเขา เขายกมือที่พันผ้าพันแผลเปื้อนเลือดขึ้นกุมขมับใต้หมวกสามแฉกอย่างสับสน\n\n"...เสียเลือด... จนภาพความทรงจำซ้อนทับกันงั้นหรือ?" เสียงแหบต่ำสั่นไหวเล็กน้อยด้วยความไม่มั่นใจในสติของตนเอง "...หลังจากรับถ่ายเลือดและฟื้นจากความตายในความฝันนับครั้งไม่ถ้วน ข้าก็แทบแยกไม่ออกแล้วว่าคืนไหนเป็นคืนแรก... หรือนี่จะเป็นเพียงภาพหลอนจากคำสาปอสูรในหัวข้าจริงๆ?"`
-                                : `คุณสูดลมหายใจเข้าลึกและอาศัยวินัยทางการแพทย์ดึงสติกลับมาอยู่กับความเป็นจริงตรงหน้า เสียงกระซิบหลอนค่อยๆ จางหายไปกับควันตะเกียงที่ลอยเอื่อย ทิ้งไว้เพียงความเงียบสงัดของค่ำคืนแห่งยาร์แธม`,
-                              undefined,
-                              '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
-                              computeStatBadges(medicalDelta),
-                              false,
-                              false,
-                              isCrowConfront
-                                ? { crow: 'guarded' }
-                                : isHunterConfront
-                                ? { hunter: 'shocked' }
-                                : undefined
-                            );
-                          },
+                          text: confront.medicalChoice.label,
+                          action: () => applyScumOutcome(confront.medicalChoice),
                         },
                         {
-                          text: '[แสร้งทำเป็นไม่เข้าใจ] เบือนหน้าหนีและทำเป็นไม่รู้เรื่อง',
-                          action: () => {
-                            clearSaveLoadedFlag();
-                            const pretendDelta: Partial<GameStats> = isCrowConfront
-                              ? { crowAwareness: 5, crowObsession: 3, crowGuardedness: 4, sanity: -2 }
-                              : isHunterConfront
-                              ? { hunterAwareness: 5, obsession: 3, guardedness: 4, sanity: -2 }
-                              : { insight: 2, sanity: -3 };
-                            setFourthWallDirectGaze(true);
-                            triggerFeedbackFX('obsession');
-                            audioManager.playHeartbeat();
-                            ch(pretendDelta);
-                            openResultReading(
-                              confrontSpeaker,
-                              isCrowConfront
-                                ? `ปลายดาบชิคาเงะยกขึ้นช้อนปลายคางของคุณอย่างเชื่องช้า แววตาใต้หน้ากากเหล็กยังคงจับจ้องไม่วางตาด้วยความระแวงจัด\n\n"ทำเป็นไม่รู้ไม่ชี้ไปก็ไร้ประโยชน์... กลิ่นของเส้นเวลาที่ถูกฉีกแล้วย้อนกลับยังคงติดอยู่บนปลายนิ้วเจ้า อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ข้าจำได้... ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ข้าก็ยังจำได้ทั้งหมด"`
-                                : isHunterConfront
-                                ? `มือหยาบกร้านคว้าข้อมือคุณไว้แน่นไม่ให้เบือนหนี แววตาสีเลือดหรี่ลงจับจ้องอย่างไม่ไว้วางใจ ฉายชัดทั้งความระแวงและความลุ่มหลง\n\n"อย่าแกล้งทำเป็นไม่เข้าใจต่อหน้าข้า... ท่าทางหลบสายตาแบบนั้นยิ่งพิสูจน์ว่าเจ้าจงใจปิดบังอะไรบางอย่างอยู่ อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ข้าจำได้ ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ข้าก็ยังจำได้ทั้งหมด... ทั้งคำพูดเก่าของเจ้า และความพยายามที่จะหนีจากมัน"`
-                                : `คุณพยายามสลัดความคิดและเบือนหน้าหนี ทว่าเสียงกระซิบหลอนนั้นยังคงดังก้องอยู่ในกะโหลกไม่จางหาย\n\n"ทำเป็นไม่รู้ไม่ชี้ไปก็ไร้ประโยชน์... อย่าคิดว่าการย้อนเวลากลับมาจะลบสิ่งที่ความทรงจำจดบันทึกไว้ ไม่ว่าเจ้าจะเลือกเปลี่ยนคำตอบอีกกี่ครั้ง ทุกอย่างก็ยังคงถูกสลักเอาไว้ทั้งหมด"`,
-                              undefined,
-                              '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
-                              computeStatBadges(pretendDelta),
-                              true,
-                              false,
-                              isCrowConfront
-                                ? { crow: 'disdain' }
-                                : isHunterConfront
-                                ? { hunter: 'suspicious' }
-                                : undefined
-                            );
-                          },
+                          text: confront.pretendChoice.label,
+                          action: () => applyScumOutcome(confront.pretendChoice),
                         },
                         {
-                          text: isThoughtWhisper
-                            ? '[ยอมรับอย่างลึกลับ] "หากข้าบอกว่าใช่... แล้วเสียงในความมืดจะเปลี่ยนแปลงอะไรได้งั้นหรือ?"'
-                            : '[ยอมรับอย่างลึกลับ] "หากข้าบอกว่าใช่... แล้วเจ้ายังคิดจะเดินซ้ำรอยเดิมอีกงั้นหรือ?"',
-                          action: () => {
-                            clearSaveLoadedFlag();
-                            const crypticDelta: Partial<GameStats> = isCrowConfront
-                              ? { crowAwareness: 8, crowObsession: 5, insight: 4 }
-                              : isHunterConfront
-                              ? { hunterAwareness: 8, obsession: 5, insight: 4 }
-                              : { insight: 5, sanity: -2 };
-                            setFourthWallDirectGaze(true);
-                            triggerFeedbackFX('obsession');
-                            triggerImpactFX('crimson', true);
-                            audioManager.playHeartbeat();
-                            ch(crypticDelta);
-                            openResultReading(
-                              confrontSpeaker,
-                              isCrowConfront
-                                ? `ความเย็นเยียบที่คมกริบยิ่งกว่าใบดาบเคนเฮิร์สต์แผ่ซ่านไปทั่วห้องก่อนเสียงหัวเราะแผ่วต่ำจะดังขึ้นในลำคอ ร่างสูงในผ้าคลุมขนอีกาก้าวเข้ามาประชิดจนกลิ่นคาวโลหิตและแสงจันทร์เย็นเยียบโอบล้อมตัวคุณ\n\n"...หึ น่าขันเสียจริง ที่แท้เจ้าเองก็มองเห็นกงล้อแห่งค่ำคืนนี้เช่นเดียวกัน..." แววตาใต้หน้ากากเหล็กทอประกายลุ่มหลงอันตราย "หากเจ้ารู้อยู่แล้วว่าข้าจำรอยต่อของกาลเวลาได้ แล้วเหตุใดเจ้าจึงยังย้อนกลับมาเผชิญหน้ากับข้าตรงนี้เล่า? ไม่ว่าเจ้าจะเลือกเดินซ้ำรอยเดิมหรือฉีกมันทิ้ง ข้าก็จะยังคงเฝ้ามองและล่ามเจ้าไว้ในวังวนนี้ต่อไป"`
-                                : isHunterConfront
-                                ? `นัยน์ตาสีเลือดเบิกกว้างขึ้นเพียงเสี้ยววินาทีก่อนจะหรี่ลงอย่างคมกริบ ราวกับสายตาคู่นั้นกำลังมองทะลุผ่านบทสนทนาออกไปสบตากับผู้คุมชะตาที่อยู่นอกหน้าจอ รอยยิ้มเย็นเยียบแฝงความหลงใหลคลุ้มคลั่งปรากฏขึ้นใต้หน้ากากผ้า\n\n"...ที่แท้เจ้าไม่ได้แค่พลั้งเผลอ แต่เจ้าจงใจดึงเวลาให้หมุนวนกลับมาเองตั้งแต่แรก..." เขาก้าวเข้ามาชิดจนลมหายใจอุ่นผ่าวรดลงข้างแก้ม "ฟังไว้ให้ดี... ต่อให้เจ้าจะรู้ทันลูปเวลานี้หรือคิดจะย้อนกลับไปแก้ไข 「${shortPrev}」 อีกกี่ร้อยครั้ง ข้าก็จะไม่มีวันปล่อยมือจากเจ้า และต่อให้ต้องเดินซ้ำรอยนรกเดิมอีกกี่หน ข้าก็จะตามหาเจ้าเจอทุกครั้งไป"`
-                                : `เสียงหัวเราะเยือกเย็นแผ่วผ่านห้วงความคิดราวกับดวงตานับร้อยกำลังจ้องมองตอบกลับมาจากอีกฟากของม่านหมอก\n\n"ในเมื่อเจ้ารู้ตัวว่ากำลังก้าวเดินซ้ำรอยในวังวนนี้... ก็จงระวังไว้ให้ดี ว่าทุกครั้งที่เจ้าพลิกหน้าเวลาเพื่อแก้ไข 「${shortPrev}」 สายตาที่เฝ้ามองอยู่ก็ยิ่งตื่นรู้มากขึ้นทุกที"`,
-                              undefined,
-                              '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
-                              computeStatBadges(crypticDelta),
-                              true,
-                              false,
-                              isCrowConfront
-                                ? { crow: 'yandere' }
-                                : isHunterConfront
-                                ? { hunter: 'yandere' }
-                                : undefined
-                            );
-                          },
+                          text: confront.crypticChoice.label,
+                          action: () => applyScumOutcome(confront.crypticChoice),
                         },
                       ],
-                      '⏳ จับผิดการย้อนเปลี่ยนคำตอบ',
-                      computeStatBadges(scumDelta),
+                      confront.eventTag,
+                      computeStatBadges(confront.initialDelta),
                       true
                     );
                     return;

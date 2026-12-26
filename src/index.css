@@ -634,6 +634,43 @@
   animation: captureGlitchShake 0.5s steps(2, end) both;
 }
 
+/* 12. Unified Victorian Gothic Background Atmosphere Overlay */
+@keyframes gothicDustFloat {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.42;
+  }
+  70% {
+    opacity: 0.28;
+  }
+  100% {
+    transform: translate3d(var(--dust-x, 28px), var(--dust-y, -46px), 0);
+    opacity: 0;
+  }
+}
+
+@keyframes gothicMistDriftSlow {
+  0%, 100% {
+    transform: translate3d(-3%, 0, 0) scale(1.02);
+    opacity: 0.34;
+  }
+  50% {
+    transform: translate3d(3%, -1.5%, 0) scale(1.06);
+    opacity: 0.5;
+  }
+}
+
+.gothic-bg-mist {
+  animation: gothicMistDriftSlow 18s ease-in-out infinite;
+}
+
+.gothic-dust-mote {
+  animation: gothicDustFloat var(--dust-dur, 12s) ease-in-out var(--dust-delay, 0s) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .rig-weapon-spin,
   .rig-weapon-swing-right,
@@ -660,7 +697,9 @@
   .fx-yharnam-fog,
   .fx-eldritch-aura,
   .fx-capture-flash,
-  .fx-capture-glitch {
+  .fx-capture-glitch,
+  .gothic-bg-mist,
+  .gothic-dust-mote {
     animation: none !important;
   }
 }
