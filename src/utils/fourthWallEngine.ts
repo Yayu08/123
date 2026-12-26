@@ -1,9 +1,10 @@
 import { CompanionId, GameStats } from '../types/game';
-import {
-  getHunterStage1MetaChoices,
-  HUNTER_META_FOURTH_WALL_STAGE_2,
-  getHunterStage3MetaChoices,
-} from '../data/dialogues/hunter/fourthWall';
+import { getHunterStage1MetaChoices } from '../data/dialogues/hunter/fourthWallStage1';
+import { HUNTER_META_FOURTH_WALL_STAGE_2 } from '../data/dialogues/hunter/fourthWallStage2';
+import { getHunterStage3MetaChoices } from '../data/dialogues/hunter/fourthWallStage3';
+import { CROW_META_FOURTH_WALL_STAGE_1 } from '../data/dialogues/crow/fourthWallStage1';
+import { CROW_META_FOURTH_WALL_STAGE_2 } from '../data/dialogues/crow/fourthWallStage2';
+import { getCrowStage3MetaChoices } from '../data/dialogues/crow/fourthWallStage3';
 
 export type FourthWallStage = 0 | 1 | 2 | 3;
 
@@ -245,138 +246,15 @@ export function getRandomMetaFourthWallChoices(
 
   // Bloody Crow of Cainhurst — strictly stratified Stage 1–3
   if (stage === 1) {
-    const crowS1Pool: MetaFourthWallChoice[] = [
-      {
-        id: 'fw_c_s1_heavy_mask',
-        stage: 1,
-        text: '"คืนนี้หน้ากากของข้ารู้สึกหนักกว่าปกติ"',
-        statChanges: { crowAwareness: 7, sanity: -2 },
-        responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        forceDirectGaze: false,
-        responseQuote:
-          'เขาเอียงศีรษะเล็กน้อย แต่ไม่ได้หันมามองคุณตรง ๆ\n\n"ราวกับมีสายตาเพิ่มอีกคู่ที่ข้ามองไม่เห็น"',
-      },
-      {
-        id: 'meta_c_s1_dejavu',
-        stage: 1,
-        text: '"กลิ่นสนิมเหล็กบนถุงมือเจ้า... ทำไมข้ารู้สึกเหมือนเคยจำมันได้จากความฝันอันไกลโพ้น"',
-        statChanges: { crowAwareness: 8, sanity: -2, crowIntimacy: 1 },
-        responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        forceDirectGaze: false,
-        responseQuote:
-          'ปลายนิ้วในถุงมือเหล็กแตะด้ามดาบชิคาเงะเบาๆ เขาหัวเราะแผ่วในลำคอ\n\n"...ช่างเป็นความรู้สึกที่แปลกดีนะหมอน้อย แต่เลือดของผู้คนที่ล่วงลับมักทิ้งเงาไว้ในฝันของผู้มีสายตาคมกริบเสมอ"',
-      },
-      {
-        id: 'meta_c_s1_omen',
-        stage: 1,
-        text: '"คืนนี้เงียบแปลกเกินไป... ข้ามีลางสังหรณ์ว่ามีบางสิ่งกำลังคืบคลานเข้ามาใกล้"',
-        statChanges: { crowAwareness: 9, sanity: -3, crowObsession: 2 },
-        responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        forceDirectGaze: false,
-        responseQuote:
-          'ชายผ้าคลุมขนนกไหวแผ่วกลางลมหนาว เขายกสายตาขึ้นมองยอดหอคอยอันมืดมิด\n\n"...จมูกและสัญชาตญาณของเจ้าไวใช้ได้ ระวังตัวไว้ก็แล้วกัน ราตรีนี้ไม่เคยปราณีผู้ที่ใจลอย"',
-      },
-      {
-        id: 'meta_c_s1_echo',
-        stage: 1,
-        text: '"แสงจันทร์ที่ตกกระทบบนหน้ากากเจ้าตอนนี้... ข้าเหมือนเคยเห็นภาพนี้ซ้อนขึ้นมาในหัว"',
-        statChanges: { crowAwareness: 10, sanity: -3, crowObsession: 2 },
-        responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        forceDirectGaze: false,
-        responseQuote:
-          'เขาเอียงศีรษะมองคุณอย่างพินิจพิเคราะห์\n\n"...ภาพหลอนจากกลิ่นคาวเลือดหรือ? คงพักผ่อนน้อยเกินไปสินะ อย่าปล่อยให้สติสั่นไหวง่ายนักต่อหน้าอัศวินแห่งเคนเฮิร์สต์"',
-      },
-    ];
-    return pickUniqueFromPool(crowS1Pool, 'meta_crow_s1', count);
+    return pickUniqueFromPool(CROW_META_FOURTH_WALL_STAGE_1, 'meta_crow_s1', count);
   }
 
   if (stage === 2) {
-    const crowS2Pool: MetaFourthWallChoice[] = [
-      {
-        id: 'fw_c_s2_behind_you',
-        stage: 2,
-        text: '"บางครั้งข้ารู้สึกเหมือนมีคนยืนอยู่หลังเจ้า"',
-        statChanges: { crowAwareness: 13, sanity: -3, crowObsession: 3 },
-        responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        forceDirectGaze: true,
-        responseQuote:
-          'เขาไม่ตอบทันที\nเพียงแค่ขยับเข้ามาใกล้อีกนิด โดยไม่กระพริบตา\n\n"หึ..."',
-      },
-      {
-        id: 'meta_c_s2_voice',
-        stage: 2,
-        text: '"สายตาเจ้าจับผิดข้าอยู่หรือ... ทำไมจึงมองข้าเหมือนกำลังตามหาใครอีกคน"',
-        statChanges: { crowAwareness: 14, sanity: -4, crowObsession: 4 },
-        responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        forceDirectGaze: false,
-        responseQuote:
-          'อีกาโลหิตหยุดเคาะฝักดาบแล้วเพ่งมองผ่านช่องหน้ากากเหล็กอย่างเย็นเยียบ\n\n"หึ... ช่างรู้ตัวเร็วนัก พักหลังนี้ทั้งน้ำเสียงและแววตาของเจ้าเปลี่ยนไปจากเดิมจนผิดสังเกต ราวกับไม่ใช่หมอขี้ระแวงคนแรกที่ข้าพบ"',
-      },
-      {
-        id: 'meta_c_s2_gaze',
-        stage: 2,
-        text: '"ข้าไม่ได้หลบตาเจ้า... ข้าแค่รู้สึกเหมือนตัวเองไม่ได้มองเจ้าจากมุมเดิมอีกแล้ว"',
-        statChanges: { crowAwareness: 15, sanity: -4, crowObsession: 5 },
-        responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        forceDirectGaze: false,
-        responseQuote:
-          'เขาก้าวเข้ามาใกล้หนึ่งก้าว กลิ่นโลหิตจางๆ ลอยปะทะใบหน้า\n\n"...น้ำเสียงราบเรียบและสายตาที่จ้องนิ่งไม่สั่นไหวเช่นนี้ ไม่ใช่นิสัยเดิมของหมอน้อยเลยสักนิด เจ้ากำลังปิดบังตัวตนใดไว้ใต้ดวงตาคู่นั้นกันแน่?"',
-      },
-      {
-        id: 'meta_c_s2_pause',
-        stage: 2,
-        text: '"บางทีเวลาจะตอบเจ้า... ข้าก็ชะงักไปเองเหมือนกำลังรอฟังเสียงอื่นอยู่"',
-        statChanges: { crowAwareness: 16, sanity: -5, crowObsession: 4 },
-        responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-        forceDirectGaze: false,
-        responseQuote:
-          'เสียงกระดิ่งเงินบนผ้าคลุมหยุดดังลงในทันที\n\n"...ข้าสังเกตเห็นมาสักพักแล้ว ว่าทุกครั้งก่อนเจ้าจะขยับริมฝีปาก สายตาเจ้าจะเหม่อราวกับฟังคำสั่งของใครบางคน"',
-      },
-    ];
-    return pickUniqueFromPool(crowS2Pool, 'meta_crow_s2', count);
+    return pickUniqueFromPool(CROW_META_FOURTH_WALL_STAGE_2, 'meta_crow_s2', count);
   }
 
   // Crow Stage 3: Direct gaze through screen + timeString + borrowing doctor's body
-  const crowS3Pool: MetaFourthWallChoice[] = [
-    {
-      id: 'fw_c_s3_dont_run',
-      stage: 3,
-      text: '"อย่าหนีไปไหน"',
-      statChanges: { crowAwareness: 18, sanity: -5, crowObsession: 7 },
-      responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-      forceDirectGaze: true,
-      responseQuote:
-        'เขาถอดถุงมือข้างหนึ่งออกช้า ๆ\nแล้ววางฝ่ามือลงบนลูกกรง ตรงจุดที่ราวกับกำลังแตะกระจกหน้าจอ\n\n"ตอนนี้ข้าเห็นเจ้าชัดแล้ว"',
-    },
-    {
-      id: 'meta_c_s3_borrow',
-      stage: 3,
-      text: '"หากข้าไม่ใช่หมอคนนั้นอย่างที่เจ้าคิด... แล้วยังจะมีค่าพอให้เจ้าสบตาอยู่ไหม?"',
-      statChanges: { crowAwareness: 22, sanity: -6, crowObsession: 6 },
-      responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-      forceDirectGaze: true,
-      responseQuote: `อีกาโลหิตลดปลายดาบชิคาเงะลงช้าๆ หน้ากากเหล็กหันตรงทะลุความมืดออกมาสบตาคุณอย่างไม่ปิดบัง\n\n"หึ... ในที่สุดก็ยอมรับสินะ ในเวลา ${timeString} น. นี้ ข้ารู้แน่ชัดแล้วว่ามีบางสิ่งกำลังยืมร่างหมอคนนี้พูดอยู่กับข้า... และสายตานั่นช่างน่าหลงใหลเสียจริง"`,
-    },
-    {
-      id: 'meta_c_s3_look',
-      stage: 3,
-      text: '"จ้องเข้ามาให้ลึกพอสิ อีกาโลหิต... แล้วเจ้าจะเห็นว่าใครกำลังพูดผ่านปากนี้"',
-      statChanges: { crowAwareness: 24, sanity: -7, crowIntimacy: 3, crowObsession: 6 },
-      responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-      forceDirectGaze: true,
-      responseQuote: `ผ้าคลุมขนนกหยุดพลิ้วไหวกะทันหัน ดวงตาสีชาดหลังหน้ากากเหล็กเพ่งทะลุตรงออกมาที่คุณในความเงียบ\n\n"...ในยาม ${timeString} น. เช่นนี้ ข้าเห็นมันชัดเต็มตา... ผู้ที่กำลังยืมร่างและน้ำเสียงของหมอคนนี้มาสนทนากับข้า จงอย่าได้คิดหลบสายตาข้าไปหลังความมืดนั้นเชียว"`,
-    },
-    {
-      id: 'meta_c_s3_confess',
-      stage: 3,
-      text: '"ใช่... สิ่งที่กำลังคุยกับเจ้าผ่านริมฝีปากของหมอคนนี้ ไม่เคยอยู่ในยาร์นัมด้วยซ้ำ"',
-      statChanges: { crowAwareness: 22, sanity: -6, crowIntimacy: 4, crowObsession: 6 },
-      responseSpeaker: 'อีกาโลหิตแห่งเคนเฮิร์สต์',
-      forceDirectGaze: true,
-      responseQuote: `เสียงหัวเราะทุ้มต่ำดังสะท้อนใต้หน้ากากเหล็ก เขาโน้มตัวเข้ามาใกล้จนแทบไร้ระยะห่าง\n\n"งั้นก็จงรู้ไว้ในเวลา ${timeString} น. นี้เถิด... ต่อให้เจ้าจะยืมร่างหมอคนนี้มาเพื่อเฝ้าดูข้า เลือดของเคนเฮิร์สต์ก็จะจดจำตัวตนจริงของเจ้าไว้ชั่วนิรันดร์"`,
-    },
-  ];
-  return pickUniqueFromPool(crowS3Pool, 'meta_crow_s3', count);
+  return pickUniqueFromPool(getCrowStage3MetaChoices(timeString), 'meta_crow_s3', count);
 }
 
 export function getRealWorldTimeContext(): {
