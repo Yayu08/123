@@ -7,6 +7,7 @@ import {
   getSalineStatusLabel,
   getSalineStatusTone,
 } from '../utils/salineUtils';
+import { isCraftingUnlocked } from '../utils/earlyGamePacing';
 
 export function isCainhurstBloodUnlocked(stats: GameStats): boolean {
   const flags = stats.storyFlags || {};
@@ -58,8 +59,9 @@ export function BloodRitualModal({
       ? 'bloodRose'
       : 'saline'
   );
+  const craftingUnlocked = isCraftingUnlocked(stats.day);
   const [mode, setMode] = useState<RitualMode>(
-    hunterPresentHere ? 'ministration' : 'distill'
+    !craftingUnlocked || hunterPresentHere ? 'ministration' : 'distill'
   );
 
   const cainhurstBloodUnlocked = isCainhurstBloodUnlocked(stats);
@@ -74,7 +76,7 @@ export function BloodRitualModal({
     {
       id: 'miracle_self',
       title: 'โลหิตปาฏิหาริย์ของเจ้าเอง (กรีดข้อมือสด)',
-      subtitle: 'เลือดรสหวานละมุน ไม่ขมฝาด และส่งกลิ่นหอมเย้ายวนชวนลุ่มหลง',
+      subtitle: 'โลหิตอุ่นสดที่เงียบเสียงคลุ้มคลั่งในเส้นเลือดได้ทันที',
       effectHint: 'ผูกพัน +10 · ระแวง -7 · สติ -4',
     },
     {
@@ -135,8 +137,11 @@ export function BloodRitualModal({
 
   const selectedBloodBaseObj = bloodBases.find((b) => b.id === bloodBase);
   const selectedReagentObj = reagents.find((r) => r.id === reagent);
+  const selectedModeLocked = !craftingUnlocked && mode !== 'ministration';
   const canExecuteRitual = Boolean(
-    selectedBloodBaseObj &&
+    !selectedModeLocked &&
+      (mode !== 'ministration' || hunterPresentHere) &&
+      selectedBloodBaseObj &&
       !selectedBloodBaseObj.locked &&
       selectedReagentObj &&
       !selectedReagentObj.disabled
@@ -162,7 +167,9 @@ export function BloodRitualModal({
             <h2 className="text-sm sm:text-base font-bold tracking-wider truncate">
               {stats.hunterBetrayedChurch
                 ? 'ปรุงยาและกลั่นโลหิตบนโต๊ะทำงานในโรงฝึก (-1 AP)'
-                : 'พิธีถ่ายเลือดและปรุงยาโลหิตแห่งศาสนจักร (-2 AP)'}
+                : craftingUnlocked
+                ? 'พิธีถ่ายเลือดและปรุงยาโลหิตแห่งศาสนจักร (-2 AP)'
+                : 'พิธีถ่ายเลือดแห่งศาสนจักร (-2 AP)'}
             </h2>
           </div>
           <button
@@ -200,58 +207,91 @@ export function BloodRitualModal({
                     ถ่ายเลือดให้แก่นักล่าโดยตรง {!hunterPresentHere && '(ไม่อยู่)'}
                   </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
-                    ให้เขาประคองข้อมือและดื่มโลหิตรสหวานหอมสดๆ เพื่อประทังสติและผูกวิญญาณ
+                    ยื่นข้อมือให้เขารับโลหิตสดท่ามกลางความเงียบเพื่อดึงสติกลับคืน
                   </div>
                 </div>
               </button>
 
               <button
-                onClick={() => setMode('bottle_hunter')}
-                className={`min-h-[44px] p-3 rounded border text-left transition flex items-start space-x-2.5 cursor-pointer ${
-                  mode === 'bottle_hunter'
-                    ? 'bg-rose-950/60 border-rose-500 text-rose-100'
-                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-600 text-zinc-300'
+                onClick={() => craftingUnlocked && setMode('bottle_hunter')}
+                disabled={!craftingUnlocked}
+                className={`min-h-[44px] p-3 rounded border text-left transition flex items-start space-x-2.5 ${
+                  !craftingUnlocked
+                    ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-70'
+                    : mode === 'bottle_hunter'
+                    ? 'bg-rose-950/60 border-rose-500 text-rose-100 cursor-pointer'
+                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-600 text-zinc-300 cursor-pointer'
                 }`}
               >
-                <Droplet className="w-4 h-4 text-rose-300 mt-0.5 shrink-0" />
+                {craftingUnlocked ? (
+                  <Droplet className="w-4 h-4 text-rose-300 mt-0.5 shrink-0" />
+                ) : (
+                  <Lock className="w-4 h-4 text-zinc-500 mt-0.5 shrink-0" />
+                )}
                 <div>
-                  <div className="text-xs sm:text-sm font-bold">ถ่ายเลือดลงขวดให้นักล่า</div>
+                  <div className="text-xs sm:text-sm font-bold">
+                    ถ่ายเลือดลงขวดให้นักล่า {!craftingUnlocked && '(ปลดล็อกวันที่ 3)'}
+                  </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
-                    บรรจุ "ขวดเลือดหมอปรุงพิเศษ" ลงขวดบรรจุโลหิตปลอดเชื้อแยกต่างหาก (ไม่ใช้ขวดเปล่าปนเปื้อนทิงเจอร์)
+                    {craftingUnlocked
+                      ? 'บรรจุ "ขวดเลือดหมอปรุงพิเศษ" ลงขวดบรรจุโลหิตปลอดเชื้อแยกต่างหาก (ไม่ใช้ขวดเปล่าปนเปื้อนทิงเจอร์)'
+                      : 'ตู้เก็บขวดปลอดเชื้อยังถูกผนึกในสองคืนแรก'}
                   </div>
                 </div>
               </button>
 
               <button
-                onClick={() => setMode('distill_crow')}
-                className={`min-h-[44px] p-3 rounded border text-left transition flex items-start space-x-2.5 cursor-pointer ${
-                  mode === 'distill_crow'
-                    ? 'bg-red-950/60 border-red-500 text-red-100'
-                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-600 text-zinc-300'
+                onClick={() => craftingUnlocked && setMode('distill_crow')}
+                disabled={!craftingUnlocked}
+                className={`min-h-[44px] p-3 rounded border text-left transition flex items-start space-x-2.5 ${
+                  !craftingUnlocked
+                    ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-70'
+                    : mode === 'distill_crow'
+                    ? 'bg-red-950/60 border-red-500 text-red-100 cursor-pointer'
+                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-600 text-zinc-300 cursor-pointer'
                 }`}
               >
-                <Wine className="w-4 h-4 text-red-400 mt-0.5 shrink-0" />
+                {craftingUnlocked ? (
+                  <Wine className="w-4 h-4 text-red-400 mt-0.5 shrink-0" />
+                ) : (
+                  <Lock className="w-4 h-4 text-zinc-500 mt-0.5 shrink-0" />
+                )}
                 <div>
-                  <div className="text-xs sm:text-sm font-bold">กลั่นยาให้ Bloody Crow</div>
+                  <div className="text-xs sm:text-sm font-bold">
+                    กลั่นยาให้ Bloody Crow {!craftingUnlocked && '(ปลดล็อกวันที่ 3)'}
+                  </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
-                    สกัด "ยาโลหิตปรุงพิเศษ" เตรียมนำไปถวายอีกาโลหิต
+                    {craftingUnlocked
+                      ? 'สกัด "ยาโลหิตปรุงพิเศษ" เตรียมนำไปถวายอีกาโลหิต'
+                      : 'เตากลั่นโอสถยังไม่พร้อมใช้งานในสองคืนแรก'}
                   </div>
                 </div>
               </button>
 
               <button
-                onClick={() => setMode('distill')}
-                className={`min-h-[44px] p-3 rounded border text-left transition flex items-start space-x-2.5 cursor-pointer ${
-                  mode === 'distill'
-                    ? 'bg-amber-950/60 border-amber-500 text-amber-100'
-                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-600 text-zinc-300'
+                onClick={() => craftingUnlocked && setMode('distill')}
+                disabled={!craftingUnlocked}
+                className={`min-h-[44px] p-3 rounded border text-left transition flex items-start space-x-2.5 ${
+                  !craftingUnlocked
+                    ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed opacity-70'
+                    : mode === 'distill'
+                    ? 'bg-amber-950/60 border-amber-500 text-amber-100 cursor-pointer'
+                    : 'bg-zinc-900/80 border-zinc-800 hover:border-zinc-600 text-zinc-300 cursor-pointer'
                 }`}
               >
-                <FlaskConical className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
+                {craftingUnlocked ? (
+                  <FlaskConical className="w-4 h-4 text-amber-400 mt-0.5 shrink-0" />
+                ) : (
+                  <Lock className="w-4 h-4 text-zinc-500 mt-0.5 shrink-0" />
+                )}
                 <div>
-                  <div className="text-xs sm:text-sm font-bold">กลั่นยาโลหิตเก็บเข้าคลัง</div>
+                  <div className="text-xs sm:text-sm font-bold">
+                    กลั่นยาโลหิตเก็บเข้าคลัง {!craftingUnlocked && '(ปลดล็อกวันที่ 3)'}
+                  </div>
                   <div className="text-[11px] text-zinc-400 font-sans">
-                    ปรุงโอสถโลหิตและน้ำอมฤตเก็บสำรองไว้ใช้เอง
+                    {craftingUnlocked
+                      ? 'ปรุงโอสถโลหิตและน้ำอมฤตเก็บสำรองไว้ใช้เอง'
+                      : 'เครื่องกลั่นยังถูกศาสนจักรผนึกไว้ (เปิดวันที่ 3)'}
                   </div>
                 </div>
               </button>
@@ -370,11 +410,22 @@ export function BloodRitualModal({
             {onOpenCrafting && (
               <button
                 type="button"
-                onClick={onOpenCrafting}
-                className="min-h-[44px] px-3.5 py-2 bg-emerald-950/70 hover:bg-emerald-900/80 border border-emerald-600/70 text-emerald-200 rounded text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 cursor-pointer"
+                disabled={!craftingUnlocked}
+                onClick={() => craftingUnlocked && onOpenCrafting()}
+                className={`min-h-[44px] px-3.5 py-2 border rounded text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 ${
+                  craftingUnlocked
+                    ? 'bg-emerald-950/70 hover:bg-emerald-900/80 border-emerald-600/70 text-emerald-200 cursor-pointer'
+                    : 'bg-zinc-950 border-zinc-800 text-zinc-500 cursor-not-allowed opacity-75'
+                }`}
               >
-                <FlaskConical className="w-4 h-4 text-emerald-300 shrink-0" />
-                <span>โต๊ะคราฟต์โอสถ (0 AP)</span>
+                {craftingUnlocked ? (
+                  <FlaskConical className="w-4 h-4 text-emerald-300 shrink-0" />
+                ) : (
+                  <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
+                )}
+                <span>
+                  {craftingUnlocked ? 'โต๊ะคราฟต์โอสถ (0 AP)' : 'โต๊ะคราฟต์โอสถ (ปลดล็อกวันที่ 3)'}
+                </span>
               </button>
             )}
           </div>
@@ -399,7 +450,11 @@ export function BloodRitualModal({
               {canExecuteRitual
                 ? stats.hunterBetrayedChurch
                   ? 'ปรุงยาและกลั่นโลหิต (-1 AP)'
-                  : 'เริ่มพิธีถ่ายเลือด / สกัดโอสถ (-2 AP)'
+                  : craftingUnlocked
+                  ? 'เริ่มพิธีถ่ายเลือด / สกัดโอสถ (-2 AP)'
+                  : 'เริ่มพิธีถ่ายเลือด (-2 AP)'
+                : mode === 'ministration' && !hunterPresentHere
+                ? 'นักล่าไม่อยู่ในห้องขัง'
                 : 'สารสกัดผสมหมดแล้ว'}
             </span>
           </button>

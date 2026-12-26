@@ -40,6 +40,14 @@ import { ENDINGS_DATA, IT_DATA } from '../data/gameData';
 import { MONSTER_SPRITES, MONSTER_META, rollOutdoorMonsterEncounter } from '../data/monsterData';
 import { ENDING_BUILDUPS } from '../data/endingBuildups';
 import {
+  DAY_3_UNLOCK_NARRATIVE,
+  DAY_3_UNLOCK_TOAST,
+  EARLY_GAME_LOCK_MESSAGES,
+  isCraftingUnlocked,
+  isExplorationUnlocked,
+  isGardenUnlocked,
+} from '../utils/earlyGamePacing';
+import {
   getBloodRitualReactionByStats,
   getTalkReactionByStats,
   getTreatReactionByStats,
@@ -4380,7 +4388,11 @@ export function VisualNovelEngine({
         setCrowPoseOverride('unmasked');
       }
 
-      const dawnBonusNote = `${errandDeliveryNote}${huntGiftNote}`;
+      const day3UnlockNote = nextDay === 3 ? DAY_3_UNLOCK_NARRATIVE : '';
+      if (nextDay === 3) {
+        showToast(DAY_3_UNLOCK_TOAST, '🔓');
+      }
+      const dawnBonusNote = `${errandDeliveryNote}${huntGiftNote}${day3UnlockNote}`;
       if (fugitiveRaidPending) {
         pendingResearchHallEscortRef.current = false;
         triggerFugitiveChapelRaid();
@@ -9981,6 +9993,10 @@ export function VisualNovelEngine({
   // Male Hunter Yandere Lockdown when attempting to sneak out (Obsession >= 65 or ??? >= 60)
   const handleTryOpenExploration = () => {
     const cur = statsRef.current;
+    if (!isExplorationUnlocked(cur.day)) {
+      showToast(EARLY_GAME_LOCK_MESSAGES.exploration, '🔒');
+      return;
+    }
     const isHunterLockdown =
       cur.isHunterPresent && (cur.obsession >= 65 || (cur.hunterAwareness ?? 0) >= 60);
 
@@ -10537,32 +10553,75 @@ export function VisualNovelEngine({
       setIosefkaPoseOverride('imposter');
       setIosefkaEmotionOverride(stepIndex >= 3 ? 'obsession' : 'cold');
     }
-    if (step.sfx === 'heartbeat') {
-      audioManager.playHeartbeat();
-    } else if (step.sfx === 'bell') {
-      audioManager.playBell();
-    } else if (step.sfx === 'whisper') {
-      audioManager.playEldritchFleshWhisper(0.85);
-    } else if (step.sfx === 'glitch') {
-      audioManager.playFoundYouGlitch();
-    }
-    if (step.flash) {
-      triggerImpactFX('blood_flash', true);
-    }
-    if (step.crimson) {
-      triggerFeedbackFX('obsession');
-    }
+
+    const playStepFx = (fx: {
+      sfx?: 'heartbeat' | 'bell' | 'whisper' | 'glitch';
+      flash?: boolean;
+      crimson?: boolean;
+    }) => {
+      if (fx.sfx === 'heartbeat') {
+        audioManager.playHeartbeat();
+      } else if (fx.sfx === 'bell') {
+        audioManager.playBell();
+      } else if (fx.sfx === 'whisper') {
+        audioManager.playEldritchFleshWhisper(0.85);
+      } else if (fx.sfx === 'glitch') {
+        audioManager.playFoundYouGlitch();
+      }
+      if (fx.flash) {
+        triggerImpactFX('blood_flash', true);
+      }
+      if (fx.crimson) {
+        triggerFeedbackFX('obsession');
+      }
+    };
+
+    playStepFx(step);
+
+    const buildupChoices =
+      step.choices && step.choices.length > 0
+        ? step.choices.map((choice) => ({
+            text: choice.text,
+            isHallucination: Boolean(choice.hallucination ?? step.hallucination),
+            action: () => {
+              if (choice.reactionText) {
+                playStepFx({
+                  sfx: choice.sfx,
+                  flash: choice.flash,
+                  crimson: choice.crimson ?? step.crimson,
+                });
+                openResultReading(
+                  choice.reactionSpeaker || step.speaker,
+                  choice.reactionText,
+                  [
+                    {
+                      text: step.nextButtonText,
+                      isHallucination: Boolean(choice.hallucination ?? step.hallucination),
+                      action: () => playEndingBuildupStep(id, stepIndex + 1),
+                    },
+                  ],
+                  step.eventTag,
+                  undefined,
+                  Boolean(choice.crimson ?? step.crimson),
+                  Boolean(choice.hallucination ?? step.hallucination)
+                );
+              } else {
+                playEndingBuildupStep(id, stepIndex + 1);
+              }
+            },
+          }))
+        : [
+            {
+              text: step.nextButtonText,
+              isHallucination: step.hallucination,
+              action: () => playEndingBuildupStep(id, stepIndex + 1),
+            },
+          ];
 
     openResultReading(
       step.speaker,
       step.text,
-      [
-        {
-          text: step.nextButtonText,
-          isHallucination: step.hallucination,
-          action: () => playEndingBuildupStep(id, stepIndex + 1),
-        },
-      ],
+      buildupChoices,
       step.eventTag,
       undefined,
       Boolean(step.crimson),
@@ -11350,12 +11409,26 @@ export function VisualNovelEngine({
                         onClick={() => {
                           setMobileMenuOpen(false);
                           audioManager.playClick();
+                          if (!isGardenUnlocked(stats.day)) {
+                            showToast(EARLY_GAME_LOCK_MESSAGES.garden, '🔒');
+                            return;
+                          }
                           setShowGarden(true);
                         }}
-                        className="min-h-[44px] flex items-center gap-2 px-3 py-2 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-800 rounded-lg text-emerald-200 text-xs font-semibold cursor-pointer"
+                        className={`min-h-[44px] flex items-center gap-2 px-3 py-2 border rounded-lg text-xs font-semibold cursor-pointer ${
+                          isGardenUnlocked(stats.day)
+                            ? 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-800 text-emerald-200'
+                            : 'bg-zinc-950/80 border-zinc-800 text-zinc-500'
+                        }`}
                       >
-                        <Sprout className="w-4 h-4 text-emerald-400 shrink-0" />
-                        <span>แปลงปลูกผัก</span>
+                        {isGardenUnlocked(stats.day) ? (
+                          <Sprout className="w-4 h-4 text-emerald-400 shrink-0" />
+                        ) : (
+                          <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
+                        )}
+                        <span>
+                          {isGardenUnlocked(stats.day) ? 'แปลงปลูกผัก' : 'สวนสมุนไพร (วันที่ 3)'}
+                        </span>
                       </button>
 
                       <button
@@ -11840,12 +11913,31 @@ export function VisualNovelEngine({
                 <button
                   onClick={() => {
                     audioManager.playClick();
+                    if (!isGardenUnlocked(stats.day)) {
+                      showToast(EARLY_GAME_LOCK_MESSAGES.garden, '🔒');
+                      return;
+                    }
                     setShowGarden(true);
                   }}
-                  className="min-h-[36px] flex items-center space-x-1 px-2.5 py-1 bg-emerald-950/60 hover:bg-emerald-900 border border-emerald-800 rounded text-emerald-300 text-xs transition cursor-pointer"
+                  title={
+                    isGardenUnlocked(stats.day)
+                      ? 'แปลงสมุนไพรริมกำแพง'
+                      : EARLY_GAME_LOCK_MESSAGES.garden
+                  }
+                  className={`min-h-[36px] flex items-center space-x-1 px-2.5 py-1 border rounded text-xs transition cursor-pointer ${
+                    isGardenUnlocked(stats.day)
+                      ? 'bg-emerald-950/60 hover:bg-emerald-900 border-emerald-800 text-emerald-300'
+                      : 'bg-zinc-950/80 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                  }`}
                 >
-                  <Sprout className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>แปลงดอกไม้</span>
+                  {isGardenUnlocked(stats.day) ? (
+                    <Sprout className="w-3.5 h-3.5 text-emerald-400" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 text-zinc-500" />
+                  )}
+                  <span>
+                    {isGardenUnlocked(stats.day) ? 'แปลงดอกไม้' : 'สวนสมุนไพร (วันที่ 3)'}
+                  </span>
                 </button>
 
                 <button
@@ -13076,7 +13168,9 @@ export function VisualNovelEngine({
                     : stats.yandereActive
                     ? 'ดวงตาสีแดงฉานใต้หมวกปีกกว้างจ้องมองคุณไม่กะพริบ เขาไม่ยอมให้คุณอยู่ห่างสายตาแม้แต่วินาทีเดียว...'
                     : 'ซี่กรงเหล็กเย็นเยียบ เงาทะมึนของนักล่าในชุดคลุมสีเข้มยืนคุมเชิงอยู่ในมุมมืด คอยระแวงระวังภัยจากภายนอก'
-                  : 'ห้องขังเงียบสงัด... นักล่าในชุดโค้ทสีดำยังไม่กลับเข้ามา คุณสามารถรดน้ำดอกไม้ ทำพิธีถ่ายเลือดปรุงยาโลหิต หรือแอบลอบออกไปข้างนอกได้'}
+                  : isGardenUnlocked(stats.day)
+                  ? 'ห้องขังเงียบสงัด... นักล่าในชุดโค้ทสีดำยังไม่กลับเข้ามา คุณสามารถรดน้ำดอกไม้ ทำพิธีถ่ายเลือดปรุงยาโลหิต หรือแอบลอบออกไปข้างนอกได้'
+                  : 'ห้องขังเงียบสงัด... เวรยามของศาสนจักรยังเดินตรวจตราถี่ คุณสามารถพักผ่อนหรือเตรียมทำพิธีถ่ายเลือดในห้องขังได้เท่านั้น'}
               </p>
 
               {/* 4 Core Activity Buttons */}
@@ -13174,7 +13268,9 @@ export function VisualNovelEngine({
                     <span className="truncate">
                       {currentLocation === 'hunter_safehouse'
                         ? 'ปรุงยาและกลั่นโลหิตบนโต๊ะทำงานในโรงฝึก (-1 AP)'
-                        : 'พิธีถ่ายเลือด / ปรุงยาโลหิต (-2 AP)'}
+                        : isCraftingUnlocked(stats.day)
+                        ? 'พิธีถ่ายเลือด / ปรุงยาโลหิต (-2 AP)'
+                        : 'พิธีถ่ายเลือด (-2 AP)'}
                     </span>
                   </div>
                   <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
@@ -13185,22 +13281,40 @@ export function VisualNovelEngine({
                     audioManager.playClick();
                     handleTryOpenExploration();
                   }}
-                  disabled={stats.ap < (currentLocation === 'hunter_safehouse' ? 2 : 3)}
-                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                  disabled={
+                    isExplorationUnlocked(stats.day) &&
                     stats.ap < (currentLocation === 'hunter_safehouse' ? 2 : 3)
+                  }
+                  title={
+                    isExplorationUnlocked(stats.day)
+                      ? undefined
+                      : EARLY_GAME_LOCK_MESSAGES.exploration
+                  }
+                  className={`text-left min-h-[44px] px-3 sm:px-4 py-2 sm:py-2.5 rounded text-xs sm:text-sm font-serif border transition flex items-center justify-between group ${
+                    !isExplorationUnlocked(stats.day)
+                      ? 'bg-zinc-950/90 border-zinc-800/80 text-zinc-500 hover:border-zinc-700 cursor-pointer'
+                      : stats.ap < (currentLocation === 'hunter_safehouse' ? 2 : 3)
                       ? 'bg-zinc-950 border-zinc-900 text-zinc-600 cursor-not-allowed'
                       : 'bg-zinc-900/90 hover:bg-[#881337]/30 border-zinc-800 hover:border-rose-900/60 text-zinc-200 cursor-pointer'
                   }`}
                 >
                   <div className="flex items-center space-x-2">
-                    <Compass className="w-4 h-4 text-amber-500 shrink-0" />
+                    {isExplorationUnlocked(stats.day) ? (
+                      <Compass className="w-4 h-4 text-amber-500 shrink-0" />
+                    ) : (
+                      <Lock className="w-4 h-4 text-zinc-500 shrink-0" />
+                    )}
                     <span className="truncate">
-                      {currentLocation === 'hunter_safehouse'
+                      {!isExplorationUnlocked(stats.day)
+                        ? 'ลอบออกไปภายนอก (ปลดล็อกวันที่ 3)'
+                        : currentLocation === 'hunter_safehouse'
                         ? 'ลอบออกไปสำรวจเมืองยาร์นัม (เสี่ยงถูกศาสนจักรไล่ล่า) (-2 AP)'
                         : 'แอบลอบออกไปข้างนอก (4 สถานที่) (-3 AP)'}
                     </span>
                   </div>
-                  <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                  {isExplorationUnlocked(stats.day) && (
+                    <span className="text-rose-500 opacity-0 group-hover:opacity-100 transition shrink-0">▶</span>
+                  )}
                 </button>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -13388,13 +13502,27 @@ export function VisualNovelEngine({
                   type="button"
                   onClick={() => {
                     audioManager.playClick();
+                    if (!isCraftingUnlocked(stats.day)) {
+                      showToast(EARLY_GAME_LOCK_MESSAGES.crafting, '🔒');
+                      return;
+                    }
                     setShowInventory(false);
                     setShowMedicalCrafting(true);
                   }}
-                  className="min-h-[38px] px-3 py-1.5 bg-emerald-950/75 hover:bg-emerald-900/80 border border-emerald-600/70 rounded-lg text-[11px] sm:text-xs font-semibold text-emerald-200 flex items-center gap-1.5 transition cursor-pointer shrink-0"
+                  className={`min-h-[38px] px-3 py-1.5 border rounded-lg text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer shrink-0 ${
+                    isCraftingUnlocked(stats.day)
+                      ? 'bg-emerald-950/75 hover:bg-emerald-900/80 border-emerald-600/70 text-emerald-200'
+                      : 'bg-zinc-950 border-zinc-800 text-zinc-500 hover:border-zinc-700'
+                  }`}
                 >
-                  <FlaskConical className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                  <span>โต๊ะคราฟต์โอสถ</span>
+                  {isCraftingUnlocked(stats.day) ? (
+                    <FlaskConical className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
+                  )}
+                  <span>
+                    {isCraftingUnlocked(stats.day) ? 'โต๊ะคราฟต์โอสถ' : 'โต๊ะปรุงยา (วันที่ 3)'}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -13588,6 +13716,10 @@ export function VisualNovelEngine({
           onExecute={handleBloodRitualExecute}
           onOpenCrafting={() => {
             audioManager.playClick();
+            if (!isCraftingUnlocked(stats.day)) {
+              showToast(EARLY_GAME_LOCK_MESSAGES.crafting, '🔒');
+              return;
+            }
             setShowBloodRitual(false);
             setShowMedicalCrafting(true);
           }}
