@@ -291,11 +291,17 @@ import {
   getAvailableCellNotes,
 } from '../data/cellDay1Actions';
 import {
+  CHOIR_INQUIRY_TOPICS,
   CHOIR_LOCK_REASON,
+  CHOIR_SPEAKER,
   canTriggerEnding32,
+  getChoirEventResetFlags,
+  getChoirOfferOptions,
   getChoirStage,
   getChoirStageName,
+  getChoirStatusSummary,
   getCrowChoirJealousyEvent,
+  getFactionChoirReaction,
   getHunterChoirJealousyEvent,
   isChoirRouteUnlocked,
   pickChoirEvent,
@@ -2769,12 +2775,36 @@ export function VisualNovelEngine({
       audioManager.playHeartbeat();
     }
 
+    const factionChoirWho: 'eileen' | 'alfred' | 'valtr' | null =
+      enc.companion === 'eileen' || enc.companion === 'alfred' || enc.companion === 'valtr'
+        ? enc.companion
+        : null;
+    const factionChoirReact =
+      factionChoirWho &&
+      (statsRef.current.choirAffinity ?? 0) >= 30 &&
+      !statsRef.current.storyFlags?.[`choir_react_seen_${factionChoirWho}`]
+        ? getFactionChoirReaction(factionChoirWho, statsRef.current)
+        : null;
+
+    if (factionChoirWho && factionChoirReact) {
+      setStats((prev) => ({
+        ...prev,
+        storyFlags: {
+          ...(prev.storyFlags || {}),
+          [`choir_react_seen_${factionChoirWho}`]: true,
+        },
+      }));
+    }
+
     openResultReading(
       enc.speaker,
-      `${enc.narrative}\n\n${enc.quote}`,
-      enc.choices.map((choice) => ({
-        text: choice.text,
-        action: () => {
+      `${enc.narrative}\n\n${enc.quote}${
+        factionChoirReact ? `\n\n${factionChoirReact.eventTag}\n${factionChoirReact.introText}` : ''
+      }`,
+      [
+        ...enc.choices.map((choice) => ({
+          text: choice.text,
+          action: () => {
           if (choice.nextActiveCompanion) setActiveCompanion(choice.nextActiveCompanion);
           if (choice.nextHunterPose) setCurrentPose(choice.nextHunterPose);
           if (choice.nextCrowPose) setCrowPoseOverride(choice.nextCrowPose);
@@ -2887,6 +2917,23 @@ export function VisualNovelEngine({
           );
         },
       })),
+        ...(factionChoirReact
+          ? factionChoirReact.choices.map((fc) => ({
+              text: `[ตอบเรื่อง The Choir] ${fc.text}`,
+              action: () => {
+                audioManager.playClick();
+                ch(fc.statDelta);
+                openResultReading(
+                  fc.outcomeSpeaker,
+                  fc.outcomeText,
+                  undefined,
+                  factionChoirReact.eventTag,
+                  computeStatBadges(fc.statDelta)
+                );
+              },
+            }))
+          : []),
+      ],
       enc.eventTag,
       undefined,
       Boolean(enc.isAlfredGoldArdeo)
@@ -6174,128 +6221,299 @@ export function VisualNovelEngine({
       return;
     }
 
-    audioManager.playHeartbeat();
-    consumeAp(1, { keepHunterPresent: curSnap.isHunterPresent });
+    const choirStage = getChoirStage(curSnap);
+    const choirSummary = getChoirStatusSummary(curSnap);
+    const askedToday = Boolean(curSnap.storyFlags?.[`choir_asked_day_${curSnap.day}`]);
+    const offerOptions = getChoirOfferOptions(curSnap);
 
-    const shouldPlayChoirMensis =
-      !curSnap.storyFlags?.choir_mensis_anxiety_seen &&
-      (Boolean(curSnap.storyFlags?.scholar_pending_choir_reaction) ||
-        Boolean(curSnap.storyFlags?.heard_mensis_warning) ||
-        (curSnap.readLetterIds || []).includes('LETTER_WARNING_MENSIS') ||
-        (curSnap.readLetterIds || []).includes('LETTER_BYRGENWERTH_YURIE'));
-
-    if (shouldPlayChoirMensis) {
-      const mensisEv = getChoirMensisReactionEvent();
+    const markChoirVisitedToday = (extraFlags?: Record<string, boolean>) => {
       setStats((prev) => ({
         ...prev,
         lastChoirVisitDay: prev.day,
         storyFlags: {
           ...(prev.storyFlags || {}),
-          scholar_pending_choir_reaction: false,
-          choir_mensis_anxiety_seen: true,
           choir_visited_pending_hunter_jealousy: true,
           choir_visited_pending_crow_jealousy: true,
+          ...(extraFlags || {}),
         },
       }));
+    };
+
+    const runDailyChoirEvent = () => {
+      const snap = statsRef.current;
+      if (snap.ap < 1) {
+        showToast('AP ไม่เพียงพอ (ต้องใช้ -1 AP)', '⚠️');
+        return;
+      }
+      audioManager.playHeartbeat();
+      consumeAp(1, { keepHunterPresent: snap.isHunterPresent });
+
+      const shouldPlayChoirMensis =
+        !snap.storyFlags?.choir_mensis_anxiety_seen &&
+        (Boolean(snap.storyFlags?.scholar_pending_choir_reaction) ||
+          Boolean(snap.storyFlags?.heard_mensis_warning) ||
+          (snap.readLetterIds || []).includes('LETTER_WARNING_MENSIS') ||
+          (snap.readLetterIds || []).includes('LETTER_BYRGENWERTH_YURIE'));
+
+      if (shouldPlayChoirMensis) {
+        const mensisEv = getChoirMensisReactionEvent();
+        markChoirVisitedToday({
+          scholar_pending_choir_reaction: false,
+          choir_mensis_anxiety_seen: true,
+        });
+        openResultReading(
+          mensisEv.speaker,
+          mensisEv.introText,
+          mensisEv.choices.map((c) => ({
+            text: c.text,
+            action: () => {
+              audioManager.playClick();
+              ch(c.statDelta);
+              if (c.setFlag) setStoryFlag(c.setFlag);
+              openResultReading(
+                c.outcomeSpeaker,
+                c.outcomeText,
+                undefined,
+                mensisEv.eventTag,
+                computeStatBadges(c.statDelta),
+                true
+              );
+            },
+          })),
+          mensisEv.eventTag,
+          undefined,
+          true
+        );
+        return;
+      }
+
+      const ev = pickChoirEvent(snap);
+      const flagsNow = snap.storyFlags || {};
+      const stageResetNeeded = ev && Boolean(flagsNow[`choir_ev_${ev.id}`]);
+      markChoirVisitedToday({
+        ...(stageResetNeeded ? getChoirEventResetFlags(ev.stage) : {}),
+        [`choir_ev_${ev.id}`]: true,
+      });
+
       openResultReading(
-        mensisEv.speaker,
-        mensisEv.introText,
-        mensisEv.choices.map((c) => ({
-          text: c.text,
+        ev.speaker,
+        ev.introText,
+        ev.choices.map((choice) => ({
+          text: choice.text,
           action: () => {
             audioManager.playClick();
-            ch(c.statDelta);
-            if (c.setFlag) setStoryFlag(c.setFlag);
+            const snapBefore = statsRef.current;
+            const projected: GameStats = {
+              ...snapBefore,
+              choirAffinity: Math.max(
+                0,
+                Math.min(100, (snapBefore.choirAffinity ?? 0) + (choice.statDelta.choirAffinity || 0))
+              ),
+              choirControl: Math.max(
+                0,
+                Math.min(100, (snapBefore.choirControl ?? 0) + (choice.statDelta.choirControl || 0))
+              ),
+              choirInsightDependence: Math.max(
+                0,
+                Math.min(
+                  100,
+                  (snapBefore.choirInsightDependence ?? 0) +
+                    (choice.statDelta.choirInsightDependence || 0)
+                )
+              ),
+            };
+            ch(choice.statDelta);
+            if (choice.setFlag) {
+              setStoryFlag(choice.setFlag);
+            }
+            const unlockEndingNow =
+              Boolean(choice.triggersEnding32) &&
+              (!choice.requiresControlOrDependenceForEnding || canTriggerEnding32(projected));
+
             openResultReading(
-              c.outcomeSpeaker,
-              c.outcomeText,
-              undefined,
-              mensisEv.eventTag,
-              computeStatBadges(c.statDelta),
+              choice.outcomeSpeaker,
+              choice.outcomeText,
+              unlockEndingNow
+                ? [
+                    {
+                      text: 'ยืนยันการยอมจำนน — ก้าวขึ้นหอสูงเป็น "เกราะกันคลั่ง" (ฉากจบที่ 32)',
+                      action: () => triggerEnding(32),
+                    },
+                    {
+                      text: 'ยังไม่ยอมจำนน... กลับห้องขังใต้ดินก่อน',
+                      action: () => {
+                        viewModeRef.current = 'HUB';
+                        setViewMode('HUB');
+                      },
+                    },
+                  ]
+                : undefined,
+              choice.outcomeTag,
+              computeStatBadges(choice.statDelta),
               true
             );
           },
         })),
-        mensisEv.eventTag,
+        ev.eventTag,
         undefined,
         true
       );
-      return;
-    }
+    };
 
-    const ev = pickChoirEvent(curSnap);
-    setStats((prev) => ({
-      ...prev,
-      lastChoirVisitDay: prev.day,
-      storyFlags: {
-        ...(prev.storyFlags || {}),
-        choir_visited_pending_hunter_jealousy: true,
-        choir_visited_pending_crow_jealousy: true,
-      },
-    }));
+    const openInquiryMenu = () => {
+      const snap = statsRef.current;
+      const curInsight = snap.insight ?? 0;
+      openResultReading(
+        CHOIR_SPEAKER,
+        `"มีข้อสงสัยใดที่อยากบันทึกไว้ก่อนเริ่มการตรวจครับ"\n\n(ถามไถ่ได้วันละ 1 หัวข้อ · เสียสติและเพิ่ม Insight ตามความลึกของข้อมูล)`,
+        [
+          ...CHOIR_INQUIRY_TOPICS.map((topic) => {
+            const unlocked = curInsight >= topic.requiredInsight;
+            return {
+              text: unlocked
+                ? `${topic.title} (สติ -${topic.sanityLoss}, Insight +${topic.insightGain})`
+                : `${topic.title} (ต้องมี Insight ≥ ${topic.requiredInsight})`,
+              disabled: !unlocked || snap.ap < 1,
+              disabledReason: !unlocked
+                ? `ต้องการ Insight อย่างน้อย ${topic.requiredInsight}`
+                : 'AP ไม่เพียงพอ',
+              action: () => {
+                if (statsRef.current.ap < 1) return;
+                audioManager.playInsightWhisper(0.7);
+                consumeAp(1, { keepHunterPresent: statsRef.current.isHunterPresent });
+                markChoirVisitedToday({ [`choir_asked_day_${statsRef.current.day}`]: true });
+                const delta = {
+                  sanity: -topic.sanityLoss,
+                  insight: topic.insightGain,
+                  choirAffinity: 3,
+                };
+                ch(delta);
+                openResultReading(
+                  CHOIR_SPEAKER,
+                  topic.responseText,
+                  undefined,
+                  topic.eventTag,
+                  computeStatBadges(delta),
+                  true
+                );
+              },
+            };
+          }),
+          {
+            text: 'ย้อนกลับ',
+            action: () => handleChoirCellVisit(),
+          },
+        ],
+        '✦ The Choir · ถามไถ่'
+      );
+    };
 
+    const openOfferMenu = () => {
+      const snap = statsRef.current;
+      const items = getChoirOfferOptions(snap);
+      openResultReading(
+        CHOIR_SPEAKER,
+        '"หากคุณมีตัวอย่างเสริมหรือเอกสารที่ควรส่งคืน โปรดยื่นผ่านช่องเหล็กนี้ครับ"\n\n(เพิ่มเฉพาะความเข้ากันกับ The Choir — ไม่เพิ่มการควบคุม)',
+        [
+          ...items.map((opt) => ({
+            text: opt.label,
+            action: () => {
+              audioManager.playClick();
+              setStats((prev) => ({
+                ...prev,
+                inventory: opt.consumeInventoryKey
+                  ? {
+                      ...prev.inventory,
+                      [opt.consumeInventoryKey]: Math.max(
+                        0,
+                        (prev.inventory[opt.consumeInventoryKey] || 0) - 1
+                      ),
+                    }
+                  : prev.inventory,
+                storyFlags: {
+                  ...(prev.storyFlags || {}),
+                  ...(opt.letterFlagKey ? { [opt.letterFlagKey]: true } : {}),
+                },
+              }));
+              ch(opt.statDelta);
+              openResultReading(
+                CHOIR_SPEAKER,
+                opt.responseText,
+                undefined,
+                opt.eventTag,
+                computeStatBadges(opt.statDelta)
+              );
+            },
+          })),
+          {
+            text: 'ย้อนกลับ',
+            action: () => handleChoirCellVisit(),
+          },
+        ],
+        '✦ The Choir · ยื่นสิ่งของ'
+      );
+    };
+
+    audioManager.playClick();
     openResultReading(
-      ev.speaker,
-      ev.introText,
-      ev.choices.map((choice) => ({
-        text: choice.text,
-        action: () => {
-          audioManager.playClick();
-          const snapBefore = statsRef.current;
-          const projected: GameStats = {
-            ...snapBefore,
-            choirAffinity: Math.max(
-              0,
-              Math.min(100, (snapBefore.choirAffinity ?? 0) + (choice.statDelta.choirAffinity || 0))
-            ),
-            choirControl: Math.max(
-              0,
-              Math.min(100, (snapBefore.choirControl ?? 0) + (choice.statDelta.choirControl || 0))
-            ),
-            choirInsightDependence: Math.max(
-              0,
-              Math.min(
-                100,
-                (snapBefore.choirInsightDependence ?? 0) +
-                  (choice.statDelta.choirInsightDependence || 0)
-              )
-            ),
-          };
-          ch(choice.statDelta);
-          if (choice.setFlag) {
-            setStoryFlag(choice.setFlag);
-          }
-          const unlockEndingNow =
-            Boolean(choice.triggersEnding32) &&
-            (!choice.requiresControlOrDependenceForEnding || canTriggerEnding32(projected));
-
-          openResultReading(
-            choice.outcomeSpeaker,
-            choice.outcomeText,
-            unlockEndingNow
-              ? [
-                  {
-                    text: 'ก้าวขึ้นบันไดสู่หอสูงในฐานะ "เกราะกันคลั่ง" (ฉากจบที่ 32)',
-                    action: () => triggerEnding(32),
-                  },
-                  {
-                    text: 'ชะลอไว้ก่อน... ขอกลับไปห้องขังใต้ดินในคืนนี้',
-                    action: () => {
-                      viewModeRef.current = 'HUB';
-                      setViewMode('HUB');
-                    },
-                  },
-                ]
-              : undefined,
-            choice.outcomeTag,
-            computeStatBadges(choice.statDelta),
-            true
-          );
+      CHOIR_SPEAKER,
+      `ชายชุดคลุมขาวหยุดยืนตรงหน้าซี่กรงด้วยท่าทีสุภาพและเยือกเย็น\n\nสถานะปัจจุบัน: ระยะ${choirSummary.stageName} · ${choirSummary.tendencyLabel}\n\n"คุณต้องการเริ่มขั้นตอนใดในคืนนี้ครับ"`,
+      [
+        {
+          text: `รับการตรวจประจำวัน · ระยะ ${choirStage} (${choirSummary.stageName}) (-1 AP)`,
+          action: runDailyChoirEvent,
         },
-      })),
-      ev.eventTag,
-      undefined,
-      true
+        {
+          text: askedToday
+            ? 'ถามไถ่ข้อมูล (ใช้ไปแล้ววันนี้)'
+            : 'ถามไถ่ข้อมูลเชิงวิชาการ (-1 AP · วันละ 1 หัวข้อ)',
+          disabled: askedToday || curSnap.ap < 1,
+          action: openInquiryMenu,
+        },
+        {
+          text:
+            offerOptions.length > 0
+              ? `ยื่นสิ่งของ (${offerOptions.length} รายการ · ไม่เพิ่มการควบคุม)`
+              : 'ยื่นสิ่งของ (ยังไม่มี Brain Fluid / ขวดเลือด / จดหมายลับ)',
+          disabled: offerOptions.length === 0,
+          action: openOfferMenu,
+        },
+        {
+          text: 'ให้ข้อมูลเท็จเพื่อลดการควบคุม (-1 AP · ความระแวง +6)',
+          action: () => {
+            audioManager.playClick();
+            consumeAp(1, { keepHunterPresent: statsRef.current.isHunterPresent });
+            markChoirVisitedToday();
+            const delta = { choirControl: -8, churchSuspicion: 6, sanity: -1 };
+            ch(delta);
+            openResultReading(
+              CHOIR_SPEAKER,
+              'เขาบันทึกคำบอกเล่าบิดเบือนของคุณลงบนกระดาษอย่างเรียบเฉย\n\n"ค่าตัวเลขดูผิดเพี้ยนไปมาก เราคงต้องแจ้งหัวหน้าเวรตรวจสอบเพิ่มเติม แต่คืนนี้จะหยุดไว้เท่านี้ครับ"',
+              undefined,
+              '✦ The Choir · ข้อมูลเท็จ',
+              computeStatBadges(delta)
+            );
+          },
+        },
+        {
+          text: 'ขอให้หยุดการทดลอง (-1 AP · ลดการควบคุม / HP -4)',
+          action: () => {
+            audioManager.playClick();
+            consumeAp(1, { keepHunterPresent: statsRef.current.isHunterPresent });
+            markChoirVisitedToday();
+            const delta = { choirControl: -5, hp: -4, sanity: -2 };
+            ch(delta);
+            openResultReading(
+              CHOIR_SPEAKER,
+              'เข็มถูกถอนออกช้าๆ พร้อมรอยเจ็บแปลบบนข้อพับแขน\n\n"รับทราบครับ การฝืนร่างกายที่อ่อนล้าเกินไปไม่เป็นผลดีต่อข้อมูล พักแขนไว้ก่อนเถิด"',
+              undefined,
+              '✦ The Choir · ชะลอการทดลอง',
+              computeStatBadges(delta)
+            );
+          },
+        },
+      ],
+      '✦ The Choir · ผู้ส่งสารหน้าซี่กรง'
     );
   };
 
@@ -12332,6 +12550,27 @@ export function VisualNovelEngine({
                     </span>
                   )}
                 </div>
+
+                {isChoirRouteUnlocked(stats) && (() => {
+                  const choirSummary = getChoirStatusSummary(stats);
+                  return (
+                    <>
+                      <span className="text-zinc-700">|</span>
+                      <div
+                        className={`flex items-center space-x-1 text-[11px] font-serif ${
+                          choirSummary.isNearControl
+                            ? 'text-rose-300 font-semibold'
+                            : 'text-slate-300'
+                        }`}
+                      >
+                        <Eye className="w-3 h-3 shrink-0 opacity-80" />
+                        <span>
+                          Choir: ระยะ{choirSummary.stageName} · {choirSummary.tendencyLabel}
+                        </span>
+                      </div>
+                    </>
+                  );
+                })()}
 
                 {!hunter4thWallLocked && (
                   <>
