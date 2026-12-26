@@ -1,9 +1,8 @@
 import type { MetaFourthWallChoice } from '../../../utils/fourthWallEngine';
 
 export function getHunterStage1MetaChoices(
-  hunterAwareness: number
+  _hunterAwareness?: number
 ): MetaFourthWallChoice[] {
-  const isHighAwareness = hunterAwareness >= 35;
   return [
     {
       id: 'fw_h_s1_breath_behind',
@@ -12,9 +11,8 @@ export function getHunterStage1MetaChoices(
       statChanges: { hunterAwareness: 8, sanity: -2 },
       responseSpeaker: 'นักล่าปริศนา',
       forceDirectGaze: false,
-      responseQuote: isHighAwareness
-        ? 'เขาเงียบลงทันที ไม่เอ่ยคำใด และจ้องผ่านคุณไปยังความมืดหลังลูกกรงนานผิดปกติ\n\n"..."'
-        : 'เขามองผ่านคุณไปยังความมืดหลังลูกกรง\n\n"...อาจเป็นแค่เสียงท่อน้ำ"',
+      responseQuote:
+        'เขามองผ่านคุณไปยังความมืดหลังลูกกรงนานผิดปกติ\n\n"...อาจเป็นแค่เสียงท่อน้ำ"',
     },
     {
       id: 'meta_h_s1_dejavu',
